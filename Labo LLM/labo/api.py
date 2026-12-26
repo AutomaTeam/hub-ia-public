@@ -177,7 +177,7 @@ def _json_default(o):
 
 
 # Reponses longues qui se repetent sur le telephone ; jamais celles de connexion ou de configuration.
-COMPRESSIBLES = re.compile(r"/api/(suites|runs(/\d+)?|leaderboard|live|local|workspace|conv/(state|projects)|hf/(search|model))")
+COMPRESSIBLES = re.compile(r"/api/(suites|runs(/\d+)?|leaderboard|live|local|workspace|conv/(state|projects|modifs(/(fichier|page))?)|hf/(search|model))")
 _paquets = {}           # fichier de l'interface -> (empreinte, contenu compresse)
 
 
@@ -877,7 +877,7 @@ def _conv_projects(h, qs):
 def _conv_image(h, qs, key):
     conv = _conv(h)
     with conv.lock:
-        image = conv.visuels.cache.get(key)
+        image = conv.visuels.cache.get(key) or conv.images_modifs.cache.get(key)
     if not image:
         h.send_error(404)
         return
@@ -945,6 +945,28 @@ def _conv_perm(h, qs):
         raise ValueError("réponse inconnue")
     _conv(h).permission(int(b.get("item")), b["rep"])
     return {"ok": True}
+
+
+# fichiers modifies par Qwen (modifs.py) ; tour = -1 : depuis le debut de la discussion
+@route("GET", "/conv/modifs")
+def _conv_modifs(h, qs):
+    return _conv(h).modifs_version(int(qs.get("tour") or 0))
+
+
+@route("GET", "/conv/modifs/fichier")
+def _conv_modifs_fichier(h, qs):
+    return _conv(h).modifs_fichier(int(qs.get("tour") or 0), qs.get("chemin") or "")
+
+
+@route("GET", "/conv/modifs/page")
+def _conv_modifs_page(h, qs):
+    return _conv(h).modifs_page(int(qs.get("tour") or 0), qs.get("chemin") or "")
+
+
+@route("POST", "/conv/modifs/annuler")
+def _conv_modifs_annuler(h, qs):
+    b = h.body()
+    return _conv(h).modifs_annuler(int(b.get("tour")), str(b.get("chemin") or ""), b.get("retablir") is True)
 
 
 @route("POST", "/conv/interrupt")

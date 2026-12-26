@@ -27,7 +27,7 @@ sont prises en charge mais n'ont pas encore été essayées. Sans carte graphiqu
 - Joins tes fichiers avec le bouton + ou un glisser-déposer : PDF (même scannés), Word, Excel, PowerPoint, images, archives, sons et vidéos. Ils sont lus
   sur ton PC ; ce qu'il faut pour les lire s'installe en un clic, au besoin.
 - Après chaque réponse, le panneau « Modifications » montre les fichiers changés : ajouts en vert, retraits en rouge, aperçu des pages, et un bouton
-  « Annuler » pour remettre un fichier comme avant. Ces versions restent sur ton PC.
+  « Annuler » pour remettre un fichier comme avant. Ces versions restent sur ton PC. Le même panneau existe sur le téléphone.
 - Mode d'emploi : [Installateur/lisez-moi-public.txt](Installateur/lisez-moi-public.txt).
 
 ## Dans ce dépôt

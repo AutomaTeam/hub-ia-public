@@ -150,7 +150,7 @@ PAGES.conv = async (el) => {
       <button id="cv-find" class="ghost" title="Rechercher dans les messages" aria-label="Rechercher dans les messages" aria-controls="cv-search" aria-expanded="false">${icon("catalog")}</button>
       <button id="cv-close">Fermer</button>
       <button id="cv-focus" aria-label="Masquer la navigation" aria-pressed="false">${icon("expand")}</button></div>
-    <div class="cv-workbar"><button id="cv-memory">${icon("notes")}Mémoire</button><button id="cv-live">${icon("expand")}Aperçu en direct</button></div>
+    <div class="cv-workbar"><button id="cv-memory">${icon("notes")}Mémoire</button><button id="cv-live">${icon("expand")}Aperçu en direct</button><button id="cv-modifs" hidden>${icon("edit")}Modifications</button></div>
     <div id="cv-search" role="search" aria-label="Messages de cette conversation" hidden>
       <input id="cv-query" type="search" placeholder="Messages…" aria-label="Chercher dans les messages" autocomplete="off" spellcheck="false">
       <span id="cv-count" role="status" class="num small"></span>
@@ -187,7 +187,11 @@ PAGES.conv = async (el) => {
   const layout=$(".conv",el);
   let pane, stopMessages, correcting=false;
   // Quitter la page arrête la lecture du fil et l’écoute des messages de l’aperçu.
-  CV.leave = () => { clearInterval(CV.timer); closePane(); CV.leave = CV.tick = null; };
+  CV.leave = () => { clearInterval(CV.timer); closePane(); files.close(); CV.leave = CV.tick = null; };
+  const files = modifsPanel(layout, () => st), filesButton = $("#cv-modifs", el);
+  const showFiles = (tour, chemin) => { closePane(); files.open(tour, chemin).catch(fail); };   // une seule chose à la fois à droite
+  filesButton.onclick = () => files.active() ? files.close() : showFiles(st.modifs - 1);
+  fil.addEventListener("click", e => { const b = e.target.closest("[data-mf]"); if (b) showFiles(+b.dataset.mf, b.dataset.path); });
   function notifyPane(msg){pane?.contentWindow?.postMessage(msg,location.origin)}
   function closePane(){
     stopMessages?.abort(); pane?.remove(); pane=null;
@@ -197,6 +201,7 @@ PAGES.conv = async (el) => {
     if(pane){notifyPane({type:"tab",mode:"preview"});return}
     const project=await Workspace.chatProject(st.dossier);
     if(!el.isConnected||pane)return;
+    files.close();
     pane=document.createElement("iframe");
     pane.className="cv-atelier";pane.title="Aperçu et mémoire du projet";
     pane.src="/atelier.html?id="+encodeURIComponent(project.id);
@@ -391,6 +396,7 @@ PAGES.conv = async (el) => {
       case "perm": return `<div class="card conv-perm"><div>Qwen veut utiliser <b>${esc(it.tool)}</b></div><div class="dim small mono">${esc(it.resume)}</div>
         ${it.answered ? `<div class="small" style="margin-top:6px">→ ${esc({ oui: "autorisé", toujours: "autorisé (toujours)", non: "refusé" }[it.answered] || it.answered)}</div>`
           : `<div class="row" style="margin-top:8px"><button class="primary" data-r="oui">Autoriser</button><button data-r="toujours">Toujours</button><button class="danger" data-r="non">Refuser</button></div>`}</div>`;
+      case "modifs": return modifsCard(it);
       case "error": return `<div class="conv-note err">⚠ ${esc(it.text)}</div>`;
       case "note": {
         const [info, cache] = it.text.split(/\s+·\s+Cache\s*:\s*/, 2);
@@ -496,6 +502,8 @@ PAGES.conv = async (el) => {
       notifyPane({type:"finished"});
     }
     st = d;
+    filesButton.hidden = !d.modifs;
+    files.update(d.modifs || 0);
     const title = $("#cv-titre");
     title.textContent = title.title = d.titre || "Conversation";
     const etat = { preparation:"préparation de Qwen…", pret:d.occupe ? "Qwen travaille…" : "prêt", erreur:"arrêtée (erreur)" }[d.etat] || d.etat;

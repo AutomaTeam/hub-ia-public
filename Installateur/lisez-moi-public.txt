@@ -22,6 +22,7 @@ Pour commencer
   Le bouton + ou un glisser-déposer joint vos fichiers : PDF, Word, Excel, images, archives, sons, vidéos. Ils sont lus sur
   ce PC ; si un composant manque, un bouton « Installer » apparaît.
   Après sa réponse, « Modifications » montre ce qui a changé dans vos fichiers ; « Annuler » remet un fichier comme avant.
+  Le même panneau existe sur le téléphone, dans « Conversations Qwen ».
 
 Bien demander
   Un petit modèle réussit mieux une demande courte et précise (« corrige le calcul du total dans panier.py »)

@@ -5,6 +5,7 @@ lancement (reglages, serveur Qwen demarre), puis Claude Code tourne en flux JSON
 Une seule conversation a la fois. Le telephone interroge /api/conv/state (version incrementale) chaque seconde.
 Depuis le telephone, la page n'est servie que si le PC l'autorise (interrupteur du hub, reglage remote_chat).
 """
+import base64
 import json
 import os
 import re
@@ -15,7 +16,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import config, pieces
+from . import config, modifs, pieces
 from .visuels import Visuels, decode
 
 NO_WINDOW = 0x08000000
@@ -208,6 +209,9 @@ class Conversation:
         self.memoire = None
         self.entree_appel = None
         self.vitesse = None
+        self.modifs = None            # suivi des fichiers modifies (modifs.py)
+        self.images_modifs = Visuels()
+        self.suite = []               # messages en file, pour nommer les versions suivantes
         self.gen = 0                  # change a chaque ouverture : les fils d'une ancienne conversation s'arretent
 
     # ---------- elements affiches ----------
@@ -232,6 +236,7 @@ class Conversation:
             return {"v": self.v, "etat": self.etat, "occupe": self.occupe, "dossier": self.dossier, "nom": Path(self.dossier).name if self.dossier else "",
                     "vision": self.vision, "tools": self.tools, "codeMode": self.code_mode,
                     "titre": self.titre, "session": self.session_id, "memoire": self.memoire, "vitesse": self.vitesse,
+                    "modifs": len(self.modifs.tours) if self.modifs else 0,
                     "first": self.items[0]["id"] if self.items else 0,
                     "items": [public(it) for it in self.items if it["v"] > since]}
 
@@ -251,6 +256,8 @@ class Conversation:
                 self._add("text", text=e[1], done=True)
             elif e[0] == "note":
                 self._add("note", text=e[1])
+            elif e[0] == "modifs":
+                self._add("modifs", **modifs.carte(self.modifs.tours[e[1]], e[1]))
             elif e[0] == "tool":
                 self.outils[e[1]] = self._add("tool", name=NOMS_OUTILS.get(e[2], e[2]), resume=resume_outil(e[2], e[3]), result=None, error=False)
             elif e[0] == "result" and e[1] in self.outils:
@@ -266,6 +273,9 @@ class Conversation:
         f = dossier_projet(dossier) / f"{sid}.jsonl" if sid else None
         titre = lire_titre(f) if f else "Nouvelle conversation"
         passe = lire_historique(f) if f and f.exists() else None
+        suivi = modifs.Suivi(dossier, sid, self.log)
+        if passe is not None:
+            passe = modifs.placer(passe, suivi.tours)
         with self.lock:
             self.gen += 1
             gen = self.gen
@@ -279,6 +289,7 @@ class Conversation:
             self.memoire = self.vitesse = None
             self.entree_appel = None
             self.titre = titre
+            self.modifs, self.suite = suivi, []
             if passe is not None:
                 self._reprendre(passe)
             self.etat = "preparation"
@@ -302,7 +313,10 @@ class Conversation:
         with self.lock:
             self.gen += 1
             self.fin_reponse = 0
-            self.visuels = Visuels()
+            self.visuels, self.images_modifs = Visuels(), Visuels()
+            if self.modifs:
+                self.modifs.fermer(self.session_id)
+                self.modifs = None
             if self.etat != "arrete":
                 self.etat, self.occupe = "arrete", False
                 self._meta()
@@ -404,6 +418,9 @@ class Conversation:
                 contenu = [{"type": "text", "text": text or "Voici des fichiers."}]
             contenu.append({"type": "text", "text": pieces.bloc(fichiers, self.fichiers)})
             montre = "\n".join([f"📎 {f.name}" for f in fichiers] + ([text] if text else []))
+        note = self.modifs.note() if self.modifs else ""
+        if note:
+            contenu = ([{"type": "text", "text": contenu}] if isinstance(contenu, str) else contenu) + [{"type": "text", "text": note}]
         with self.lock:
             if self.proc or self.etat != "preparation":
                 contenu = self._avec_memoire(contenu)
@@ -411,6 +428,11 @@ class Conversation:
             if self.titre == "Nouvelle conversation":
                 t = text or (fichiers[0].name if fichiers else "Image")
                 self.titre = t[:67] + ("…" if len(t) > 70 else "")
+            if self.modifs:
+                if self.occupe:
+                    self.suite.append(montre)
+                else:
+                    self.modifs.debut(montre)
             if self.proc:
                 if self.occupe:
                     self.en_file += 1
@@ -441,6 +463,55 @@ class Conversation:
                 resp["updatedPermissions"] = r["request"].get("permission_suggestions") or []
         self._ecrire({"type": "control_response", "response": {"subtype": "success", "request_id": r["request_id"], "response": resp}})
 
+    # ---------- fichiers modifies ----------
+    def _fin_tour(self):
+        """Reponse finie : la carte prend sa place tout de suite, vide, et se remplit quand la comparaison est prete."""
+        if not self.modifs or not self.modifs.tour:
+            return
+        gen, it = self.gen, self._add("modifs", nb=0)
+
+        def montrer(**kw):
+            with self.lock:
+                if gen == self.gen:
+                    self._touch(it, **kw)
+        self.modifs.fin(self.session_id, montrer)
+
+    def _suivi(self):
+        m = self.modifs
+        if not m:
+            raise RuntimeError("aucune conversation ouverte")
+        return m
+
+    def modifs_version(self, i):
+        return self._suivi().version(i)
+
+    def modifs_fichier(self, i, chemin):
+        """Contenu d'un fichier dans une version. Les images passent par /api/conv/image, comme celles du fil."""
+        v = self._suivi().voir(i, chemin)
+        r = {"genre": v["Genre"], "message": v["Message"] or "", "extrait": v["Extrait"], "avant": v["TexteAvant"], "apres": v["TexteApres"],
+             "lignes": [[l["Genre"], l["NumAvant"], l["NumApres"], l["Debut"], l["Milieu"] or "", l["Fin"] or ""] for l in v["Lignes"] or []]}
+        if v["Genre"] == "image":
+            for cle, f in (("imageAvant", v["ImageAvant"]), ("imageApres", v["ImageApres"])):
+                bloc = {"type": "image", "data": base64.b64encode(Path(f).read_bytes()).decode()} if f else None
+                with self.lock:
+                    r[cle] = (self.images_modifs.add([bloc]) or [None])[0] if bloc else None
+                if bloc and not r[cle]:
+                    r["message"] = "Cette image ne peut pas être affichée ici. Ouvre-la sur le PC."
+        return r
+
+    def modifs_page(self, i, chemin):
+        return {"html": self._suivi().page(i, chemin)}
+
+    def modifs_annuler(self, i, chemin, retablir):
+        m = self._suivi()
+        if self.occupe:
+            raise ValueError("Qwen travaille encore : attends la fin de sa réponse.")
+        m.annuler(i, chemin, retablir)
+        nom = Path(chemin).name
+        with self.lock:
+            self._add("note", text=f"↪ « {nom} » : changements rétablis." if retablir else f"↩ « {nom} » remis comme avant.")
+        return {"remis": not retablir}
+
     # ---------- flux de Claude Code ----------
     def _lire(self, p, gen):
         for l in p.stdout:
@@ -459,6 +530,7 @@ class Conversation:
             if gen == self.gen:
                 self.etat, self.occupe = "erreur", False
                 err = " ".join(getattr(self, "stderr", [])[-3:])
+                self._fin_tour()
                 self._add("error", text="Claude Code s'est arrêté." + (f" {err}" if err else ""))
                 self.proc = None
 
@@ -479,6 +551,8 @@ class Conversation:
             et = ev.get("type")
             if et == "message_start":
                 self.blocs = {}
+                if self.modifs:
+                    self.modifs.debut(None)     # sans effet pendant une reponse ; sinon Qwen reprend seul
                 entree = usage_entree((ev.get("message") or {}).get("usage"))
                 self.entree_appel = entree[0] + (entree[1] or 0) if entree is not None else None
                 self.memoire = self.entree_appel
@@ -521,10 +595,14 @@ class Conversation:
                         self._touch(self.outils[x["id"]], name=nom, resume=resume_outil(x.get("name"), x.get("input")))
                     else:
                         self.outils[x["id"]] = self._add("tool", name=nom, resume=resume_outil(x.get("name"), x.get("input")), result=None, error=False)
+                    if x.get("name") in modifs.ECRITURES:
+                        self.outils[x["id"]]["_ecrit"] = (x.get("input") or {}).get("file_path") or (x.get("input") or {}).get("notebook_path")
         elif t == "user":
             for x in (o.get("message") or {}).get("content") or []:
                 if isinstance(x, dict) and x.get("type") == "tool_result" and x.get("tool_use_id") in self.outils:
                     self._touch(self.outils[x["tool_use_id"]], result=texte_resultat(x.get("content")), error=bool(x.get("is_error")), media=self.visuels.add(x.get("content")))
+                    if self.modifs and not x.get("is_error"):
+                        self.modifs.ecrit(self.outils[x["tool_use_id"]].get("_ecrit"))
         elif t == "control_request":
             r = o.get("request") or {}
             if r.get("subtype") == "can_use_tool":
@@ -539,8 +617,11 @@ class Conversation:
             for it in self.items:
                 if it["kind"] == "perm" and not it.get("answered"):
                     self._touch(it, answered="expiré")
+            self._fin_tour()
             if self.en_file > 0:
                 self.en_file -= 1
+                if self.modifs:
+                    self.modifs.debut(self.suite.pop(0) if self.suite else None)
             else:
                 self.occupe = False
             if o.get("subtype") != "success" or o.get("is_error"):

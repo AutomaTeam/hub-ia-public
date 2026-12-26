@@ -1,0 +1,67 @@
+/* Fichiers changés par Qwen : carte sous la réponse et panneau « Modifications » */
+.conv-it:empty { display: none }
+.mf-card .add, .mf .add { color: #6FD6BB } .mf-card .del, .mf .del { color: #F08A84 } .mf-card .mod, .mf .mod { color: #E0B15A }
+.mf-card { max-width: 620px; padding: 4px; border: 1px solid #2F8F7A; border-radius: 12px; background: #16191C; display: grid }
+.mf-card button { display: flex; align-items: center; gap: 10px; min-height: 44px; width: 100%; padding: 6px 10px; border: 0; background: none; text-align: left; justify-content: flex-start; font-weight: 400 }
+.mf-card button:hover { background: #20252A }
+.mf-card i, .mf-list i { font-style: normal; font-size: 13px; font-variant-numeric: tabular-nums; flex: none }
+.mf-card .mf-open b { font-weight: 600 }
+.mf-card .mf-open span { margin-left: auto; color: #6FD6BB; font-size: 13px }
+.mf-card em, .mf-list em { font-style: normal; font-size: 12px; width: 62px; flex: none; color: #98A3AC }
+.mf-card em.add, .mf-list em.add { color: #6FD6BB } .mf-card em.del, .mf-list em.del { color: #F08A84 } .mf-card em.mod, .mf-list em.mod { color: #E0B15A }
+.mf-card .mf-file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mf-card small { padding: 4px 10px 8px; color: #98A3AC; font-size: 12px }
+.mf-card small.mod { color: #E0B15A }
+
+dialog.mf { margin: 0; border: 0; border-radius: 0; background: #101316; color: #E9EDF0; overflow: hidden; max-width: none; max-height: none; width: 100%; height: 100%; height: 100dvh;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px, env(safe-area-inset-left)) }
+dialog.mf[open] { display: flex; flex-direction: column }
+.mf header, .mf nav, .mf-bar, .mf-bar [role=group] { display: flex; align-items: center }
+.mf h2 { font-size: 16px; font-weight: 600; margin: 0 auto 0 0; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.mf nav[hidden], .mf-bar[hidden], .mf p[hidden] { display: none }
+.mf nav span { font-size: 13px; color: #C6CED4; white-space: nowrap }
+.mf header button { min-width: 44px; min-height: 44px; padding: 0; border-color: transparent; font-size: 18px }
+.mf header button:disabled { border-color: transparent !important; background: none }
+.mf header [data-go=tout] { font-size: 13px }
+.mf [data-go=tout][aria-pressed=true] { color: #6FD6BB }
+.mf-sub, .mf-note { margin: 0; color: #98A3AC; font-size: 12px }
+.mf-sub { padding: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none }
+.mf-note { padding: 0 0 8px; flex: none }
+.mf-note.del { color: #F08A84 }
+.mf-list { flex: none; max-height: 27dvh; overflow: auto; overscroll-behavior: contain; border-bottom: 1px solid #262C31; padding-bottom: 6px }
+.mf-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 8px; background: none; text-align: left; font-weight: 400 }
+.mf-list button[aria-selected=true] { background: #1D2B28 }
+.mf-list button > span { min-width: 0; flex: 1; display: grid }
+.mf-list b, .mf-list button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400 }
+.mf-list small { color: #98A3AC; font-size: 12px }
+.mf-list > small { padding: 6px 10px; display: block }
+.mf-bar { flex: none; flex-wrap: wrap; gap: 4px; padding: 8px 0 }
+.mf-bar [role=group] { margin-right: auto; gap: 1px }
+.mf-bar [data-copy] { width: 36px; padding: 0; display: grid; place-items: center }
+.mf-bar [data-copy][hidden] { display: none }
+.mf-bar .symbol { width: 17px; height: 17px }
+.mf-bar button { min-height: 40px; padding: 6px 8px; font-size: 13px; font-weight: 400 }
+.mf-bar [data-mode] { border-color: transparent; background: none; color: #98A3AC }
+.mf-bar [data-mode][aria-pressed=true] { background: #1D2B28; color: #fff }
+.mf-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-bottom: 8px; border-radius: 8px; background: #0C0F11 }
+.mf-diff, .mf-apres, .mf-avant { padding: 4px 0; font: 12.5px/1.5 var(--mono) }
+.mf-body > div:not(.msg) { display: grid; grid-template-columns: 38px 14px minmax(0, 1fr); padding: 1px 8px 1px 0; color: #C6CED4 }
+.mf-body > div > i { font-style: normal; font-size: 11px; line-height: 1.7; color: #6B757D; text-align: right; padding-right: 7px; user-select: none; -webkit-user-select: none }
+.mf-body > div > u { text-decoration: none; user-select: none; -webkit-user-select: none }
+.mf-body > div > span { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em }
+.mf-body > .plus { background: #15302A; color: #E9EDF0 } .mf-body > .plus u { color: #6FD6BB } .mf-body > .plus mark { background: #2A6153 }
+.mf-body > .moins { background: #331E20; color: #C6CED4 } .mf-body > .moins u { color: #F08A84 } .mf-body > .moins mark { background: #713A3D }
+.mf-body mark { color: inherit; border-radius: 2px }
+.mf-body > .saut { background: #16191C; color: #6B757D }
+.mf-body > .msg { padding: 14px 16px; max-width: 76ch; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; background: none; border: 0 }
+.mf-body.mf-page { overflow: hidden }
+.mf-body iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff }
+.mf-body figure { margin: 10px } .mf-body figcaption { font-size: 12px; padding-bottom: 6px }
+.mf-body figure img { display: block; max-width: 100% }
+
+@media (max-width: 420px) { .mf-bar button { padding-inline: 5px } }
+@media (min-width: 981px) {
+  .conv.with-modifs { width: 100%; max-width: none; grid-template-columns: minmax(0, 1fr) minmax(355px, 47%) }
+  .conv.with-modifs > .cv-top, .conv.with-modifs > .thread, .conv.with-modifs > .conv-saisie { grid-column: 1; min-width: 0 }
+  .conv.with-modifs > dialog.mf { position: relative; inset: auto; grid-column: 2; grid-row: 1/4; width: auto; height: 100%; min-height: 0; margin-left: 14px; padding: 6px 10px 0; border-left: 1px solid #262C31 }
+}

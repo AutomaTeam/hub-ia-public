@@ -115,6 +115,8 @@ Pour tout gérer : double-clic sur "Hub IA" (ici ou sur le Bureau).
     un QR code : visé avec l'appareil photo de l'iPhone, il ouvre Safari et se connecte tout seul).
     Sous cet interrupteur, « Conversations avec Qwen depuis le téléphone » ouvre la page « Conversations
     Qwen » du Labo : parler à Qwen depuis l'iPhone (Claude Code tourne sur le PC, photos possibles).
+    Le panneau « Modifications » y est aussi : carte sous la réponse, versions, changements, aperçu, « Annuler ».
+    Mêmes versions que sur le PC : une discussion reprise de l'un à l'autre garde les siennes.
     Tests de nuit : case « Cette nuit » dans Lancer des tests ; bilan en notification au réveil.
   - Modèles & disque : modèles sur le disque (Tester = Labo LLM, Utiliser = modèle du serveur, Régler pour le
     serveur = le Labo mesure la meilleure répartition carte graphique / processeur au contexte choisi ; le

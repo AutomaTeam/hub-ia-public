@@ -132,6 +132,7 @@ Ce que fait l'application
     l'eau, outils, boutons de permission, photos (reduites a 1568 px). Une conversation a la fois.
     Depuis le telephone, seulement si le PC l'autorise (hub, Applis & reglages : « Conversations avec Qwen
     depuis le telephone », reglage remote_chat ; il ne se change pas depuis le telephone).
+    Panneau « Modifications » : labo\modifs.py, qui passe par le moteur du hub (suivi-pont.ps1 -> hub\suivi.cs).
   - Tests de nuit : case « Cette nuit » dans Lancer des tests. Les executions attendent la plage 1 h - 7 h
     (reglages nuit_debut / nuit_fin), puis le serveur Qwen du hub est arrete s'il ne repond a rien ; le PC
     ne se met pas en veille tant qu'il en reste. A la fin, Donnees\LaboLLM\nuit-bilan.json : le hub envoie

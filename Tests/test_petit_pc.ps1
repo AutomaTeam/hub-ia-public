@@ -6,6 +6,7 @@ Assert-Vrai ($Modeles.Count -eq 0 -and -not $AgentsPresents) 'aucun modèle'
 Assert-Vrai ((@($Contextes.Keys) -join ',') -eq '65536,131072' -and $Ui.PanContexte.Children.Count -eq 2) 'contextes proposés'
 Assert-Vrai ($NavRb['agents'].Visibility -eq 'Collapsed') 'onglet Agents masqué'
 Select-PageHub 'claude'
+$Sync.Etat = $null   # le vrai serveur Qwen peut tourner sur ce PC pendant l'essai
 Update-AccueilChat; Update-ChoixChat
 $c = $script:Chat
 Assert-Vrai ($c.Ui.CModeleNom.Text -eq 'Aucun modèle' -and $c.Ui.CWelcomeNote.Text -match 'Ajouter un modèle' -and $c.Ui.CWelcomeNote.Visibility -eq 'Visible') "accueil : $($c.Ui.CWelcomeNote.Text)"
@@ -28,5 +29,5 @@ try {
     Assert-Vrai ((@(Update-ListeModeles) -join ',') -eq 'q4' -and $Modeles['q4'].auto) 'Qwen4 35B ajouté'
 } finally { $DemandeModeleFile = $garde }
 Assert-Vrai ($P.modele -eq 'hf-qwen3.5-4b-q4_k_m' -and $c.Ui.CModeleNom.Text -ne 'Aucun modèle' -and -not $script:TxtSansModele) "modèle ajouté : $($P.modele)"
-Update-AccueilChat
+$Sync.Etat = $null; Update-AccueilChat
 Assert-Vrai ($c.Prep -or $c.Proc -or $c.Ui.CWelcomeNote.Text -match 'deux à trois minutes') "délai annoncé : $($c.Ui.CWelcomeNote.Text)"

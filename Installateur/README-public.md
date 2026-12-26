@@ -24,6 +24,8 @@ sont prises en charge mais n'ont pas encore été essayées. Sans carte graphiqu
 
 - Un petit modèle peut se tromper ou inventer : commence par une demande courte et vérifie le résultat.
 - Par défaut, l'IA demande ton accord avant chaque modification de fichier ou commande.
+- Après chaque réponse, le panneau « Modifications » montre les fichiers changés : ajouts en vert, retraits en rouge, aperçu des pages, et un bouton
+  « Annuler » pour remettre un fichier comme avant. Ces versions restent sur ton PC.
 - Mode d'emploi : [Installateur/lisez-moi-public.txt](Installateur/lisez-moi-public.txt).
 
 ## Dans ce dépôt

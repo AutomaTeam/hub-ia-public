@@ -77,6 +77,12 @@ Pour tout gérer : double-clic sur "Hub IA" (ici ou sur le Bureau).
     graphique ; tu coches ceux à fermer. Ils se ferment comme avec leur croix et peuvent proposer d'enregistrer. Si l'un
     reste ouvert, forcer son arrêt demande une 2e confirmation. Windows, Claude et le hub ne sont jamais proposés.
     Contexte 64k (Serveur Qwen) : écriture ~15 % plus rapide que 128k, mais la conversation est résumée plus tôt.
+  - Modifications : quand Qwen touche des fichiers, une carte apparaît sous sa réponse et un panneau s'ouvre à droite.
+    Une version par réponse (flèches, ou « Tout » depuis le début), les changements en vert et rouge, le fichier entier,
+    l'aperçu d'une page ou d'une note, avant / après pour une image, et le texte des documents Word, Excel et PDF si la
+    lecture des fichiers est installée.
+    « Annuler » remet un fichier comme avant, « Rétablir » change d'avis. Le Hub compare tout le dossier : il voit aussi
+    ce qui change par une commande. Non suivis : fichiers ignorés par .gitignore, et contenu au-delà de 10 Mo par fichier.
   - Relire les changements d'un projet, menu « ••• » d'une discussion :
     « Relire les changements » : une 2e session Qwen, gratuite et locale.
     « Faire relire par Claude » : Claude, avec ton compte Anthropic, en lecture seule. Plus sûr pour la sécurité et
@@ -170,6 +176,8 @@ Contenu du dossier
   Données\AtelierAgent\    données de l'Atelier (projets, historiques, rapports)
   Données\Voix\            voix du tuto (Qwen3-TTS, licence Apache 2.0) : sert seulement à refaire la vidéo
                            (Installateur\tuto\fabriquer.ps1) ; ~10 Go, supprimable
+  Données\Suivi\           versions des fichiers pour le panneau « Modifications » : reste sur ce PC, 5 Go au plus, un dossier
+                          inutilisé depuis 45 jours est oublié. Effaçable sans risque, Hub fermé (l'historique repart de zéro)
   Données\LaboLLM\         résultats des tests du Labo (labo.db), réglages, journaux
   Archives\                hors service : OpenCode et comparatif MoE (modèles supprimés), anciens lanceurs,
                            installateurs llama.cpp, anciennes versions des scripts de Qwen pour Claude et

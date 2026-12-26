@@ -83,8 +83,8 @@ $membresNatifs = @'
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
 [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
 '@
-foreach ($n in 'carte', 'mesures', 'tactile', 'document') { $membresNatifs += [Environment]::NewLine + [IO.File]::ReadAllText((Join-Path $Ici "hub\$n.cs")) }
-Add-Type -Namespace QwenUi -Name Natif -MemberDefinition $membresNatifs -ReferencedAssemblies PresentationFramework, PresentationCore, WindowsBase, System.Xaml
+foreach ($n in 'carte', 'mesures', 'tactile', 'document', 'suivi') { $membresNatifs += [Environment]::NewLine + [IO.File]::ReadAllText((Join-Path $Ici "hub\$n.cs")) }
+Add-Type -Namespace QwenUi -Name Natif -MemberDefinition $membresNatifs -ReferencedAssemblies PresentationFramework, PresentationCore, WindowsBase, System.Xaml, Microsoft.VisualBasic
 [QwenUi.Natif]::ActiverTactile()   # defilement au doigt, dans toutes les fenetres
 
 # ---------- une seule fenetre ----------
@@ -127,6 +127,7 @@ $HubDir = Join-Path $Ici 'hub'
 . (Join-Path $HubDir 'evenements.ps1')
 . (Join-Path $HubDir 'taches.ps1')
 . (Join-Path $HubDir 'conversation.ps1')   # discussion intégrée
+. (Join-Path $HubDir 'modifications.ps1')  # fichiers changés par Qwen : carte et panneau, comme les artefacts
 . (Join-Path $HubDir 'liberer.ps1')        # fermer les logiciels qui occupent la carte graphique
 . (Join-Path $HubDir 'tuto.ps1')           # tuto vidéo
 . (Join-Path $HubDir 'agents.ps1')

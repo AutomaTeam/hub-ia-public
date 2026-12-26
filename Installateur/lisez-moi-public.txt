@@ -19,6 +19,7 @@ Pour commencer
   3. Écrire la demande et valider avec Entrée. Le modèle démarre tout seul : une à deux minutes la première fois.
   Par prudence, il demande votre accord avant chaque modification de fichier ou commande. Cela se change sous
   la zone de message : Demander, Modifs auto, Auto, Plan (il propose sans rien toucher).
+  Après sa réponse, « Modifications » montre ce qui a changé dans vos fichiers ; « Annuler » remet un fichier comme avant.
 
 Bien demander
   Un petit modèle réussit mieux une demande courte et précise (« corrige le calcul du total dans panier.py »)

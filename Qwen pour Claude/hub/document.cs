@@ -2,7 +2,7 @@
 // Le document se remplit par morceaux : pendant une reponse, seules les lignes nouvelles sont ajoutees.
 public sealed class EtatDocument {
     public readonly System.Windows.Documents.FlowDocument Document = new System.Windows.Documents.FlowDocument();
-    internal System.Collections.Generic.List<string> code;
+    internal System.Collections.Generic.List<string> code, tableau;
     internal bool ecart;
     internal int pos, queue;
     internal EtatDocument() {
@@ -27,7 +27,8 @@ private static readonly System.Text.RegularExpressions.Regex
     RePuce = new System.Text.RegularExpressions.Regex(@"^(\s*)[-*+]\s+(.*)$"),
     ReNumero = new System.Text.RegularExpressions.Regex(@"^(\s*)(\d+[.)])\s+(.*)$"),
     ReTableau = new System.Text.RegularExpressions.Regex(@"^\s*\|"),
-    ReTrait = new System.Text.RegularExpressions.Regex(@"^\s*\|[\s:|-]+\|\s*$"),
+    ReTrait = new System.Text.RegularExpressions.Regex(@"^\s*\|[\s:|-]*-[\s:|-]*$"),
+    ReSaut = new System.Text.RegularExpressions.Regex(@"<br\s*/?>", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
     ReCitation = new System.Text.RegularExpressions.Regex(@"^\s*>\s?(.*)$"),
     ReLigne = new System.Text.RegularExpressions.Regex("\r?\n");
 private static void EnLigne(System.Windows.Documents.Paragraph p, string t, bool gras = false) {
@@ -54,14 +55,82 @@ private static void BlocCode(EtatDocument e) {
     p.Inlines.Add(new System.Windows.Documents.Run(string.Join("\n", e.code).TrimEnd()));
     e.Document.Blocks.Add(p);
 }
+// ---------- tableaux ----------
+// "| a | b |" -> cellules ; \| et un | entre deux ` ne separent pas
+private static System.Collections.Generic.List<string> Cellules(string l) {
+    var r = new System.Collections.Generic.List<string>(); var c = new System.Text.StringBuilder(); bool code = false; l = l.Trim();
+    for (int i = l.StartsWith("|", StringComparison.Ordinal) ? 1 : 0; i < l.Length; i++) {
+        if (l[i] == '\\' && i + 1 < l.Length && l[i + 1] == '|') { c.Append('|'); i++; continue; }
+        if (l[i] == '`') code = !code && l.IndexOf('`', i + 1) > 0;
+        if (l[i] == '|' && !code) { r.Add(c.ToString().Trim()); c.Clear(); } else c.Append(l[i]);
+    }
+    if (c.ToString().Trim().Length > 0) r.Add(c.ToString().Trim());
+    return r;
+}
+private static void Cellule(System.Windows.Documents.TableRow rang, string t, System.Windows.TextAlignment cote, bool tete, bool derniere) {
+    var p = new System.Windows.Documents.Paragraph(); p.Margin = new System.Windows.Thickness(0); p.TextAlignment = cote; p.FontSize = 13.5; p.LineHeight = 19;
+    string[] lignes = ReSaut.Split(t);
+    for (int i = 0; i < lignes.Length; i++) { if (i > 0) p.Inlines.Add(new System.Windows.Documents.LineBreak()); EnLigne(p, lignes[i].Trim(), tete); }
+    var c = new System.Windows.Documents.TableCell(p); c.Padding = new System.Windows.Thickness(10, 5, 10, 5);
+    if (tete) c.Background = Encre("#1A1E22");
+    if (!derniere) { c.BorderBrush = Encre("#262C31"); c.BorderThickness = new System.Windows.Thickness(0, 0, 0, 1); }
+    rang.Cells.Add(c);
+}
+private static void BlocTableau(EtatDocument e) {
+    var l = e.tableau;
+    if (l.Count < 2 || !ReTrait.IsMatch(l[1])) {   // des barres, mais pas un tableau (ou sa 1re ligne, le temps que la suite arrive)
+        foreach (string x in l) {
+            if (ReTrait.IsMatch(x)) continue;
+            var p = new System.Windows.Documents.Paragraph(); p.FontFamily = PoliceCode; p.FontSize = 12.5; p.LineHeight = 17; p.Margin = new System.Windows.Thickness(0);
+            p.Inlines.Add(new System.Windows.Documents.Run(x.Trim())); e.Document.Blocks.Add(p);
+        }
+        return;
+    }
+    var rangs = new System.Collections.Generic.List<System.Collections.Generic.List<string>>(); int n = Math.Max(1, Cellules(l[0]).Count);
+    for (int i = 0; i < l.Count; i++) {
+        if (i == 1 || (i > 1 && ReTrait.IsMatch(l[i]))) continue;
+        var c = Cellules(l[i]);
+        while (c.Count < n) c.Add("");
+        for (; c.Count > n; c.RemoveAt(n)) c[n - 1] += " | " + c[n];   // une barre de trop : rien n'est perdu
+        rangs.Add(c);
+    }
+    var t = new System.Windows.Documents.Table(); t.CellSpacing = 0; t.Margin = new System.Windows.Thickness(0, 8, 0, 10); t.BorderBrush = Encre("#262C31"); t.BorderThickness = new System.Windows.Thickness(1);
+    // WPF donne la meme largeur a toutes les colonnes : on la regle sur le texte. Petit tableau : a sa taille ;
+    // grand : les colonnes courtes (dates, montants) gardent la leur, les autres se partagent le reste.
+    var poids = new double[n]; double total = 0, courtes = 0, longues = 0;
+    for (int k = 0; k < n; k++) {
+        int large = 3, mot = 3;
+        foreach (var r in rangs) foreach (string x in ReSaut.Split(r[k].Replace("**", "").Replace("`", ""))) { large = Math.Max(large, x.Trim().Length); foreach (string m in x.Split(' ')) mot = Math.Max(mot, m.Length); }
+        poids[k] = Math.Max(Math.Min(mot, 30), Math.Min(large, 45)) * 7.8 + 24; total += poids[k];
+        if (poids[k] <= 150) courtes += poids[k]; else longues += poids[k];
+    }
+    bool fixer = longues > 0 && courtes <= 240;
+    foreach (double x in poids) {   // la somme des parts doit faire 100 : sinon WPF ecrase les autres colonnes
+        var c = new System.Windows.Documents.TableColumn(); t.Columns.Add(c);
+        c.Width = total <= 400 || (fixer && x <= 150) ? new System.Windows.GridLength(x) : new System.Windows.GridLength(100 * x / (fixer ? longues : total), System.Windows.GridUnitType.Star);
+    }
+    if (total <= 400) t.Columns.Add(new System.Windows.Documents.TableColumn());
+    var cotes = Cellules(l[1]); var groupe = new System.Windows.Documents.TableRowGroup(); t.RowGroups.Add(groupe);
+    for (int i = 0; i < rangs.Count; i++) {
+        var rang = new System.Windows.Documents.TableRow(); groupe.Rows.Add(rang);
+        for (int k = 0; k < n; k++) {
+            string s = k < cotes.Count ? cotes[k] : ""; bool g = s.StartsWith(":", StringComparison.Ordinal), d = s.Length > 1 && s.EndsWith(":", StringComparison.Ordinal);
+            Cellule(rang, rangs[i][k], d ? (g ? System.Windows.TextAlignment.Center : System.Windows.TextAlignment.Right) : System.Windows.TextAlignment.Left, i == 0, i == rangs.Count - 1);
+        }
+    }
+    e.Document.Blocks.Add(t);
+}
 private static void Ligne(EtatDocument e, string l) {
+    if (e.code == null) {
+        if (ReTableau.IsMatch(l)) { if (e.tableau == null) e.tableau = new System.Collections.Generic.List<string>(); e.tableau.Add(l); e.ecart = false; return; }
+        if (e.tableau != null) { BlocTableau(e); e.tableau = null; }
+    }
     if (ReBarriere.IsMatch(l)) {
         if (e.code != null) { BlocCode(e); e.code = null; } else e.code = new System.Collections.Generic.List<string>();
         return;
     }
     if (e.code != null) { e.code.Add(l); return; }
     if (l.Trim().Length == 0) { e.ecart = true; return; }
-    if (ReTrait.IsMatch(l)) { e.ecart = false; return; }
     var p = new System.Windows.Documents.Paragraph();
     bool espace = e.ecart && e.Document.Blocks.Count > 0;
     e.ecart = false;
@@ -76,9 +145,6 @@ private static void Ligne(EtatDocument e, string l) {
     } else if ((m = ReNumero.Match(l)).Success) {
         p.Margin = new System.Windows.Thickness(14 + 2 * m.Groups[1].Length, espace ? 6 : 1, 0, 1); p.TextIndent = -18;
         var r = new System.Windows.Documents.Run(m.Groups[2].Value + "  "); r.Foreground = Encre("#C6CED4"); p.Inlines.Add(r); EnLigne(p, m.Groups[3].Value);
-    } else if (ReTableau.IsMatch(l)) {
-        p.FontFamily = PoliceCode; p.FontSize = 12.5; p.LineHeight = 17;
-        p.Inlines.Add(new System.Windows.Documents.Run(l.Trim()));
     } else if ((m = ReCitation.Match(l)).Success) {
         p.BorderBrush = Encre("#3A4249"); p.BorderThickness = new System.Windows.Thickness(3, 0, 0, 0); p.Padding = new System.Windows.Thickness(10, 0, 0, 0);
         p.Foreground = Encre("#98A3AC"); EnLigne(p, m.Groups[1].Value);
@@ -89,6 +155,7 @@ public static System.Windows.Documents.FlowDocument Markdown(string md) {
     var e = new EtatDocument();
     foreach (string l in ReLigne.Split(md ?? "")) Ligne(e, l);
     if (e.code != null) BlocCode(e);
+    if (e.tableau != null) BlocTableau(e);
     return e.Document;
 }
 public static EtatDocument NouveauDocument() { return new EtatDocument(); }
@@ -102,11 +169,13 @@ public static void Completer(EtatDocument e, System.Text.StringBuilder texte) {
         for (int i = 0; i < lignes.Length - 1; i++) Ligne(e, lignes[i]);
         e.pos += fin; reste = reste.Substring(fin);
     }
-    int n = e.Document.Blocks.Count; bool ecart = e.ecart; var code = e.code;
+    int n = e.Document.Blocks.Count; bool ecart = e.ecart; var code = e.code; var tableau = e.tableau;
     if (code != null) e.code = new System.Collections.Generic.List<string>(code);
+    if (tableau != null) e.tableau = new System.Collections.Generic.List<string>(tableau);
     Ligne(e, reste);
     if (e.code != null) BlocCode(e);
-    e.queue = e.Document.Blocks.Count - n; e.ecart = ecart; e.code = code;
+    if (e.tableau != null) BlocTableau(e);
+    e.queue = e.Document.Blocks.Count - n; e.ecart = ecart; e.code = code; e.tableau = tableau;
 }
 
 // Journal de discussion lu depuis la fin, par morceaux de lignes entieres : messages et compactages seulement.

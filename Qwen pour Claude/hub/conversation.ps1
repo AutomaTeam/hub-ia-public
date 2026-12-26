@@ -43,6 +43,7 @@ __STYLES__
         <Ellipse x:Name="CDot" Width="8" Height="8" Fill="#98A3AC" VerticalAlignment="Center"/>
         <TextBlock x:Name="CEtat" MaxWidth="190" TextTrimming="CharacterEllipsis" Text="Préparation…" Margin="8,0,14,0" Foreground="#C6CED4" VerticalAlignment="Center"/>
         <Button x:Name="CDown" Style="{StaticResource BtnNu}" Visibility="Collapsed" Content="↓" ToolTip="Dernier message" AutomationProperties.Name="Dernier message"/>
+        <Button x:Name="CModifs" Style="{StaticResource BtnNu}" Content="Modifications" FontSize="13" Visibility="Collapsed" ToolTip="Voir les fichiers que Qwen a changés dans cette discussion"/>
         <Button x:Name="CFind" Style="{StaticResource BtnNu}" Padding="10,9" ToolTip="Rechercher dans cette discussion (Ctrl+F)" AutomationProperties.Name="Rechercher dans la discussion">
           <Path Data="M11 5.5 A5.5 5.5 0 1 1 0 5.5 A5.5 5.5 0 1 1 11 5.5 M9 9 L15 15" Stroke="#98A3AC" StrokeThickness="1.5"/>
         </Button>
@@ -262,6 +263,7 @@ function Test-FilVierge {
     return [bool](-not $c -or (-not $c.Commence -and -not $c.Occupe -and -not $c.Prep -and -not $c.Proc -and -not @($c.Images).Count -and -not ($c.Ui -and $c.Ui.CSaisie.Text.Length)))
 }
 function Add-BulleUtilisateur([string]$t, $images = @(), [int]$nbImages = 0) {
+    $script:Chat.DernierMessage = $t
     $b = New-Object Windows.Controls.Border
     $b.HorizontalAlignment = 'Right'; $b.MaxWidth = 660; $b.Margin = '70,10,0,10'; $b.Padding = '15,10'; $b.CornerRadius = 14
     $b.Background = Get-Brosse '#20252A'
@@ -472,6 +474,7 @@ function Set-ChatEtat([string]$texte, [string]$couleur = 'Gris', [bool]$pulse = 
 }
 function Set-ChatOccupe([bool]$o) {
     $c = $script:Chat; $c.Occupe = $o
+    if ($o) { Start-SuiviTour } else { Complete-SuiviTour }   # modifications.ps1 : le dossier avant et après la réponse
     $c.Ui.CStop.Visibility = $(if ($o) { 'Visible' } else { 'Collapsed' })
     if (-not $o) { Set-ChatPret }
     Update-ChoixChat
@@ -623,7 +626,7 @@ function Sync-ProjetChat {
     if (-not $c -or -not $c.Vue -or $c.Commence -or $c.EnAttente -or $c.Dossier -eq $script:P.dossiers[0]) { return }
     $texte = $c.Ui.CSaisie.Text; $images = @($c.Images)
     Reset-Chat 'new' ''
-    foreach ($i in $images) { if ($i.bmp) { Add-ImageChat $i.bmp } }
+    foreach ($i in $images) { if ($i.bmp) { Add-ImageChat $i.bmp $i.chemin } }
     $c.Ui.CSaisie.Text = $texte; $c.Ui.CSaisie.CaretIndex = $texte.Length
 }
 function Start-CaptureChat {
@@ -654,6 +657,7 @@ function Start-PreparationAuto {
 function Start-PreparationChat([string]$id) {
     $c = $script:Chat
     $c.Reglages = Get-SignatureReglages; $c.EchecPrep = $false
+    Start-PhotoSuivi
     $c.FicPrep = Join-Path $ChatPrepDir ("prep-{0}.json" -f [guid]::NewGuid().ToString('N'))
     $c.LogPrep = $c.FicPrep -replace '\.json$', '.log'
     $a = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`" -Action Preparer -Dossier `"$($c.Dossier)`" -Sortie `"$($c.FicPrep)`" " +
@@ -759,6 +763,7 @@ function Stop-ClaudeChat {
         try { if (-not $c.Proc.WaitForExit(1500)) { & taskkill.exe /PID $c.Proc.Id /T /F 2>$null | Out-Null } } catch {}
     }
     $c.Proc = $null
+    Complete-SuiviTour
     Stop-RelectureChat
 }
 
@@ -913,6 +918,7 @@ function Read-EvenementChat($o) {
                 if ($x.type -eq 'tool_result' -and $c.Outils.ContainsKey([string]$x.tool_use_id)) {
                     # seulement une modification faite : une écriture refusée ou ratée ne déclenche pas de relecture
                     if (-not $x.is_error -and $c.Outils[[string]$x.tool_use_id].nom -in 'Write', 'Edit', 'MultiEdit', 'NotebookEdit') { $c.Modifie = $true }
+                    Request-SuiviChat $c.Outils[[string]$x.tool_use_id] ([bool]$x.is_error)
                     $texteRes = Get-TexteResultat $x.content
                     Set-ResultatOutil $c.Outils[[string]$x.tool_use_id] $texteRes ([bool]$x.is_error)
                     Add-VisuelsOutil $c.Outils[[string]$x.tool_use_id] @(Get-SourcesChat $x.content)
@@ -1202,7 +1208,8 @@ function Test-ModeleImages {
     return $false
 }
 # image reduite a 1568 px au plus (cote le plus long), en PNG base64, et miniature dans la bande au-dessus de la saisie
-function Add-ImageChat($src) {
+# le nom du fichier part avec l'image (Get-BlocImages) : sinon Qwen en invente un
+function Add-ImageChat($src, [string]$chemin = '') {
     $c = $script:Chat
     if (-not (Test-ModeleImages)) { return }
     if (@($c.Images).Count -ge 6) { [void](Add-Note '6 images au plus par message.' '#E0B15A'); return }
@@ -1212,13 +1219,15 @@ function Add-ImageChat($src) {
     $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
     $ms = New-Object IO.MemoryStream; $enc.Save($ms)
     $gel = $bmp.Clone(); $gel.Freeze()
-    $im = @{ b64 = [Convert]::ToBase64String($ms.ToArray()); bmp = $gel }
+    if (-not $chemin -and $src -is [Windows.Media.Imaging.BitmapImage] -and $src.UriSource -and $src.UriSource.IsFile) { $chemin = $src.UriSource.LocalPath }
+    $im = @{ b64 = [Convert]::ToBase64String($ms.ToArray()); bmp = $gel; chemin = $chemin }
     $c.Images = @($c.Images) + @($im)
     Update-RailChat
     # miniature avec une croix pour la retirer
     $g = New-Object Windows.Controls.Grid; $g.Margin = '0,0,8,4'
     $b = New-Object Windows.Controls.Border; $b.CornerRadius = 8; $b.BorderBrush = Get-Brosse '#3A4249'; $b.BorderThickness = 1; $b.ClipToBounds = $true
     $i = New-Object Windows.Controls.Image; $i.Source = $gel; $i.Height = 64; $i.MaxWidth = 140; $b.Child = $i
+    if ($chemin) { $b.ToolTip = [IO.Path]::GetFileName($chemin) }
     $x = New-Object Windows.Controls.Button; $x.Style = $c.Vue.FindResource('BtnDanger'); $x.Content = '✕'; $x.Padding = '5,0'; $x.Margin = '0'; $x.FontSize = 10
     $x.HorizontalAlignment = 'Right'; $x.VerticalAlignment = 'Top'; $x.ToolTip = 'Retirer cette image'; $x.Tag = @($im, $g)
     $x.Add_Click({ param($s) $script:Chat.Images = @($script:Chat.Images | Where-Object { $_ -ne $s.Tag[0] }); $script:Chat.Ui.CImages.Children.Remove($s.Tag[1]); Update-RailChat; if (-not @($script:Chat.Images).Count) { $script:Chat.Ui.CImages.Visibility = 'Collapsed' } })
@@ -1237,6 +1246,11 @@ function Add-ImagePressePapiers {
         }
     } catch { Add-Erreur "Collage de l'image impossible : $($_.Exception.Message)" ; return $true }
     return $false
+}
+function Get-BlocImages($images) {
+    if (-not @($images | Where-Object { $_.chemin }).Count) { return }   # captures collées : pas de nom à donner
+    $n = 0
+    return "<hub-images>The attached images are, in order:`n" + (($images | ForEach-Object { $n++; "$n. $(if ($_.chemin) { $_.chemin } else { '(pasted screenshot, no file name)' })" }) -join "`n") + "`n</hub-images>"
 }
 function Clear-ImagesChat { $c = $script:Chat; $c.Images = @(); $c.Ui.CImages.Children.Clear(); $c.Ui.CImages.Visibility = 'Collapsed' }
 
@@ -1334,6 +1348,8 @@ function Send-MessageChat([switch]$ApresPreparation) {
     }
     $tEnvoi = if ($c.NoteRestauration) { $c.NoteRestauration + "`n`n" + $t } else { $t }
     $contenu = if ($images.Count) { , @(@($images | ForEach-Object { @{ type = 'image'; source = @{ type = 'base64'; media_type = 'image/png'; data = $_.b64 } } }) + @(@{ type = 'text'; text = $(if ($tEnvoi) { $tEnvoi } else { 'Voici une image.' }) })) } else { $tEnvoi }
+    $noms = Get-BlocImages $images
+    if ($noms) { $contenu = @($contenu) + @(@{ type = 'text'; text = $noms }) }
     $ctxProjet = $null
     try { $ctxProjet = Get-ContexteProjetChat } catch {
         [void](Add-Note 'Mémoire locale indisponible pour cet envoi.' '#E0B15A')
@@ -1423,6 +1439,7 @@ function Reset-Chat([string]$mode, [string]$id) {
         Update-AccueilChat
         $c.Ui.CStarter.Visibility = 'Visible'
     }
+    Reset-SuiviChat $(if ($mode -eq 'id') { $id } else { '' })
     Set-ChatEtat '' 'Gris'   # rien n'est lancé tant qu'on n'écrit pas (Start-PreparationAuto)
     Update-ChatSous
     Update-ChoixChat
@@ -1462,6 +1479,7 @@ function New-FilChat {
     foreach ($n in 'CDot', 'CEtat', 'CExporter', 'CRevenir', 'CRelire', 'CRelireClaude', 'CRelireAuto', 'CTitre', 'CSous', 'CContexte', 'CJaugeContexte', 'CMesure', 'CAjouter', 'CProjet', 'CProjetNom', 'CPerm', 'CPermNom', 'CModele', 'CModeleNom', 'CMenuChoix', 'CChoix', 'CDefil', 'CFil', 'CStop', 'CEnvoyer', 'CRapide', 'CSaisie', 'CAide', 'CImages') { $ui[$n] = $w.FindName($n) }
     $script:Chat = @{ Vue = $w; Ui = $ui; Outils = @{}; Blocs = @{}; Attente = @(); Aide = $ui.CAide.Text; EnAttente = $false; Pulse = $false; ABas = $true; Images = @() }
     Initialize-LectureChat $w $ui
+    Initialize-SuiviChat $w
     Register-MenuHub $w.FindName('CPlus') $w.FindName('CMenu')
     $w.FindName('CFin').Add_Click({
         if (!(Confirm-FinChat 'Terminer cette session')) { return }
@@ -1546,6 +1564,7 @@ function Close-FilChat {
     $c.ArretVoulu = $true
     Stop-ClaudeChat
     Close-AtelierChat
+    Close-ModifsChat
     $c.Ui.CDot.BeginAnimation([Windows.UIElement]::OpacityProperty, $null)
     $script:Ui.ChatHost.Content = $null
     $script:Ui.ChatHost.Visibility = 'Collapsed'

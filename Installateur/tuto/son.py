@@ -108,15 +108,25 @@ def carillon(fs=(659.25, 987.77)):   # c'est fait
     return x * 0.4
 
 
+def cuivres(d=1.25, f=55.0):   # le grand « braam » des bandes-annonces
+    t = temps(d); x = sum(((f * m * 2 ** (c / 1200) * t + hasard.random()) % 1) * 2 - 1 for m in (1, 1.5, 2) for c in (-11, -4, 5, 12)) / 6
+    k = np.exp(-t * 3.2); x = filtre(x, 420) * (1 - k) + filtre(x, 2600) * k
+    return np.tanh(2.6 * x) * np.minimum(1, t / 0.012) * np.exp(-t * 2.3)
+
+
+def aspiration(d=0.55):   # tout est avale par le logo
+    t = temps(d); k = t / d; x = bruit(d); return (filtre(filtre(x, 300, "high"), 2200) * (1 - k) + filtre(filtre(x, 1500, "high"), 10000) * k) * k ** 3 * 0.8
+
+
 def main():
-    a = argparse.ArgumentParser(); a.add_argument("--travail", required=True); T = Path(a.parse_args().travail)
+    a = argparse.ArgumentParser(); a.add_argument("--travail", required=True); a.add_argument("--scenario", default="scenario"); a = a.parse_args(); T = Path(a.travail)
     lire = lambda f: json.loads(Path(f).read_text("utf-8-sig"))
-    film, voix, sc = lire(T / "film.json"), lire(T / "voix.json"), lire(ICI / "scenario.json"); infos = {s["id"]: s for s in sc["scenes"]}
-    b = sc["tempo"]; mesure = 4 * b; debut, t = {}, 0.0
+    film, voix, sc = lire(T / "film.json"), lire(T / "voix.json"), lire(ICI / f"{a.scenario}.json"); infos = {s["id"]: s for s in sc["scenes"]}
+    annonce = "signature" in sc; b = sc["tempo"]; mesure = 4 * b; debut, t = {}, 0.0
     for s in film["scenes"]:
         debut[s["id"]] = t; t += s["duree"]
     total = t; N = int(total * SR); logo = debut["accroche"] + voix["accroche"]["phrases"][-1]["t"]
-    final = debut["fin"] + voix["fin"]["phrases"][-1]["t"]; pause = (debut["autoriser"], debut["resultat"])   # la musique retient son souffle
+    final = debut["fin"] + voix["fin"]["phrases"][-1]["t"]; ids = [s["id"] for s in film["scenes"]]; pause = (debut["autoriser"], debut[ids[ids.index("autoriser") + 1]])   # la musique retient son souffle
     rythme = lambda t: logo - 1e-6 <= t < debut["fin"] - 1e-6 and not pause[0] - 1e-6 <= t < pause[1] - 1e-6
 
     voie = np.zeros((N, 2)); parole = np.zeros(N)
@@ -184,6 +194,16 @@ def main():
         poser(fx, impact(), t, v)
     for p in voix["fin"]["phrases"][:-1]:
         poser(fx, impact(1.0), debut["fin"] + p["t"], 0.38)
+    if annonce:
+        for k, p in enumerate(voix["accroche"]["phrases"][:-1]):
+            poser(fx, cuivres(1.2, (55.0, 55.0, 65.41)[k]), debut["accroche"] + p["t"], 0.62)
+        poser(fx, aspiration(), logo - 0.56, 0.9); poser(fx, cuivres(1.9), logo, 0.75); poser(fx, cuivres(1.6), pause[1], 0.45); poser(fx, cuivres(2.4), final, 0.75)
+        for k in range(8):   # roulement avant chaque chute
+            poser(fx, clap(), pause[1] - (8 - k) * b / 4, 0.10 + 0.05 * k)
+        for k in range(24):   # les papiers se rangent un par un
+            poser(fx, note((440.0, 523.25, 659.25, 783.99, 880.0)[k % 5] * (1 + k // 12), 0.16), debut["rangement"] + 0.22 + 0.026 * k, 0.16, k / 12 - 1); poser(fx, clic(), debut["rangement"] + 0.22 + 0.026 * k, 0.16, k / 12 - 1)
+        p = debut["resultat"] + voix["resultat"]["phrases"][0]["t"] + 1.05; poser(fx, impact(1.2), p + 0.02, 0.6); poser(fx, cuivres(1.3), p + 0.02, 0.4); poser(fx, carillon(), p + 0.42, 0.24)
+        p = debut["prive"] + voix["prive"]["phrases"][0]["t"]; poser(fx, impact(1.4), p, 0.6); poser(fx, clic(), p + 0.36, 0.9); poser(fx, touche(), p + 0.37, 1.2)
     poser(fx, carillon(), pause[1] + 0.02, 0.30); poser(fx, carillon((880.0, 1318.5)), final + 0.02, 0.22)
     for s in film["scenes"]:
         t0 = debut[s["id"]]
@@ -198,7 +218,9 @@ def main():
             poser(fx, touche(), t0 + t, 0.22 + 0.10 * hasard.random(), 0.3 * hasard.random() - 0.15)
     fx = fx + 0.22 * reverbe(fx, 1.5)
 
-    lisse = filtre(np.concatenate([parole, np.zeros(SR)]), 3.0, ordre=1)[:N]; baisse = 10 ** (-7.5 * np.clip(lisse, 0, 1) / 20)
+    lisse = filtre(np.concatenate([parole, np.zeros(SR)]), 3.0, ordre=1)[:N]; baisse = 10 ** ((-6.0 if annonce else -7.5) * np.clip(lisse, 0, 1) / 20)
+    if annonce:   # un quart de seconde de vide, puis la chute
+        musique *= (1 - ((np.arange(N) / SR > logo - 0.30) & (np.arange(N) / SR < logo)))[:, None]
     fondu = np.interp(axe, [0, 0.02, total - 0.9, total], [0, 1, 1, 0])
     mix = voie + (musique * 0.36 * baisse[:, None] + fx * 0.36 * (0.55 + 0.45 * baisse)[:, None]) * fondu[:, None]
     parle = parole > 0; r = lambda x: 20 * np.log10(np.sqrt((x[parle] ** 2).mean()) + 1e-9)

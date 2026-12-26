@@ -17,11 +17,13 @@ COMMUN = ("Native French speaker from Paris, perfect standard French pronunciati
           "Never shouting, never exaggerated, never monotone. Fluid, fairly brisk pace with short pauses between sentences. Clean dry recording, no noise, no music.")
 VOIX = {"homme": "A French man in his late thirties with a deep, low-pitched, warm baritone voice, slightly husky. Calm confidence, like a well-known actor narrating a premium product film. " + COMMUN,
         "bande": "A French male movie-trailer narrator with a deep, resonant, low-pitched voice. Intimate and powerful, controlled intensity, cinematic, yet warm and human. " + COMMUN,
+        "annonce": "A French male movie-trailer narrator in his forties with a very deep, resonant, low-pitched, slightly gravelly voice. Controlled power and tension, short "
+                   "punchy sentences, each one landing with weight, a clear pause after every sentence, cinematic and confident. " + COMMUN,
         "femme": "A French woman in her thirties with a warm, velvety, low to medium-pitched voice. Confident and elegant, like an actress narrating a premium product film. " + COMMUN}
 
 
 def scenes():
-    return json.loads((ICI / "scenario.json").read_text("utf-8"))
+    return json.loads((ICI / f"{a.scenario}.json").read_text("utf-8"))
 
 
 def niveau(x, sr, pas=0.01):
@@ -122,14 +124,19 @@ def decouper(a):
         sys.exit("Decoupe impossible : trop peu de silences")
     d = T / "voix"; d.mkdir(exist_ok=True); sortie, k = {}, 0
     for s in sc["scenes"]:
-        noir = s["entree"] == "noir"; grille = sc["tempo"] if noir else demi
-        t = 0.5 if noir else 1.0 if s["entree"] == "vive" else 0.25; liste = []
+        noir = s["entree"] == "noir" and "signature" not in sc   # la bande-annonce va plus vite
+        grille = sc["tempo"] if noir else demi
+        t = sc["tempo"] if noir else 2 * sc["tempo"] if s.get("titre") else demi; liste = []
         for i, p in enumerate(s["phrases"]):
             u, v = morceaux[k]; k += 1; u, v = max(0, u - 0.05), v + 0.09
+            if p.get("saute"):
+                continue
             y = resserrer(x[int(u * sr):int(v * sr)], sr); f = int(0.012 * sr); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f)
             if s["id"] == "accroche" and i == len(s["phrases"]) - 1:
                 t = math.ceil(t / (4 * sc["tempo"]) - 1e-6) * 4 * sc["tempo"]                # le logo tombe sur une mesure
-            nom = f"{s['id']}-{i + 1}.wav"; sf.write(d / nom, y, sr); duree = len(y) / sr
+            if s["id"] == "fin" and i == len(s["phrases"]) - 1:
+                t = math.ceil(t / sc["tempo"] - 1e-6) * sc["tempo"]
+            nom = f"{s['id']}-{len(liste) + 1}.wav"; sf.write(d / nom, y, sr); duree = len(y) / sr
             liste.append({"f": nom, "t": round(t, 3), "fin": round(t + duree, 3), "dit": p["dit"]})
             t = math.ceil((t + duree + 0.06) / grille - 1e-6) * grille
         sortie[s["id"]] = {"duree": liste[-1]["fin"], "phrases": liste}
@@ -142,5 +149,5 @@ def decouper(a):
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(); a.add_argument("quoi", choices=["essais", "decouper"]); a.add_argument("--travail", required=True)
-    a.add_argument("--qui", default="homme,bande,femme"); a.add_argument("--prises", type=int, default=2); a.add_argument("--graine", type=int, default=1); a.add_argument("--prise", default="homme-1")
+    a.add_argument("--qui", default="homme,bande,femme"); a.add_argument("--prises", type=int, default=2); a.add_argument("--graine", type=int, default=1); a.add_argument("--prise", default="homme-1"); a.add_argument("--scenario", default="scenario")
     a = a.parse_args(); sys.stdout.reconfigure(encoding="utf-8"); globals()[a.quoi](a)

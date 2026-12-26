@@ -16,6 +16,8 @@ sont prises en charge mais n'ont pas encore été essayées. Sans carte graphiqu
 
 ## Voir comment ça marche
 
+[Bande-annonce, 29 s](Installateur/tuto/bande-annonce.mp4), à regarder aussi sur [automateam.fr](https://automateam.fr/projets/hub-ia/).
+
 [Tuto vidéo, 1 min 26](Qwen%20pour%20Claude/hub/tuto.mp4). Il est aussi proposé à l'ouverture du Hub, puis dans les Réglages.
 
 ## Bon à savoir
@@ -30,11 +32,11 @@ sont prises en charge mais n'ont pas encore été essayées. Sans carte graphiqu
 |---|---|
 | `Qwen pour Claude` | le Hub (PowerShell et WPF) et ses scripts |
 | `Labo LLM` | catalogue, tests et comparaison de modèles (Python) |
-| `Installateur` | l'installateur, et la fabrication du tuto vidéo |
+| `Installateur` | l'installateur, et la fabrication du tuto et de la bande-annonce |
 | `Tests` | `python Tests/lancer.py`, ou `--tout` avec l'interface |
 | `Sources Atelier Agent` | ancien programme compagnon (C#) |
 
 Certains réglages et mesures viennent du PC sur lequel le Hub a été écrit. Trois tâches du banc d'essai (`pf-…`), tirées d'un projet
 privé, ne sont pas incluses. Composants tiers, chacun avec sa licence :
 [Freefall](Qwen%20pour%20Claude/freefall-hub/freefall/LICENSE) (MIT) et [WebView2](Qwen%20pour%20Claude/hub/WebView2/LICENSE.txt) (Microsoft).
-La voix du tuto est une voix de synthèse ([Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), Apache 2.0) ; sa musique est calculée par `Installateur/tuto/son.py`.
+La voix des vidéos est une voix de synthèse ([Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), Apache 2.0) ; leur musique est calculée par `Installateur/tuto/son.py`.

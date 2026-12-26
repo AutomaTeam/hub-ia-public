@@ -7,6 +7,7 @@ $Images = Join-Path $Travail 'images'; [void](New-Item -ItemType Directory -Forc
 $Durees = [IO.File]::ReadAllText((Join-Path $Travail 'voix.json')) | ConvertFrom-Json
 $Timer.Stop()
 $Largeur = 1400; $Hauteur = 790; $Echelle = 2
+$Tempo = $(if ($env:HUB_TUTO_TEMPO) { [double]::Parse($env:HUB_TUTO_TEMPO, [Globalization.CultureInfo]::InvariantCulture) } else { 0.5 })
 $script:Film = New-Object Collections.ArrayList; $script:NumImage = 0
 
 function Wait-Rendu { $Win.Dispatcher.Invoke([Action]{}, 'ApplicationIdle') }
@@ -77,7 +78,7 @@ function Get-T([int]$phrase) { return [double]$Durees.($script:Scene.id).phrases
 function Start-Scene([string]$id, [double]$marge = 0.3) {
     $script:Scene = @{ id = $id; duree = 0; images = New-Object Collections.ArrayList; camera = New-Object Collections.ArrayList
                        souris = New-Object Collections.ArrayList; touches = New-Object Collections.ArrayList; frappes = New-Object Collections.ArrayList; cadres = New-Object Collections.ArrayList }
-    $script:V = [double]$Durees.$id.duree; $script:Scene.duree = [Math]::Ceiling(($V + $marge) / 0.5 - 1e-6) * 0.5   # coupes sur le tempo
+    $script:V = [double]$Durees.$id.duree; $script:Scene.duree = [Math]::Ceiling(($V + $marge) / $Tempo - 1e-6) * $Tempo   # coupes sur le tempo
     [void]$script:Film.Add($script:Scene)
 }
 function Add-Camera([double]$t, [double]$x, [double]$y, [double]$z) { [void]$script:Scene.camera.Add(@{ t = $t; x = $x; y = $y; z = $z }) }
@@ -124,6 +125,13 @@ Close-FilChat; Update-Projet; $script:PreparationEssai = $true
 Select-PageHub 'claude'; Update-Conversations -Force; Wait-Rendu
 $c = $script:Chat; $u = $c.Ui; $c.Timer.Stop()
 $mx = $Win.Content.ActualWidth / 2; $my = $Win.Content.ActualHeight / 2
+
+function Complete-Film {
+    $sortie = @{ largeur = $Win.Content.ActualWidth; hauteur = $Win.Content.ActualHeight; scenes = $script:Film.ToArray() }
+    [IO.File]::WriteAllText((Join-Path $Travail 'film.json'), ($sortie | ConvertTo-Json -Depth 8))
+    $script:Quitter = $true; [IO.File]::WriteAllText((Join-Path $Test 'fini.txt'), 'tournage'); Exit-Hub
+}
+if ($env:HUB_TUTO_FILM) { . $env:HUB_TUTO_FILM; Complete-Film; return }   # autre film, meme decor
 
 # ---------- 1. l'accroche (plein ecran, dessinee au montage), puis l'ecran ----------
 $bas = $my * 2 - 215
@@ -240,6 +248,4 @@ $script:FilmDialogue.Close(); $script:FilmDialogue = $null
 Start-Scene 'fin' 2.4
 Add-Image 0; Add-Camera 0 $mx $my 1
 
-$sortie = @{ largeur = $Win.Content.ActualWidth; hauteur = $Win.Content.ActualHeight; scenes = $script:Film.ToArray() }
-[IO.File]::WriteAllText((Join-Path $Travail 'film.json'), ($sortie | ConvertTo-Json -Depth 8))
-$script:Quitter = $true; [IO.File]::WriteAllText((Join-Path $Test 'fini.txt'), 'tournage'); Exit-Hub
+Complete-Film

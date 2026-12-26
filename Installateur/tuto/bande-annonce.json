@@ -1,0 +1,32 @@
+{
+  "note": "Bande-annonce du Hub IA, 30 s au plus. Mêmes règles que scenario.json. « dit » : AutomaTeam est écrit comme il se prononce ; « saute » : lu par la voix, mais pas gardé.",
+  "tempo": 0.46875,
+  "chapitres": false,
+  "signature": "Créé par *AutomaTeam*",
+  "adresse": "automateam.fr",
+  "scenes": [
+    { "id": "accroche", "chapitre": "Le bazar", "entree": "noir", "phrases": [
+      { "dit": "Tes factures.", "ecrit": "Tes *factures*." },
+      { "dit": "Tes photos.", "ecrit": "Tes *photos*." },
+      { "dit": "Tes papiers.", "ecrit": "Tes *papiers*." },
+      { "dit": "Le Hub IA s'en charge.", "ecrit": "Hub IA" } ] },
+    { "id": "ecrire", "chapitre": "Demander", "entree": "ouverture", "phrases": [
+      { "dit": "Demande, avec tes mots.", "ecrit": "Demande, *avec tes mots*." } ] },
+    { "id": "travail", "chapitre": "Il travaille", "entree": "", "phrases": [
+      { "dit": "Il lit.", "ecrit": "Il *lit*." },
+      { "dit": "Il comprend.", "ecrit": "Il *comprend*." },
+      { "dit": "Il calcule.", "ecrit": "Il *calcule*." } ] },
+    { "id": "autoriser", "chapitre": "Ton accord", "entree": "", "phrases": [
+      { "dit": "Rien ne bouge sans ton accord.", "ecrit": "Rien ne bouge *sans ton accord*." } ] },
+    { "id": "rangement", "chapitre": "Rangé", "entree": "", "phrases": [
+      { "dit": "Et voilà. Tout est rangé.", "ecrit": "Tout est *rangé*." } ] },
+    { "id": "resultat", "chapitre": "Le total", "entree": "vive", "phrases": [
+      { "dit": "Le total ? Déjà fait.", "ecrit": "Le total ? *Déjà fait*." } ] },
+    { "id": "prive", "chapitre": "Chez toi", "entree": "noir", "phrases": [
+      { "dit": "Tes fichiers personnels, traités chez toi.", "ecrit": "Tes fichiers *personnels*|traités *chez toi*." } ] },
+    { "id": "fin", "chapitre": "À toi", "entree": "noir", "phrases": [
+      { "dit": "À toi de jouer.", "ecrit": "À toi *de jouer*." },
+      { "dit": "Hub IA.", "saute": true },
+      { "dit": "Créé par Automatime.", "ecrit": "Hub IA" } ] }
+  ]
+}

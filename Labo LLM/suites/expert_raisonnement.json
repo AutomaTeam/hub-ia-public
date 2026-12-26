@@ -1,0 +1,99 @@
+{
+ "id": "expert_raisonnement",
+ "name": "Expert · Raisonnement",
+ "icon": "🧩",
+ "description": "Neuf problèmes à plusieurs étapes. Dénombrement sous contraintes, décision optimale, probabilités et géométrie discrète.",
+ "max_tokens": 512,
+ "tests": [
+  {
+   "id": "er01",
+   "title": "Les balises de l’estuaire",
+   "prompt": "Trois balises s’allument pendant un instant aux minutes entières. Depuis l’origine t = 0, la première clignote à partir de t = 5 puis toutes les 12 minutes, la deuxième à partir de t = 11 puis toutes les 18 minutes, la troisième à partir de t = 9 puis toutes les 25 minutes. Un observateur arrive à t = 1200 et s’absente de t = 1980 à t = 2070 inclus. À quelle minute t verra-t-il pour la première fois les trois éclats simultanés ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?2909\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "er02",
+   "title": "La boîte choisie à l’aveugle",
+   "prompt": "On choisit une seule boîte, A avec probabilité 1/3 ou B avec probabilité 2/3. A contient 4 perles blanches et 2 noires. B en contient 2 blanches et 5 noires. On tire au hasard trois perles de la boîte choisie, successivement et sans remise. On apprend seulement que les deux premières sont de couleurs différentes. Quelle est la probabilité conditionnelle que la troisième soit noire ?\n\nDonne uniquement la fraction irréductible sous la forme a/b.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?47\\s*/\\s*78\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "er03",
+   "title": "Le sentier sous la diagonale",
+   "prompt": "Sur un quadrillage, on va de (0, 0) à (7, 6) en ajoutant à chaque pas soit (1, 0), soit (0, 1). Chaque sommet visité doit vérifier y ≤ x. Les sommets (2, 1) et (5, 4) sont interdits. Combien d’itinéraires restent possibles ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?95\\.?$"
+   },
+   "max_tokens": 640
+  },
+  {
+   "id": "er04",
+   "title": "Le générique de six lettres",
+   "prompt": "Un générique aligne les lettres A, B, C, D, E et F une fois chacune, de gauche à droite. Il y a exactement une lettre entre B et E, et B précède E. Il y a exactement deux lettres entre A et D, dans un sens ou dans l’autre. C apparaît avant F, qui apparaît avant A. D et F ne sont pas voisins. Quel est le générique ?\n\nDonne uniquement les six lettres accolées dans l’ordre.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?CBDEFA\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "er05",
+   "title": "Deux postes de montage",
+   "prompt": "Deux postes identiques sont libres à la minute 0. Chacune des sept tâches occupe un seul poste sans interruption. A et B durent 8 minutes chacune et n’ont aucun prérequis. C et E durent 5 minutes chacune et attendent toutes deux la fin de A. D dure 8 minutes et attend la fin de B. F dure 4 minutes et attend la fin de C. G dure 2 minutes et attend la fin de D, E et F. Les transferts sont instantanés. À quelle minute peut-on finir G au plus tôt ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?22\\.?$"
+   },
+   "max_tokens": 640
+  },
+  {
+   "id": "er06",
+   "title": "Quatre tiroirs distincts",
+   "prompt": "On range les 23 jetons identiques d’une collection dans quatre tiroirs A, B, C, D. Le tiroir A doit en contenir entre 2 et 7 inclus, B un nombre pair strictement positif, C entre 1 et 4 inclus, et D un multiple de 3 strictement positif. Combien de quadruplets de quantités satisfont ces contraintes ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?54\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "er07",
+   "title": "Deux motifs en concurrence",
+   "prompt": "Une pièce donne P avec probabilité 2/3 et F avec probabilité 1/3. Les lancers sont indépendants. On part d’une suite vide et on s’arrête dès que les derniers symboles forment FF ou PFPP. Tous les lancers comptent, y compris celui qui termine le premier motif rencontré. Quelle est l’espérance du nombre de lancers ?\n\nDonne uniquement la fraction irréductible sous la forme a/b.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?124\\s*/\\s*21\\.?$"
+   },
+   "max_tokens": 640
+  },
+  {
+   "id": "er08",
+   "title": "Le jeu des deux extrémités",
+   "prompt": "Huit cartes valent, de gauche à droite, 13, 7, 12, 11, 5, 17, 21, 15 points. Deux joueurs jouent à tour de rôle, en prenant une carte à l’une des deux extrémités de la rangée restante. Les valeurs sont visibles. Chacun cherche à maximiser la somme de ses propres cartes. Quel total le premier joueur peut-il garantir contre un adversaire optimal une fois les huit cartes prises ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?52\\.?$"
+   },
+   "max_tokens": 640
+  },
+  {
+   "id": "er09",
+   "title": "Les points du jardin",
+   "prompt": "Un jardin polygonal a pour sommets successifs (1, 1), (9, 3), (10, 8), (6, 11), (3, 7), puis revient au premier sommet par un segment. On place un piquet à chaque point de coordonnées entières strictement à l’intérieur du jardin. Aucun piquet n’est placé sur un côté ni sur un sommet. Combien faut-il de piquets ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?49\\.?$"
+   },
+   "max_tokens": 512
+  }
+ ]
+}

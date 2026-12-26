@@ -1,0 +1,55 @@
+.pr-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:16px; align-items:start }
+.pr-card { min-width:0 }
+.pr-card header,.pr-details button { display:flex; align-items:center; justify-content:space-between; gap:12px }
+.pr-card header a { display:block; font-size:15px; color:var(--text); font-weight:650; overflow-wrap:anywhere; margin-bottom:5px }
+.pr-card strong { color:var(--accent2); white-space:nowrap; font-size:22px; font-variant-numeric:tabular-nums }
+.pr-card small { font-size:12px; font-weight:500; color:#98A3AC }
+.pr-tiles { margin-top:16px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.pr-tiles .pr-tile { display:grid; align-content:start; text-align:left; justify-content:stretch; padding:12px; white-space:normal; gap:5px; background:var(--panel2); border:1px solid var(--line2); border-radius:12px; --tone:#C6CED4 }
+.pr-tiles .pr-tile:nth-child(2) { --tone:#6FD6BB }
+.pr-tiles .pr-tile:nth-child(3) { --tone:#E0B15A }
+.pr-tile>span:first-child { color:var(--tone); font-weight:600 }
+.pr-tile b { font-size:20px; font-variant-numeric:tabular-nums }
+.pr-tile[aria-expanded=true], .pr-tile:enabled:hover { border-color:var(--tone) }
+.pr-track { height:4px; background:#101316; border-radius:3px; margin:4px 0 }
+.pr-track i { display:block; background:var(--tone); height:100%; border-radius:3px }
+.pr-details { padding-top:10px }
+.pr-details button { width:100%; border:0; border-top:1px solid var(--line2); border-radius:0; padding:12px 4px; white-space:normal; text-align:left; background:transparent }
+.pr-details button:hover { background:var(--panel2) }
+.pr-details span { flex:1 }
+.pr-details b { font-size:12px; color:#E9EDF0 }
+@media(max-width:500px){
+  .pr-grid .pr-card { padding:12px }
+  .pr-card header { flex-wrap:wrap; gap:5px }
+  .pr-card header>div { flex:1 1 155px; min-width:0 }
+  .pr-card strong { font-size:18px }
+  .pr-tiles { gap:5px }
+  .pr-tiles .pr-tile { padding:9px 6px; min-width:0; overflow-wrap:anywhere }
+  .pr-tile small { font-size:11px }
+}
+
+.pr-protocol { color:#C6CED4; font-size:12px; overflow-wrap:anywhere; margin:4px 0 }
+.pr-step { display:grid; gap:4px; background:#101316; border-left:3px solid var(--accent2); color:var(--accent2); padding:10px 12px; border-radius:8px; margin:8px 0 }
+.pr-step.pr-error { border-color:var(--warn); color:var(--warn) }
+.pr-step code { white-space:pre-wrap; font:12px/1.5 var(--mono); color:#E9EDF0; overflow-wrap:anywhere }
+.pr-step span { color:#98A3AC; margin-top:3px; font-size:12px }
+.pr-response { margin-top:10px; white-space:pre-wrap; overflow-wrap:anywhere }
+.pr-response b { padding-left:6px; color:#E9EDF0 }
+.modal #modal-heading[tabindex="-1"]:focus { outline:none }
+
+/* Godot reste indépendant du profil Outils, MCP et Python. */
+.gd-grid > .gd-card { margin-top:0 }
+.gd-card header > div { min-width:0 }
+.gd-status:not(:empty) { margin:0 0 12px }
+.gd-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:15px 0 10px }
+.gd-metrics span, .gd-diagnostic { font-size:13px; color:var(--muted) }
+.gd-metrics b { display:block; font-size:20px; font-variant-numeric:tabular-nums }
+.gd-track { height:5px; background:var(--line2); border-radius:4px; overflow:hidden }
+.gd-track i { display:block; height:100%; background:var(--accent2) }
+.gd-diagnostic, .gd-files { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.gd-diagnostic { margin:12px 0 16px }
+.gd-diagnostic b { color:var(--text); font-variant-numeric:tabular-nums }
+.gd-files { width:100%; min-height:44px }
+.gd-files[aria-expanded=true] span { transform:rotate(180deg) }
+.gd-recent { margin:12px 0 0; color:var(--muted) }
+.gd-card .pr-details b { flex:none }

@@ -1,0 +1,172 @@
+{
+ "id": "raisonnement",
+ "name": "Raisonnement & maths",
+ "icon": "🧮",
+ "description": "Problèmes de logique et d'arithmétique à réponse numérique unique.",
+ "max_tokens": 1024,
+ "tests": [
+  {
+   "id": "r01",
+   "title": "Durée de trajet",
+   "prompt": "Un train part à 14 h 10 et arrive à 17 h 45. Combien de minutes dure le trajet ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 215
+   }
+  },
+  {
+   "id": "r02",
+   "title": "Âges",
+   "prompt": "Marie a trois fois l'âge de son fils. Dans 12 ans, elle aura le double de l'âge de son fils. Quel âge a Marie aujourd'hui ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 36
+   }
+  },
+  {
+   "id": "r03",
+   "title": "Divisibilité",
+   "prompt": "Combien y a-t-il de nombres entiers de 1 à 100 (inclus) divisibles par 3 ou par 5 ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 47
+   }
+  },
+  {
+   "id": "r04",
+   "title": "Pourcentages",
+   "prompt": "Un article coûte 80 €. Son prix augmente de 25 %, puis baisse de 20 %. Quel est son prix final en euros ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 80
+   }
+  },
+  {
+   "id": "r05",
+   "title": "Machines",
+   "prompt": "Si 5 machines fabriquent 5 pièces en 5 minutes, combien de minutes faut-il à 100 machines pour fabriquer 100 pièces ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 5
+   }
+  },
+  {
+   "id": "r06",
+   "title": "Batte et balle",
+   "prompt": "Une batte et une balle coûtent 1,10 € au total. La batte coûte 1 € de plus que la balle. Combien coûte la balle, en centimes ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 5
+   }
+  },
+  {
+   "id": "r07",
+   "title": "Somme",
+   "prompt": "Quelle est la somme des nombres entiers de 1 à 200 ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 20100
+   }
+  },
+  {
+   "id": "r08",
+   "title": "Nombre mystère",
+   "prompt": "Je pense à un nombre. Je le multiplie par 4, j'ajoute 7, puis je divise par 3 et j'obtiens 13. Quel est ce nombre ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 8
+   }
+  },
+  {
+   "id": "r09",
+   "title": "Chiffre 7",
+   "prompt": "Combien de fois le chiffre 7 apparaît-il quand on écrit tous les nombres entiers de 1 à 100 ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 20
+   }
+  },
+  {
+   "id": "r10",
+   "title": "Escargot",
+   "prompt": "Un escargot est au fond d'un puits de 10 mètres. Chaque jour il monte de 3 mètres et chaque nuit il glisse de 2 mètres. Au bout de combien de jours atteint-il le haut du puits ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 8
+   }
+  },
+  {
+   "id": "r11",
+   "title": "PPCM",
+   "prompt": "Quel est le plus petit entier positif divisible à la fois par 6, par 8 et par 15 ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 120
+   }
+  },
+  {
+   "id": "r12",
+   "title": "Ordre",
+   "prompt": "Alice est plus grande que Bob. Bob est plus grand que Chloé. David est plus petit que Chloé. Combien de ces personnes sont plus petites que Bob ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 2
+   }
+  },
+  {
+   "id": "r13",
+   "title": "Conversion",
+   "prompt": "Combien de secondes y a-t-il dans 2 heures et 15 minutes ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 8100
+   }
+  },
+  {
+   "id": "r14",
+   "title": "Probabilité",
+   "prompt": "On lance deux dés équilibrés à six faces. Quelle est la probabilité, en pourcentage arrondi à l'entier le plus proche, d'obtenir une somme égale à 7 ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 17,
+    "tol": 0.5
+   }
+  },
+  {
+   "id": "r15",
+   "title": "Robinets",
+   "prompt": "Un réservoir se remplit en 6 heures avec le robinet A seul et en 3 heures avec le robinet B seul. En combien d'heures se remplit-il avec les deux robinets ouverts ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 2
+   }
+  },
+  {
+   "id": "r16",
+   "title": "Suite",
+   "prompt": "Quel est le nombre suivant dans la suite : 2, 6, 12, 20, 30, … ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 42
+   }
+  },
+  {
+   "id": "r17",
+   "title": "Poignées de main",
+   "prompt": "Dix personnes se serrent toutes la main une fois deux à deux. Combien de poignées de main y a-t-il ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 45
+   }
+  },
+  {
+   "id": "r18",
+   "title": "Vitesse moyenne",
+   "prompt": "Une voiture fait l'aller à 60 km/h et le retour, sur la même distance, à 40 km/h. Quelle est sa vitesse moyenne sur l'aller-retour, en km/h ?\n\nRaisonne brièvement si besoin, puis termine par une ligne « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 48
+   }
+  }
+ ]
+}

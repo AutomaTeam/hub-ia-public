@@ -1,0 +1,194 @@
+{
+ "id": "code_integral",
+ "name": "Code intégral · Python",
+ "icon": "⌨️",
+ "description": "Quatre programmes Python complets à écrire de zéro. Neuf jeux d’entrée par programme vérifient les calculs, la lecture de plusieurs lignes et le format exact de la sortie.",
+ "system": "Réponds uniquement par le code source complet d’un programme Python 3.11 autonome, directement exécutable, avec tous ses imports et l’appel du programme principal. Aucun Markdown, aucune balise, aucun texte explicatif. Utilise uniquement la bibliothèque standard de Python. Lis les données sur l’entrée standard et écris uniquement le résultat demandé sur la sortie standard. Aucune invite, aucun accès aux fichiers, au réseau ou à des outils externes. Chaque ligne de sortie, y compris la dernière, se termine par un saut de ligne. Sépare les champs par une seule espace, sans espace en début ou fin de ligne et sans ligne vide.",
+ "max_tokens": 2304,
+ "tests": [
+  {
+   "id": "ci01",
+   "title": "Comptes et transactions imbriquées",
+   "prompt": "Écris le programme complet qui traite un journal de paiements.\n\nEntrée\nLa première ligne contient N Q. Suivent N lignes « nom solde » puis Q lignes de commandes. Les noms sont distincts et composés de lettres A à Z. Les soldes initiaux sont des entiers positifs ou nuls. On a 1 ≤ N ≤ 100, 0 ≤ Q ≤ 2 000, au plus 20 transactions imbriquées et des montants entiers jusqu’à 10**18. Les comptes mentionnés existent.\n\nCommandes\n• DEBUT ouvre une transaction à partir des soldes courants.\n• VALIDER ferme la transaction la plus récente en gardant ses changements dans sa parente, ou définitivement s’il n’y a pas de parente.\n• ANNULER ferme la transaction la plus récente en rétablissant ses soldes d’ouverture, y compris pour les changements validés par des sous-transactions. Ces deux commandes de fermeture sont toujours valides.\n• PAYER A B x transfère x de A vers B, avec A et B distincts et x > 0. Si A a moins de x, le paiement ne change rien et il faut afficher « REFUS i », où i est le numéro de la commande parmi les Q lignes, à partir de 1. Un refus ne ferme aucune transaction.\n• LIRE A affiche « A solde écart ». L’écart vaut le solde courant de A moins son solde à l’ouverture de la transaction encore ouverte la plus récente, ou 0 sans transaction. Affiche les entiers positifs sans signe +.\n\nPAYER et LIRE sont aussi permis hors transaction. Les lignes déjà affichées restent acquises, même en cas d’annulation. À la fin des Q commandes, annule toutes les transactions encore ouvertes. Affiche ensuite FIN seul sur une ligne, puis une ligne « nom solde » par compte dans l’ordre lexicographique des noms. Les guillemets ne font pas partie de la sortie.",
+   "eval": {
+    "type": "program",
+    "cases": [
+     {
+      "stdin": "3 0\nZZ 0\nAA 7\nA 20\n",
+      "stdout": "FIN\nA 20\nAA 7\nZZ 0\n"
+     },
+     {
+      "stdin": "2 5\nB 0\nA 7\nPAYER A B 7\nLIRE A\nPAYER A B 1\nLIRE B\nLIRE A\n",
+      "stdout": "A 0 0\nREFUS 3\nB 7 0\nA 0 0\nFIN\nA 0\nB 7\n"
+     },
+     {
+      "stdin": "2 7\nA 50\nB 10\nDEBUT\nPAYER A B 15\nLIRE A\nLIRE B\nANNULER\nLIRE A\nLIRE B\n",
+      "stdout": "A 35 -15\nB 25 15\nA 50 0\nB 10 0\nFIN\nA 50\nB 10\n"
+     },
+     {
+      "stdin": "3 12\nA 20\nB 0\nC 0\nDEBUT\nPAYER A B 12\nDEBUT\nPAYER B C 10\nLIRE B\nVALIDER\nLIRE B\nLIRE C\nPAYER B A 3\nANNULER\nLIRE C\nLIRE A\n",
+      "stdout": "B 2 -10\nB 2 2\nC 10 10\nREFUS 9\nC 0 0\nA 20 0\nFIN\nA 20\nB 0\nC 0\n"
+     },
+     {
+      "stdin": "2 11\nA 9\nB 12\nDEBUT\nPAYER B A 3\nDEBUT\nPAYER A B 10\nLIRE A\nANNULER\nLIRE A\nVALIDER\nLIRE A\nPAYER A B 12\nLIRE B\n",
+      "stdout": "A 2 -10\nA 12 3\nA 12 0\nB 21 0\nFIN\nA 0\nB 21\n"
+     },
+     {
+      "stdin": "3 8\nCA 0\nB 20\nAA 0\nPAYER B AA 5\nDEBUT\nPAYER B CA 7\nDEBUT\nPAYER CA AA 3\nLIRE AA\nLIRE B\nLIRE CA\n",
+      "stdout": "AA 8 3\nB 8 0\nCA 4 -3\nFIN\nAA 5\nB 15\nCA 0\n"
+     },
+     {
+      "stdin": "2 10\nA 0\nB 5\nDEBUT\nPAYER A B 2\nPAYER B A 5\nPAYER B A 2\nLIRE A\nDEBUT\nPAYER A B 1\nVALIDER\nLIRE A\nVALIDER\n",
+      "stdout": "REFUS 2\nREFUS 4\nA 5 5\nA 4 4\nFIN\nA 4\nB 1\n"
+     },
+     {
+      "stdin": "3 8\nZ 1000000000000000000\nA 0\nY 9007199254740993\nDEBUT\nPAYER Z A 999999999999999999\nPAYER Y A 9007199254740993\nLIRE Z\nLIRE A\nPAYER Z Y 2\nVALIDER\nLIRE Y\n",
+      "stdout": "Z 1 -999999999999999999\nA 1009007199254740992 1009007199254740992\nREFUS 6\nY 0 0\nFIN\nA 1009007199254740992\nY 0\nZ 1\n"
+     },
+     {
+      "stdin": "2 14\nT 10\nU 0\nDEBUT\nPAYER T U 5\nDEBUT\nPAYER T U 4\nDEBUT\nPAYER U T 6\nVALIDER\nLIRE U\nANNULER\nLIRE U\nVALIDER\nDEBUT\nPAYER U T 5\nLIRE T\n",
+      "stdout": "U 3 -2\nU 5 5\nT 10 5\nFIN\nT 5\nU 5\n"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ci02",
+   "title": "Traceur · déplacements et rectangle englobant",
+   "prompt": "Écris le programme complet qui calcule la position et l’emprise de dessins décrits par des instructions imbriquées.\n\nL’entrée commence par un entier K, puis K lignes contenant chacune une expression sans espace. Chaque dessin repart de (0, 0), orienté vers l’est. L’est augmente x et le nord augmente y. Chaque expression est une suite non vide d’instructions exécutées de gauche à droite.\n• A avance d’une unité dans la direction courante.\n• G tourne de 90 degrés à gauche sur place. D tourne de 90 degrés à droite sur place.\n• n(expression) exécute l’expression n fois de suite, en repartant à chaque répétition de la position et de l’orientation obtenues à la fin de la précédente. Le nombre décimal n peut avoir plusieurs chiffres. Si n vaut 0, on ignore tout le groupe.\n\nLes expressions sont valides. On a 1 ≤ K ≤ 20, au plus 400 caractères par ligne, au plus 12 niveaux d’imbrication et 0 ≤ n ≤ 10**9. Traite les répétitions sans développer la séquence complète, avec des entiers exacts.\n\nPour chaque dessin, affiche une ligne « x y direction xmin ymin xmax ymax ». Les trois premiers champs décrivent l’état final. La direction est l’une des lettres E, N, O, S, avec O pour ouest. Les quatre autres champs donnent les extrema indépendants de toutes les positions visitées, y compris le départ. Ainsi 4(AG) donne la ligne « 0 0 E 0 0 1 1 ».",
+   "eval": {
+    "type": "program",
+    "cases": [
+     {
+      "stdin": "3\nA\nD\nGG\n",
+      "stdout": "1 0 E 0 0 1 0\n0 0 S 0 0 0 0\n0 0 O 0 0 0 0\n"
+     },
+     {
+      "stdin": "2\n0(AG)DG\nAG0(AD)A\n",
+      "stdout": "0 0 E 0 0 0 0\n1 1 N 0 0 1 1\n"
+     },
+     {
+      "stdin": "2\n12(A)G3(A)G8(A)\nD10(A)D10(A)\n",
+      "stdout": "4 3 O 0 0 12 3\n-10 -10 O -10 -10 0 0\n"
+     },
+     {
+      "stdin": "1\n4(AADAAAAD)\n",
+      "stdout": "0 0 E 0 -4 2 0\n"
+     },
+     {
+      "stdin": "3\n2(AG)\n3(AD)\n5(AG)\n",
+      "stdout": "1 1 O 0 0 1 1\n0 -1 N 0 -1 1 0\n1 0 N 0 0 1 1\n"
+     },
+     {
+      "stdin": "2\nG2(A3(AD)G)A\nAD3(2(AG)AA)D\n",
+      "stdout": "0 1 N 0 -1 1 2\n2 1 E 0 -1 2 2\n"
+     },
+     {
+      "stdin": "2\n2(2(2(2(ADG)G)DA)D)\nA0(15(A2(GA))D)GAA\n",
+      "stdout": "-6 4 O -6 0 2 7\n1 2 N 0 0 1 2\n"
+     },
+     {
+      "stdin": "2\n50(20(A)D10(A)G)\n7(3(AG)2(GA)D)\n",
+      "stdout": "1000 -500 E 0 -500 1000 0\n7 14 E 0 0 7 14\n"
+     },
+     {
+      "stdin": "3\n12345(AAAG)\n99(7(AD)D)G\n100(100(A)GAAD)\n",
+      "stdout": "3 0 N 0 0 3 3\n0 -99 N 0 -99 1 0\n10000 200 E 0 0 10000 200\n"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ci03",
+   "title": "Mosaïques · classes de formes et périmètres",
+   "prompt": "Écris le programme complet qui inventorie les pièces de plusieurs mosaïques. Chaque mosaïque commence par une ligne H W, suivie de H lignes de W caractères, sans espaces. Le caractère # représente une case pleine et le point une case vide. Une ligne 0 0 termine l’entrée et ne décrit aucune mosaïque. Il y a de 1 à 20 mosaïques, avec 1 ≤ H, W ≤ 30.\n\nUne pièce est un ensemble maximal de cases pleines connectées par des côtés. Un contact par un coin ne suffit pas. Deux pièces appartiennent à la même classe si l’une peut se superposer exactement à l’autre par translation, rotation d’un multiple de 90 degrés et éventuellement réflexion. L’aire vaut le nombre de cases pleines de la pièce. Son périmètre compte tous les côtés bordant une case vide ou l’extérieur de la grille, y compris les bords des trous.\n\nPour la mosaïque numéro i, à partir de 1, affiche d’abord « CAS i P C », où P est le nombre de pièces et C le nombre de classes. Puis, pour chaque classe, affiche une ligne « aire périmètre multiplicité », où la multiplicité est le nombre de pièces de cette classe. Trie ces lignes par ordre numérique croissant du triplet, d’abord l’aire, puis le périmètre, puis la multiplicité. Deux classes différentes peuvent donc produire des lignes identiques. Dans ce cas, affiche les deux lignes. Une mosaïque vide produit seulement son en-tête.",
+   "eval": {
+    "type": "program",
+    "cases": [
+     {
+      "stdin": "1 1\n.\n1 1\n#\n2 4\n....\n....\n0 0\n",
+      "stdout": "CAS 1 0 0\nCAS 2 1 1\n1 4 1\nCAS 3 0 0\n"
+     },
+     {
+      "stdin": "3 3\n#.#\n.#.\n#.#\n0 0\n",
+      "stdout": "CAS 1 5 1\n1 4 5\n"
+     },
+     {
+      "stdin": "3 3\n###\n#.#\n###\n2 4\n####\n####\n0 0\n",
+      "stdout": "CAS 1 1 1\n8 16 1\nCAS 2 1 1\n8 12 1\n"
+     },
+     {
+      "stdin": "3 7\n##....#\n......#\n......#\n2 6\n##...#\n.....#\n0 0\n",
+      "stdout": "CAS 1 2 2\n2 6 1\n3 8 1\nCAS 2 2 1\n2 6 2\n"
+     },
+     {
+      "stdin": "3 6\n#....#\n#....#\n##..##\n0 0\n",
+      "stdout": "CAS 1 2 1\n4 10 2\n"
+     },
+     {
+      "stdin": "2 8\n###..##.\n.....##.\n2 8\n###..##.\n.#...##.\n0 0\n",
+      "stdout": "CAS 1 2 2\n3 8 1\n4 8 1\nCAS 2 2 2\n4 8 1\n4 10 1\n"
+     },
+     {
+      "stdin": "2 9\n####..###\n.......#.\n0 0\n",
+      "stdout": "CAS 1 2 2\n4 10 1\n4 10 1\n"
+     },
+     {
+      "stdin": "2 9\n.##...##.\n##.....##\n3 9\n###..#...\n#.#..##..\n###..#...\n0 0\n",
+      "stdout": "CAS 1 2 1\n4 10 2\nCAS 2 2 2\n4 10 1\n8 16 1\n"
+     },
+     {
+      "stdin": "2 14\n###..####..###\n.#..........#.\n5 5\n#####\n#...#\n#.#.#\n#...#\n#####\n0 0\n",
+      "stdout": "CAS 1 3 2\n4 10 1\n4 10 2\nCAS 2 2 2\n1 4 1\n16 32 1\n"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ci04",
+   "title": "Atelier · ordonnanceur à événements simultanés",
+   "prompt": "Écris le programme complet qui simule un atelier doté de M machines identiques numérotées de 1 à M. Chaque tâche s’exécute une seule fois, sans interruption, sur une machine.\n\nLa première ligne contient N M, avec 0 ≤ N ≤ 500 et 1 ≤ M ≤ 20. Les N lignes suivantes, fournies dans un ordre quelconque, ont le format « nom date durée priorité k prédécesseurs ». Le nom est unique et composé de lettres A à Z. La date de disponibilité est entière entre 0 et 10**9, la durée entière entre 1 et 10**6, la priorité entière entre −100 et 100. Après k viennent exactement k noms distincts de tâches préalables, éventuellement décrites plus loin. Si k vaut 0, la ligne s’arrête après ce 0. Tous les noms référencés existent.\n\nÀ chaque instant, enregistre d’abord ensemble toutes les fins de tâches et toutes les nouvelles disponibilités à cet instant. Une tâche non démarrée est prête si sa date est atteinte et tous ses prédécesseurs sont terminés. Tant qu’une tâche est prête et qu’une machine est libre, affecte la tâche de priorité la plus élevée à la machine libre de plus petit numéro. À priorité égale, le nom lexicographiquement le plus petit l’emporte. Une tâche lancée à t pour une durée d libère sa machine à t + d. Commence à 0, toutes machines libres.\n\nS’il existe un cycle de dépendances, affiche uniquement IMPOSSIBLE, même si certaines tâches sont exécutables. Sinon, affiche une ligne « nom machine début fin » pour chaque tâche dans l’ordre des affectations, puis « FIN t » où t est la dernière date de fin, ou 0 si N vaut 0.",
+   "eval": {
+    "type": "program",
+    "cases": [
+     {
+      "stdin": "0 3\n",
+      "stdout": "FIN 0\n"
+     },
+     {
+      "stdin": "1 4\nZ 51393 3 -8 0\n",
+      "stdout": "Z 1 51393 51396\nFIN 51396\n"
+     },
+     {
+      "stdin": "4 1\nTA 0 1 4 0\nT 0 3 4 0\nA 0 1 -2 0\nL 1 1 8 0\n",
+      "stdout": "T 1 0 3\nL 1 3 4\nTA 1 4 5\nA 1 5 6\nFIN 6\n"
+     },
+     {
+      "stdin": "5 2\nP 2 3 7 2 A B\nB 0 2 0 0\nQ 2 2 8 0\nA 0 2 1 0\nR 1 1 7 0\n",
+      "stdout": "A 1 0 2\nB 2 0 2\nQ 1 2 4\nP 2 2 5\nR 1 4 5\nFIN 5\n"
+     },
+     {
+      "stdin": "6 2\nC 0 2 5 1 A\nE 0 3 9 2 C D\nD 1 4 6 1 B\nB 0 2 2 0\nA 0 4 2 0\nF 4 1 8 0\n",
+      "stdout": "A 1 0 4\nB 2 0 2\nD 2 2 6\nF 1 4 5\nC 1 5 7\nE 1 7 10\nFIN 10\n"
+     },
+     {
+      "stdin": "5 3\nC 0 1 1 1 B\nB 0 1 1 1 C\nA 0 1 8 0\nD 3 2 4 1 A\nE 1 1 4 2 C D\n",
+      "stdout": "IMPOSSIBLE\n"
+     },
+     {
+      "stdin": "3 1\nA 0 1 0 1 C\nB 1 2 1 1 A\nC 3 1 1 1 B\n",
+      "stdout": "IMPOSSIBLE\n"
+     },
+     {
+      "stdin": "6 3\nA 3 4 7 0\nB 0 2 0 0\nC 1 8 5 0\nD 2 1 4 0\nE 0 2 8 2 B D\nF 1 1 5 3 D A E\n",
+      "stdout": "B 1 0 2\nC 2 1 9\nD 1 2 3\nE 1 3 5\nA 3 3 7\nF 1 7 8\nFIN 9\n"
+     },
+     {
+      "stdin": "6 2\nA 100 2 -1 0\nB 0 1 -3 1 A\nZ 120 3 5 1 C\nC 0 5 0 0\nAA 0 6 1 1 A\nM 102 7 -1 0\n",
+      "stdout": "C 1 0 5\nA 1 100 102\nAA 1 102 108\nM 2 102 109\nB 1 108 109\nZ 1 120 123\nFIN 123\n"
+     }
+    ]
+   }
+  }
+ ]
+}

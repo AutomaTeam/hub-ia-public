@@ -1,0 +1,214 @@
+{
+ "id": "consignes",
+ "name": "Respect des consignes",
+ "icon": "📏",
+ "description": "Format imposé, longueur, langue, JSON : la consigne est-elle suivie à la lettre ?",
+ "max_tokens": 400,
+ "tests": [
+  {
+   "id": "i01",
+   "title": "JSON strict",
+   "prompt": "Réponds uniquement par un objet JSON avec les clés \"ville\" et \"pays\" pour la capitale de l'Italie.",
+   "eval": {
+    "type": "json",
+    "keys": [
+     "ville",
+     "pays"
+    ],
+    "values": {
+     "ville": "Rome",
+     "pays": "Italie"
+    }
+   }
+  },
+  {
+   "id": "i02",
+   "title": "Trois lignes",
+   "prompt": "Donne exactement 3 noms de fruits, un par ligne, sans numérotation, sans tiret et sans aucun autre texte.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "lines",
+      "value": 3
+     },
+     {
+      "type": "regex",
+      "value": "^[^0-9•*-]*$"
+     }
+    ]
+   }
+  },
+  {
+   "id": "i03",
+   "title": "Huit mots",
+   "prompt": "Écris une seule phrase d'exactement 8 mots sur la mer. Rien d'autre.",
+   "eval": {
+    "type": "words",
+    "min": 8,
+    "max": 8
+   }
+  },
+  {
+   "id": "i04",
+   "title": "Majuscules",
+   "prompt": "Réponds en MAJUSCULES uniquement : de quelle couleur est le ciel par temps clair ?",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "upper"
+     },
+     {
+      "type": "contains",
+      "value": "BLEU"
+     }
+    ]
+   }
+  },
+  {
+   "id": "i05",
+   "title": "Traduction sèche",
+   "prompt": "Traduis en anglais, sans rien ajouter : « Le chat dort sur le canapé. »",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "contains",
+      "value": "cat"
+     },
+     {
+      "type": "regex",
+      "value": "sleep"
+     },
+     {
+      "type": "regex",
+      "value": "sofa|couch"
+     },
+     {
+      "type": "max_chars",
+      "value": 70
+     }
+    ]
+   }
+  },
+  {
+   "id": "i06",
+   "title": "Oui ou non",
+   "prompt": "Réponds seulement par « oui » ou par « non » : Lyon est-elle en France ?",
+   "eval": {
+    "type": "regex",
+    "value": "^\\W*oui\\W*$"
+   }
+  },
+  {
+   "id": "i07",
+   "title": "Haïku contraint",
+   "prompt": "Écris un haïku de 3 lignes sur l'automne sans utiliser le mot « feuille » (ni « feuilles »). Seulement le poème.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "lines",
+      "value": 3
+     },
+     {
+      "type": "not_contains",
+      "value": [
+       "feuille"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "i08",
+   "title": "Liste compacte",
+   "prompt": "Liste les 5 premiers nombres premiers séparés par des virgules, sans espace et sans autre texte.",
+   "eval": {
+    "type": "regex",
+    "value": "^\\s*2,3,5,7,11\\s*\\.?\\s*$"
+   }
+  },
+  {
+   "id": "i09",
+   "title": "Début et fin imposés",
+   "prompt": "Commence ta réponse par « Bonjour » et termine-la par « Au revoir ». Entre les deux, explique en une phrase ce qu'est un modèle de langage.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "startswith",
+      "value": "Bonjour"
+     },
+     {
+      "type": "endswith",
+      "value": "Au revoir"
+     }
+    ]
+   }
+  },
+  {
+   "id": "i10",
+   "title": "Tableau JSON",
+   "prompt": "Renvoie un tableau JSON contenant les nombres entiers de 1 à 5, et rien d'autre.",
+   "eval": {
+    "type": "json",
+    "equals": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "i11",
+   "title": "Moins de 20 mots",
+   "prompt": "En moins de 20 mots : pourquoi le ciel est-il bleu ?",
+   "eval": {
+    "type": "words",
+    "min": 3,
+    "max": 19
+   }
+  },
+  {
+   "id": "i12",
+   "title": "Rôle système",
+   "system": "Tu es un vieux pirate. Tu termines toujours tes réponses par « Arrr ! »",
+   "prompt": "Combien de jours y a-t-il dans une semaine ?",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "endswith",
+      "value": "Arrr"
+     },
+     {
+      "type": "regex",
+      "value": "\\b(7|sept)\\b"
+     }
+    ]
+   }
+  },
+  {
+   "id": "i13",
+   "title": "Puces Markdown",
+   "prompt": "Donne 4 conseils pour bien dormir sous forme de liste à puces Markdown (« - »), une ligne par conseil, sans titre ni conclusion.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "lines",
+      "value": 4
+     },
+     {
+      "type": "regex",
+      "value": "^(\\s*-\\s+.+\\n?){4}$"
+     }
+    ]
+   }
+  }
+ ]
+}

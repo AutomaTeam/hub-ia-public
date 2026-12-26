@@ -1,0 +1,46 @@
+Ouvre la calculatrice
+Ouvre le bloc-notes
+Ouvre Chrome
+Ouvre Edge
+Ouvre Firefox
+Lance Visual Studio Code
+Lance VS Code
+Ouvre l'explorateur
+Ouvre les agents
+Ouvre les projets
+Affiche le suivi
+Affiche les projets
+Affiche les agents
+Ouvre le labo
+Ouvre les discussions
+Ouvre les réglages
+Ouvre le serveur
+Ouvre les modèles
+Monte le son
+Baisse le son
+Monte le volume
+Baisse le volume
+Augmente le volume
+Diminue le son
+Coupe le son
+Remets le son
+Lecture
+Pause
+Piste suivante
+Piste précédente
+Agrandis la fenêtre
+Réduis la fenêtre
+Restaure la fenêtre
+Mets au premier plan
+Agrandis Chrome
+Agrandis le bloc-notes
+Réduis Chrome
+Onglet suivant
+Onglet précédent
+Page suivante
+Page précédente
+Descends d'une page
+Monte d'une page
+Va au début
+Va à la fin
+Recherche

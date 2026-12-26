@@ -1,0 +1,259 @@
+MINI-AGENTS CPU  |  HUB IA
+
+Pour ouvrir le panneau dès maintenant, double-clique sur Mini-agents CPU dans
+le dossier HUB IA du Bureau. Les boutons du Hub apparaissent au prochain
+lancement de l’interface dans Discussions et dans la fenêtre de conversation.
+Si le Hub reste près de l’horloge, utilise Quitter entre deux conversations,
+puis ouvre-le de nouveau. Aucun changement de modèle principal n’est requis.
+
+1. Confier une mission
+
+Colle une question, un extrait de code ou un texte dans Mission. Coche les
+rôles souhaités et clique sur Lancer ou utilise Ctrl+Entrée. Chaque rôle
+reçoit le même texte et répond séparément. Pour leur donner des tâches
+différentes, lance plusieurs missions. Effacer vide la zone de saisie.
+
+  Plan           Décompose un objectif et propose un critère de réussite.
+  Relecture      Recherche des bugs et suggère des corrections.
+  Tests          Propose des cas de test avec les résultats attendus.
+  Synthèse       Résume les faits et les points à éclaircir.
+  JSON & lore    Contrôle les données et la cohérence des règles du jeu.
+  Documentation  Propose un court texte pour le README à partir des faits fournis.
+  Refactor       Repère les doublons et propose un découpage sans changer le comportement.
+
+Pour les données de jeu, joins les règles et un exemple de données. Le modèle
+ne connaît pas automatiquement ton univers. Un objet ou tableau JSON brut
+avec ses délimiteurs est d’abord vérifié localement. Une erreur de syntaxe ou
+une clé dupliquée peut ainsi être signalée sans lancer de modèle.
+
+Exemple pour JSON & lore
+  Les potions sont limitées à 99 par pile. Vérifie {"id":"potion","max":150}.
+
+Exemple pour Relecture et Tests
+  La moyenne doit valoir 0 si la liste est vide. Vérifie cette fonction Python.
+  def moyenne(xs): return sum(xs) / len(xs)
+
+Sélectionne une ligne pour lire, copier ou annuler une mission. Les agents
+ne lancent aucun test et ne modifient pas les fichiers. Vérifie leurs avis.
+Les 80 dernières missions restent consultables jusqu’à la fermeture du panneau.
+
+2. Laisser Qwen choisir les agents
+
+Dans le Hub, ouvre Agents avec Ctrl+6. Auto est activé par défaut pour les
+prochaines sessions avec Qwen4 ou Muse Glimmer, Outils et Code Mode activés.
+Le réglage est commun aux projets. Pour changer le mode d’une discussion
+ouverte, ferme-la à la fin de la réponse puis reprends-la.
+
+Qwen décide quand consulter un ou deux agents. Il privilégie un avis ciblé,
+et peut associer relecture et tests sur une modification risquée. Les régressions,
+les décisions techniques et les synthèses longues peuvent justifier un avis.
+Une question simple peut recevoir une réponse directe. Le mode Auto autorise
+l’outil local mini_agents. Les autres autorisations restent inchangées.
+Pour une demande ponctuelle, tu peux aussi préciser « travaille seul ».
+En désactivant Auto, tu reviens aux consultations sur demande explicite.
+
+Qwen transmet un court extrait à un ou deux rôles et attend leur réponse.
+Les noms techniques sont plan, relecture, tests et synthese. Le résultat
+apparaît dans l’outil Mini-agents CPU du fil, indépendamment du panneau.
+L’historique habituel du chat s’applique. Désactiver Code Mode ou Outils
+coupe cet accès pour les prochaines conversations. Le panneau reste autonome.
+
+Le tableau de bord montre la charge du PC entier et les deux calculs CPU.
+Les sessions reliées indiquent le mode des connexions en cours. Les premières
+discussions ouvertes avant la mise à jour ne remontent pas leur état.
+Le journal distingue Qwen, les missions manuelles et la veille. Il affiche
+jusqu’à 32 missions terminées des dernières 24 heures et les travaux en cours.
+Les fichiers locaux dans Données\MiniAgents\etat contiennent des métadonnées
+(rôle, origine, processus, horodatage, état et durée). Les résultats et les
+consignes ne sont pas copiés dans ce journal. Le nettoyage des tâches
+terminées se fait à chaque nouvelle fin de mission.
+
+3. Activer la veille d’un projet
+
+Clique sur Choisir un dossier et sélectionne un dossier local de sources.
+Le premier passage établit un état de référence. Enregistre une modification
+puis laisse le panneau ouvert ou réduit. La veille vérifie les changements
+toutes les 30 secondes et attend la fin de chaque relecture avant de reprendre.
+Si le serveur Qwen signale un calcul au moment de la vérification, la veille
+diffère le lancement et vérifie à nouveau après 12 secondes. Les modifications
+successives sont regroupées. Un calcul déjà lancé continue à priorité basse.
+Une ligne Veille apparaît dans les missions. Arrêter la veille interrompt la
+surveillance et ses relectures. Fermer le panneau annule toutes ses missions.
+La veille reste désactivée à la réouverture et au démarrage de Windows.
+
+La veille lit des sources UTF-8, notamment .gd, .cs, .py, .js, .ts, .html
+et .css. Elle ignore les fichiers cachés, les jonctions, les dépendances
+courantes et les fichiers de plus de 256 Kio. Choisis un sous-dossier pour
+les grands projets (environ 3 000 sources ou 48 Mio au maximum).
+Une mission montre un extrait autour du premier changement de cinq fichiers
+au plus. Une modification ultérieure du même fichier peut être absente de
+l’extrait. Il ne s’agit pas d’une revue exhaustive. Évite les secrets dans
+les extraits et dossiers sélectionnés.
+
+Ressources et limites
+
+Quand Qwen consulte un mini-agent, il attend la réponse et sa carte graphique ne
+fait rien. Depuis le 22/12/2026, l’agent emprunte ce gros modèle au lieu du 3B.
+La conversation est mise de côté en RAM puis reprise sans être relue. Mesuré
+sur ce PC avec une conversation de 24 000 jetons
+  Un avis du gros modèle       4 à 5 s, à environ 35 jetons/s
+  Aller-retour en RAM          0,14 s dans chaque sens
+Une mission lancée depuis le panneau utilise aussi le gros modèle si aucune
+conversation n’occupe le serveur. La veille reste toujours sur le processeur.
+Si le serveur Qwen est arrêté, occupé ou lancé par un autre programme, le petit
+modèle prend le relais dans les conditions suivantes.
+
+Le panneau et les conversations partagent deux places. Chaque calcul lance
+Qwen2.5 Coder 3B Q4_K_M sur trois threads du Xeon au maximum, à priorité réduite, sans
+déport sur la carte graphique. Le processus libère sa mémoire à la fin.
+Aucun port supplémentaire n’est ouvert. Le processeur et la bande passante
+mémoire sont partagés avec Qwen. La veille utilise deux threads au maximum
+et la priorité minimale. Si le chat ralentit, lance un seul rôle.
+
+Une mission accepte 3 600 caractères et 5 000 octets UTF-8 au maximum. Le
+moteur reçoit le texte via un fichier temporaire supprimé en fin de calcul.
+Chaque réponse est limitée à 240 jetons et 120 secondes. Si les deux places
+restent prises pendant 45 secondes, relance la demande un peu plus tard.
+Le panneau nécessite Python avec Tk et le modèle 3B installé dans le Hub.
+
+
+Agent de fond (gros modèle)
+
+Les mini-agents 3B s’arrêtent quand Qwen répond. L’agent de fond continue. Il
+charge un gros modèle en RAM (Qwen4 35B, sinon Qwen3 Coder 30B ou Qwen2.5
+Coder 7B selon la RAM libre) et calcule sur le CPU, sans carte graphique.
+Dans Agents, la carte Agent de fond montre son état et ses résultats.
+
+Il traite dans cet ordre
+  1. les missions confiées par toi (champ de la carte) ou par Qwen,
+  2. ce qui reste à faire dans la dernière discussion du projet,
+  3. les tâches encore à faire du Suivi,
+  4. la recherche d’erreurs dans les fichiers nouveaux ou modifiés.
+
+Il lit, liste et cherche dans le projet actif. Il ne modifie aucun fichier et
+ne lance aucune commande. Chaque erreur citée doit exister mot pour mot dans le
+fichier et passer une contre-vérification. Des fausses alertes et des oublis
+restent possibles. Qwen peut consulter les résultats ou confier une mission
+avec l’outil agent_fond, dans les discussions ouvertes après la mise à jour.
+
+Mesures du 22/12/2026 sur ce PC, avec Qwen4 35B en conversation
+  Qwen seul                    29 à 35 jetons/s
+  Agent 35B sur 4 threads      Qwen 29 à 34, agent 8,8
+  Agent 30B sur 4 threads      Qwen 28 à 31, agent 12,5
+  Agent 30B sur 8 threads      Qwen 25 à 29, agent 12,5
+Ces mesures datent de l’ancien réglage, où Qwen calculait aussi sur le processeur.
+Quatre threads étaient alors le bon choix.
+
+Avec llama.cpp b13604, Qwen Uncensored fait presque tout sur la carte graphique
+  Qwen seul                    42 jetons/s
+  Agent 35B sur 4 threads      Qwen 42, agent 8,2
+  Agent 35B sur 8 threads      Qwen 41 à 42, agent 10,3
+L’agent prend donc huit threads dans ce cas. Avec Qwen4 Q4 (MTP) ou un ancien
+moteur, Qwen a encore besoin du processeur et perd 11 % à huit threads. L’agent
+reste alors à quatre. Le choix est fait seul, au début de chaque travail.
+
+L’agent se fige si le débit de Qwen baisse, si un jeu ou une autre application
+occupe la carte graphique, si le CPU est chargé ou pendant un test du Labo.
+En mode Éco, il attend que Qwen ait fini. Pause le fige aussi. Le modèle quitte
+la RAM après 5 minutes sans travail, après 10 minutes de pause ou s’il reste
+moins de 8 Go. Il se ferme avec le Hub. Seuls les projets où la relecture est
+active sont lus. Les résultats restent dans Données\MiniAgents\Renfort.
+
+
+Relecture au repos
+
+Le Hub lance cet agent à priorité minimale, même si sa fenêtre est réduite.
+Dans Agents, le bouton Auto de la carte Relecture au repos ne concerne que
+le projet actif. Les sous-dossiers de Bureau\PROJETS sont activés par défaut.
+Pour un autre dossier local de projet, active cette option dans la carte.
+
+La relecture attend deux minutes sans clavier ni souris, moins de 30 % de
+charge CPU et au moins 6 Go de RAM libre. Elle attend aussi que Qwen et les
+tests du Labo soient disponibles. Elle s’interrompt si tu reprends la main.
+Elle vérifie les changements toutes les 15 minutes au repos (10 min la nuit), sans lancer de
+modèle supplémentaire, de test ni de commande provenant du projet.
+
+La première passe vérifie les sources existantes. Les suivantes réutilisent
+les résultats des fichiers inchangés. Les contrôles portent sur la syntaxe et
+plusieurs erreurs fréquentes en Python, les comparaisons à NaN en JS et TS,
+certains appels yield dans les projets Godot 4 et les conflits de fusion.
+Ce sont des indices à confirmer. Les limites de la veille s’appliquent
+(3 000 fichiers, 48 Mo au total, 256 Ko par fichier, UTF-8). Les fichiers
+cachés, les liens et certains dossiers générés sont exclus.
+
+Rapport ouvre le dernier bilan détaillé, enregistré dans le dossier du Hub
+Données\MiniAgents\Relectures\<identifiant du projet>\rapport.txt.
+Suivi ouvre les tâches du projet. Les occurrences d’un même contrôle dans un
+fichier sont regroupées. Le Hub ajoute au maximum cinq tâches par passage.
+Si le Labo est fermé, elles restent en attente et sont réessayées au repos
+après deux minutes. Les tâches existantes restent sous ton contrôle.
+
+Pilotage dans Agents
+
+Auto donne la priorité aux conversations et aux tests du Labo. Le Hub suspend
+les analyses de fond si le GPU atteint 65 %, si le CPU atteint 75 % ou si la
+RAM libre passe sous 6 Go. La relecture automatique et la cartographie demandent
+en plus 2 minutes d’inactivité et un CPU sous 30 %. Entre 23 h et 7 h, elles
+peuvent revenir toutes les 10 minutes. Éco limite chaque nouvelle mission à
+un thread. Pause suspend les tâches de fond. Les demandes directes restent
+possibles, à priorité basse. Les choix sont conservés au redémarrage.
+
+La carte locale se construit au repos avec la relecture. Elle retrouve les
+fichiers, les définitions et les imports, avec une analyse structurée Python
+et des règles approximatives pour les autres langages. Limites de 500 entrées
+par fichier et 24 000 lignes par projet. Le Hub charge la carte du seul projet
+actif dans sa RAM. La désactivation conserve le dernier fichier sur disque.
+En Code Mode, jusqu’à trois références exactes et non ambiguës peuvent
+accompagner une question. Les lignes sont indicatives. Vérifier les sources.
+
+Mémoire projet et Suivi partagent les mêmes repères. Depuis la carte ajoute
+au brouillon un aperçu de l’architecture. Relire, choisir le partage et
+enregistrer. La discussion locale consulte les repères sans attendre le Labo
+et ne réexpédie le contexte partagé que lorsqu’il a changé ou après compactage.
+
+Mémoire et corrections au repos
+
+Sur les nouveaux projets, Qwen reçoit automatiquement les repères, objectifs
+et priorités du projet de la discussion. Les notes privées restent exclues.
+Le partage est désactivable projet par projet. Le contexte inchangé ne revient
+pas à chaque message. Les préférences explicitement enregistrées sont prioritaires.
+
+La tâche Windows « Hub IA - Reprise des suivis agents » vérifie toutes les
+5 minutes si le Hub est fermé et s’il reste des signalements des agents.
+Elle tourne uniquement dans la session de l’utilisateur, sans réveiller le PC.
+Un Hub déjà ouvert garde la priorité. Les conditions de repos et le bouton Pause
+s’appliquent aussi aux corrections. Dans Agents, désactiver Corrections au repos
+empêche le réveil et les corrections sur tous les projets. La relecture peut
+rester active indépendamment.
+
+Seules les tâches créées par la relecture, toujours à faire et non modifiées,
+sont éligibles. Les projets désactivés sont exclus. Les corrections directes
+couvrent des exceptions Python reconnues et certaines assertions mal formées.
+Le Hub vérifie le fichier, la compilation, les signatures et les alertes
+avant et après le remplacement. Il ne lance pas les programmes du projet.
+Les cas ambigus restent à examiner avec un avis du petit Qwen local si possible.
+La tâche n’est terminée qu’après vérification. Un conflit laisse la version
+concurrente intacte. La carte Journal indique le chemin des sauvegardes.
+Elles sont conservées dans Données/MiniAgents/Relectures, hors du projet.
+
+GDScript et scripts web
+
+Pour les fichiers .gd, le project.godot le plus proche dans le dossier surveillé
+doit indiquer Godot 4 (config_version=5). Les migrations sûres incluent des
+formes simples de yield vers await, export et onready, les conversions
+angulaires et certains anciens constructeurs de tableaux. Les projets Godot 3
+restent intacts. Godot vérifie une copie du script seul, sans rendu et sans
+exécuter le jeu. Si les ressources ou des classes externes sont nécessaires,
+la tâche peut rester à examiner dans le journal.
+
+Pour .js, .mjs, .cjs, .jsx, .ts, .mts, .cts et .tsx, Babel examine la syntaxe
+des comparaisons à NaN et des tests typeof. Les cas ambigus (noms redéfinis,
+appels avec effets de bord, etc.) sont écartés. Node vérifie également la
+syntaxe des scripts JS standard. Ce contrôle ne remplace ni les tests du jeu
+ni la vérification des types du projet TypeScript.
+
+Aucun gestionnaire de paquets du projet n’est exécuté. Les outils du Hub
+sont lancés localement à priorité minimale, seulement pour les fichiers
+concernés, et s’arrêtent lorsque Qwen reprend la main. Le fichier original
+est vérifié et sauvegardé avant écriture. Si le contrôle après écriture est
+interrompu, le Hub restaure la sauvegarde et réessaie au prochain créneau.

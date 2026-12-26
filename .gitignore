@@ -1,0 +1,12 @@
+# Historique du code source du Hub IA.
+# Hors historique : données (modèles, résultats, journaux), archives, programme compilé de l'Atelier.
+Données/
+Archives/
+Atelier Agent/
+__pycache__/
+*.pyc
+*.log
+*.bak
+Installateur/sortie/
+Labo LLM/banc_agent/resultats/
+Qwen pour Claude/Microsoft/

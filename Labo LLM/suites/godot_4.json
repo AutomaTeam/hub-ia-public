@@ -1,0 +1,485 @@
+{
+  "id": "godot_4",
+  "name": "Godot 4 · GDScript",
+  "icon": "🎮",
+  "description": "Cinq scripts complets et 30 cas exécutés par Godot 4.7.2 dans Docker. Mouvement 2D et 3D, interface, inventaire et navigation.",
+  "system": "Réponds uniquement par le fichier .gd complet directement exécutable pour Godot 4.7.2. Commence par extends. Aucune balise Markdown, aucune explication. Utilise la syntaxe GDScript 4. Le script sera instancié hors de l’arbre. N’utilise ni fichiers, ni réseau, ni outil, ni ressource externe. N’écris rien sur la console. Respecte les signatures demandées.",
+  "max_tokens": 1408,
+  "tests": [
+    {
+      "id": "gd01",
+      "title": "Contrôleur 2D à accélération limitée",
+      "prompt": "Écris un script GDScript complet pour Godot 4.7.2. Renvoie uniquement le code, sans Markdown. Le nœud est hors de l’arbre. Tout doit fonctionner immédiatement, sans _ready ni appel différé.\n\nÉtends CharacterBody2D et implémente func piloter(axe: Vector2, delta: float, sprint: bool) -> Vector2. Utilise les propriétés velocity et position locales existantes. Borne delta entre 0 et 0,2 seconde. Limite la longueur de l’axe à 1 en conservant les entrées analogiques plus faibles. La vitesse cible est cet axe multiplié par 180 en sprint ou par 120 sinon. À chaque appel, rapproche la vitesse de la cible en ligne droite, sans la dépasser. La distance maximale entre l’ancienne et la nouvelle vitesse vaut 300 fois le temps borné, ou 600 fois ce temps si l’axe est nul. Déplace ensuite le personnage de la moyenne des vitesses initiale et finale multipliée par le temps borné. Renvoie la vitesse finale. Aucune lecture des entrées ni simulation de collisions.",
+      "eval": {
+        "type": "godot",
+        "cases": [
+          {
+            "label": "Premier pas depuis une position non nulle",
+            "body": "s.position = Vector2(10, -4)\nvar v = s.piloter(Vector2.RIGHT, 0.1, false)\nreturn [v.is_equal_approx(s.velocity), roundi(v.x * 1000), roundi(v.y * 1000), roundi(s.position.x * 1000), roundi(s.position.y * 1000)]",
+            "expected": [
+              true,
+              30000,
+              0,
+              11500,
+              -4000
+            ]
+          },
+          {
+            "label": "Sprint diagonal jusqu’au plafond",
+            "body": "for i in range(4):\n\ts.piloter(Vector2(1, -1), 0.2, true)\nreturn [roundi(s.velocity.x * 1000), roundi(s.velocity.y * 1000), roundi(s.position.x * 1000), roundi(s.position.y * 1000)]",
+            "expected": [
+              127279,
+              -127279,
+              63640,
+              -63640
+            ]
+          },
+          {
+            "label": "Manche à mi-course",
+            "body": "s.piloter(Vector2(0.3, 0.4), 0.2, false)\ns.piloter(Vector2(0.3, 0.4), 0.1, false)\nreturn [roundi(s.velocity.x * 1000), roundi(s.velocity.y * 1000), roundi(s.position.x * 1000), roundi(s.position.y * 1000)]",
+            "expected": [
+              36000,
+              48000,
+              7200,
+              9600
+            ]
+          },
+          {
+            "label": "Freinage puis arrêt sans inversion",
+            "body": "s.velocity = Vector2(30, 40)\ns.piloter(Vector2.ZERO, 0.05, true)\ns.piloter(Vector2.ZERO, 0.1, false)\nreturn [roundi(s.velocity.x * 1000), roundi(s.velocity.y * 1000), roundi(s.position.x * 1000), roundi(s.position.y * 1000)]",
+            "expected": [
+              0,
+              0,
+              1650,
+              2200
+            ]
+          },
+          {
+            "label": "Virage avec vitesse initiale transversale",
+            "body": "s.velocity = Vector2(80, 0)\ns.piloter(Vector2.DOWN, 0.1, false)\nreturn [roundi(s.velocity.x * 1000), roundi(s.velocity.y * 1000), roundi(s.position.x * 1000), roundi(s.position.y * 1000)]",
+            "expected": [
+              63359,
+              24962,
+              7168,
+              1248
+            ]
+          },
+          {
+            "label": "Temps excessif puis négatif",
+            "body": "s.velocity = Vector2(-20, 0)\ns.piloter(Vector2.RIGHT, 0.8, false)\ns.piloter(Vector2.LEFT, -0.1, true)\nreturn [roundi(s.velocity.x * 1000), roundi(s.velocity.y * 1000), roundi(s.position.x * 1000), roundi(s.position.y * 1000)]",
+            "expected": [
+              40000,
+              0,
+              2000,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "gd02",
+      "title": "Panneau d’état réutilisable",
+      "prompt": "Écris un script GDScript complet pour Godot 4.7.2. Renvoie uniquement le code, sans Markdown. Le nœud est hors de l’arbre. Tout doit fonctionner immédiatement, sans _ready ni appel différé.\n\nÉtends Control et implémente func afficher(libelle: String, actuel: int, maximum: int) -> void. La racine doit contenir un enfant direct VBoxContainer nommé Etat. Ses trois enfants directs doivent être, dans cet ordre, Titre (Label), Jauge (ProgressBar) et Detail (Label). Le bloc et ses enfants peuvent déjà exister en partie ou dans le désordre, toujours avec les bons types. Réutilise chaque nœud présent, crée seulement les manquants et préserve les autres enfants de la racine. Aucune duplication lors des mises à jour.\n\nEnlève les espaces aux extrémités du libellé et affiche-le dans Titre, ou affiche « Énergie » s’il reste vide. La jauge va de 0 à maximum ramené à au moins 1. Borne actuel dans cet intervalle et affecte ce résultat à la jauge. Masque son pourcentage. Detail montre les deux entiers corrigés au format « valeur / limite » avec les espaces.",
+      "eval": {
+        "type": "godot",
+        "cases": [
+          {
+            "label": "Construction et ordre des enfants",
+            "body": "s.afficher(\"Vie\", 12, 20)\nvar bloc = s.get_node(\"Etat\")\nreturn [s.get_child_count(), bloc is VBoxContainer, bloc.get_child_count(), bloc.get_child(0) is Label, str(bloc.get_child(0).name), bloc.get_child(1) is ProgressBar, str(bloc.get_child(1).name), bloc.get_child(2) is Label, str(bloc.get_child(2).name)]",
+            "expected": [
+              1,
+              true,
+              3,
+              true,
+              "Titre",
+              true,
+              "Jauge",
+              true,
+              "Detail"
+            ]
+          },
+          {
+            "label": "Texte nettoyé et progression réelle",
+            "body": "s.afficher(\"  Réserve d’eau  \", 37, 60)\nvar j = s.get_node(\"Etat/Jauge\")\nreturn [s.get_node(\"Etat/Titre\").text, j.min_value, j.max_value, j.value, j.show_percentage, s.get_node(\"Etat/Detail\").text]",
+            "expected": [
+              "Réserve d’eau",
+              0,
+              60,
+              37,
+              false,
+              "37 / 60"
+            ]
+          },
+          {
+            "label": "Libellé vide et quantité négative",
+            "body": "s.afficher(\"   \", -7, 45)\nreturn [s.get_node(\"Etat/Titre\").text, s.get_node(\"Etat/Jauge\").value, s.get_node(\"Etat/Detail\").text]",
+            "expected": [
+              "Énergie",
+              0,
+              "0 / 45"
+            ]
+          },
+          {
+            "label": "Limite négative et quantité excessive",
+            "body": "s.afficher(\"Crédits\", 88, -3)\nvar j = s.get_node(\"Etat/Jauge\")\nreturn [j.max_value, j.value, s.get_node(\"Etat/Detail\").text]",
+            "expected": [
+              1,
+              1,
+              "1 / 1"
+            ]
+          },
+          {
+            "label": "Mises à jour sans recréation",
+            "body": "s.afficher(\"Vie\", 4, 10)\nvar bloc = s.get_node(\"Etat\")\nvar enfants = bloc.get_children()\ns.afficher(\"Mana\", 134, 100)\ns.afficher(\"Mana\", 134, 100)\nreturn [s.get_child_count(), s.get_node(\"Etat\") == bloc, bloc.get_children() == enfants, enfants[0].text, enfants[1].value, enfants[1].max_value, enfants[2].text]",
+            "expected": [
+              1,
+              true,
+              true,
+              "Mana",
+              100,
+              100,
+              "100 / 100"
+            ]
+          },
+          {
+            "label": "Bloc partiel en désordre et frère à conserver",
+            "body": "var retour = Button.new()\nretour.name = \"Retour\"\ns.add_child(retour)\nvar bloc = VBoxContainer.new()\nbloc.name = \"Etat\"\ns.add_child(bloc)\nvar detail = Label.new()\ndetail.name = \"Detail\"\nbloc.add_child(detail)\nvar jauge = ProgressBar.new()\njauge.name = \"Jauge\"\njauge.min_value = 8\nbloc.add_child(jauge)\ns.afficher(\"Air\", 2, 3)\nreturn [s.get_child_count(), s.get_node(\"Retour\") == retour, s.get_node(\"Etat\") == bloc, bloc.get_child_count(), bloc.get_child(0).text, bloc.get_child(1) == jauge, bloc.get_child(2) == detail, jauge.min_value, jauge.max_value, jauge.value, jauge.show_percentage, detail.text]",
+            "expected": [
+              2,
+              true,
+              true,
+              3,
+              "Air",
+              true,
+              true,
+              0,
+              3,
+              2,
+              false,
+              "2 / 3"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "gd03",
+      "title": "Inventaire · opérations uniques et signal",
+      "prompt": "Écris un script GDScript complet qui étend Node et fonctionne dès new(), hors de l’arbre. Expose stock (Dictionary article → quantité, vide au départ), total (int, initialement 0), le signal mouvement(info: Array) et la méthode appliquer(ticket: String, article: String, variation: int) -> bool.\nUn succès ajoute la variation signée au stock de l’article (absent = 0), supprime la clé si sa quantité atteint zéro et met à jour le total de toutes les unités. Refuse un ticket ou article vide, une variation nulle, un stock négatif, un total supérieur à 8 ou un ticket déjà accepté, même pour un autre article. Les chaînes sont sensibles à la casse. Un refus renvoie false sans rien changer ni émettre, et un ticket refusé reste réutilisable s’il n’a jamais été accepté. À chaque succès, mémorise le ticket, émets immédiatement et une seule fois mouvement avec [ticket, article, nouvelle_quantité, nouveau_total], puis renvoie true.",
+      "eval": {
+        "type": "godot",
+        "cases": [
+          {
+            "label": "Capacité exacte et ordre des notifications",
+            "body": "var avis: Array = []\ns.mouvement.connect(avis.append_array)\nvar bilan: Array = [s is Node, s.total, s.stock.size()]\nbilan.append(s.appliquer(\"a\", \"bois\", 5))\nbilan.append(s.appliquer(\"b\", \"fer\", 3))\nbilan.append_array([s.total, s.stock.size(), s.stock.get(\"bois\", -1), s.stock.get(\"fer\", -1)])\nbilan.append_array(avis)\nreturn bilan",
+            "expected": [
+              true,
+              0,
+              0,
+              true,
+              true,
+              8,
+              2,
+              5,
+              3,
+              "a",
+              "bois",
+              5,
+              5,
+              "b",
+              "fer",
+              3,
+              8
+            ]
+          },
+          {
+            "label": "Doublon sur le même article puis sur un autre",
+            "body": "var avis: Array = []\ns.mouvement.connect(avis.append_array)\nvar bilan: Array = [s is Node, s.total, s.stock.size()]\nbilan.append(s.appliquer(\"x\", \"bois\", 2))\nbilan.append(s.appliquer(\"x\", \"bois\", 1))\nbilan.append(s.appliquer(\"x\", \"fer\", 3))\nbilan.append(s.appliquer(\"X\", \"fer\", 2))\nbilan.append_array([s.total, s.stock.size(), s.stock.get(\"bois\", -1), s.stock.get(\"fer\", -1)])\nbilan.append_array(avis)\nreturn bilan",
+            "expected": [
+              true,
+              0,
+              0,
+              true,
+              false,
+              false,
+              true,
+              4,
+              2,
+              2,
+              2,
+              "x",
+              "bois",
+              2,
+              2,
+              "X",
+              "fer",
+              2,
+              4
+            ]
+          },
+          {
+            "label": "Dépassement global et nouvel essai du ticket",
+            "body": "var avis: Array = []\ns.mouvement.connect(avis.append_array)\nvar bilan: Array = [s is Node, s.total, s.stock.size()]\nbilan.append(s.appliquer(\"a\", \"fer\", 6))\nbilan.append(s.appliquer(\"b\", \"bois\", 3))\nbilan.append(s.appliquer(\"b\", \"bois\", 2))\nbilan.append_array([s.total, s.stock.size(), s.stock.get(\"bois\", -1), s.stock.get(\"fer\", -1)])\nbilan.append_array(avis)\nreturn bilan",
+            "expected": [
+              true,
+              0,
+              0,
+              true,
+              false,
+              true,
+              8,
+              2,
+              2,
+              6,
+              "a",
+              "fer",
+              6,
+              6,
+              "b",
+              "bois",
+              2,
+              8
+            ]
+          },
+          {
+            "label": "Retrait excessif malgré un total suffisant",
+            "body": "var avis: Array = []\ns.mouvement.connect(avis.append_array)\nvar bilan: Array = [s is Node, s.total, s.stock.size()]\nbilan.append(s.appliquer(\"a\", \"fer\", 5))\nbilan.append(s.appliquer(\"b\", \"bois\", 1))\nbilan.append(s.appliquer(\"c\", \"bois\", -2))\nbilan.append(s.appliquer(\"c\", \"bois\", -1))\nbilan.append_array([s.total, s.stock.size(), s.stock.get(\"bois\", -1), s.stock.get(\"fer\", -1)])\nbilan.append_array(avis)\nreturn bilan",
+            "expected": [
+              true,
+              0,
+              0,
+              true,
+              true,
+              false,
+              true,
+              5,
+              1,
+              -1,
+              5,
+              "a",
+              "fer",
+              5,
+              5,
+              "b",
+              "bois",
+              1,
+              6,
+              "c",
+              "bois",
+              0,
+              5
+            ]
+          },
+          {
+            "label": "Champs vides, quantité nulle et stock absent",
+            "body": "var avis: Array = []\ns.mouvement.connect(avis.append_array)\nvar bilan: Array = [s is Node, s.total, s.stock.size()]\nbilan.append(s.appliquer(\"\", \"bois\", 1))\nbilan.append(s.appliquer(\"a\", \"\", 3))\nbilan.append(s.appliquer(\"a\", \"fer\", 0))\nbilan.append(s.appliquer(\"a\", \"bois\", -1))\nbilan.append(s.appliquer(\"a\", \"fer\", 1))\nbilan.append_array([s.total, s.stock.size(), s.stock.get(\"bois\", -1), s.stock.get(\"fer\", -1)])\nbilan.append_array(avis)\nreturn bilan",
+            "expected": [
+              true,
+              0,
+              0,
+              false,
+              false,
+              false,
+              false,
+              true,
+              1,
+              1,
+              -1,
+              1,
+              "a",
+              "fer",
+              1,
+              1
+            ]
+          },
+          {
+            "label": "Épuisement, ticket toujours réservé et réapprovisionnement",
+            "body": "var avis: Array = []\ns.mouvement.connect(avis.append_array)\nvar bilan: Array = [s is Node, s.total, s.stock.size()]\nbilan.append(s.appliquer(\"a\", \"bois\", 7))\nbilan.append(s.appliquer(\"b\", \"bois\", -7))\nbilan.append(s.appliquer(\"a\", \"bois\", 2))\nbilan.append(s.appliquer(\"c\", \"fer\", 8))\nbilan.append(s.appliquer(\"d\", \"fer\", -3))\nbilan.append(s.appliquer(\"e\", \"bois\", 3))\nbilan.append_array([s.total, s.stock.size(), s.stock.get(\"bois\", -1), s.stock.get(\"fer\", -1)])\nbilan.append_array(avis)\nreturn bilan",
+            "expected": [
+              true,
+              0,
+              0,
+              true,
+              true,
+              false,
+              true,
+              true,
+              true,
+              8,
+              2,
+              3,
+              5,
+              "a",
+              "bois",
+              7,
+              7,
+              "b",
+              "bois",
+              0,
+              0,
+              "c",
+              "fer",
+              8,
+              8,
+              "d",
+              "fer",
+              5,
+              5,
+              "e",
+              "bois",
+              3,
+              8
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "gd04",
+      "title": "Trajectoire 3D · repère local et distance disponible",
+      "prompt": "Écris un script GDScript complet qui étend Node3D, utilisable hors de l’arbre. Sa méthode avancer(points: Array, budget: float) -> int parcourt dans l’ordre les points fournis (des Vector3) sans modifier le tableau. Chaque point est une position locale exprimée dans le même Transform3D, celui de ce nœud au début de l’appel. Convertis tous les objectifs dans le repère du parent en tenant compte de la rotation, de l’échelle éventuellement non uniforme et de l’origine initiales.\nPars de la position courante et dépense au plus max(budget, 0) unités de distance euclidienne dans le repère du parent. Avance en ligne droite sur chaque segment. Si un segment coûte trop, dépense le reste sur ce segment et arrête-toi. Mets à jour la position du nœud en conservant sa base. Renvoie le nombre de points atteints, y compris les points consécutifs déjà sous le nœud même si le budget restant est nul. Ignore le surplus en fin de parcours.",
+      "eval": {
+        "type": "godot",
+        "cases": [
+          {
+            "label": "Parcours vide et transformation conservée",
+            "body": "var depart := Transform3D(Basis(Vector3(0, 0, -2), Vector3(0, 3, 0), Vector3(4, 0, 0)), Vector3(7, -2, 5))\ns.transform = depart\nvar points: Array = []\nvar copie: Array = points.duplicate()\nvar n: int = s.avancer(points, 40.0)\nvar p: Vector3 = s.position\nreturn [s is Node3D, n, roundi(p.x * 1000.0), roundi(p.y * 1000.0), roundi(p.z * 1000.0), s.transform.basis.is_equal_approx(depart.basis), points == copie]",
+            "expected": [
+              true,
+              0,
+              7000,
+              -2000,
+              5000,
+              true,
+              true
+            ]
+          },
+          {
+            "label": "Budget négatif et points initiaux confondus",
+            "body": "var depart := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3(-3, 1, 4))\ns.transform = depart\nvar points: Array = [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 0, 0)]\nvar copie: Array = points.duplicate()\nvar n: int = s.avancer(points, -2.0)\nvar p: Vector3 = s.position\nreturn [s is Node3D, n, roundi(p.x * 1000.0), roundi(p.y * 1000.0), roundi(p.z * 1000.0), s.transform.basis.is_equal_approx(depart.basis), points == copie]",
+            "expected": [
+              true,
+              2,
+              -3000,
+              1000,
+              4000,
+              true,
+              true
+            ]
+          },
+          {
+            "label": "Arrêt exact suivi d’un doublon",
+            "body": "var depart := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3(2, 0, -4))\ns.transform = depart\nvar points: Array = [Vector3(3, 0, 0), Vector3(3, 4, 0), Vector3(3, 4, 0), Vector3(3, 4, 2)]\nvar copie: Array = points.duplicate()\nvar n: int = s.avancer(points, 7.0)\nvar p: Vector3 = s.position\nreturn [s is Node3D, n, roundi(p.x * 1000.0), roundi(p.y * 1000.0), roundi(p.z * 1000.0), s.transform.basis.is_equal_approx(depart.basis), points == copie]",
+            "expected": [
+              true,
+              3,
+              5000,
+              4000,
+              -4000,
+              true,
+              true
+            ]
+          },
+          {
+            "label": "Demi-segment oblique en trois dimensions",
+            "body": "var depart := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3(0, 0, 0))\ns.transform = depart\nvar points: Array = [Vector3(2, -3, 6), Vector3(1, 1, 1)]\nvar copie: Array = points.duplicate()\nvar n: int = s.avancer(points, 3.5)\nvar p: Vector3 = s.position\nreturn [s is Node3D, n, roundi(p.x * 1000.0), roundi(p.y * 1000.0), roundi(p.z * 1000.0), s.transform.basis.is_equal_approx(depart.basis), points == copie]",
+            "expected": [
+              true,
+              0,
+              1000,
+              -1500,
+              3000,
+              true,
+              true
+            ]
+          },
+          {
+            "label": "Rotation, échelle non uniforme et budget partagé",
+            "body": "var depart := Transform3D(Basis(Vector3(0, 0, -2), Vector3(0, 3, 0), Vector3(4, 0, 0)), Vector3(8, 1, 5))\ns.transform = depart\nvar points: Array = [Vector3(2, 0, 0), Vector3(2, 2, 0), Vector3(2, 2, 1)]\nvar copie: Array = points.duplicate()\nvar n: int = s.avancer(points, 7.0)\nvar p: Vector3 = s.position\nreturn [s is Node3D, n, roundi(p.x * 1000.0), roundi(p.y * 1000.0), roundi(p.z * 1000.0), s.transform.basis.is_equal_approx(depart.basis), points == copie]",
+            "expected": [
+              true,
+              1,
+              8000,
+              4000,
+              1000,
+              true,
+              true
+            ]
+          },
+          {
+            "label": "Objectifs dans le repère de départ et surplus",
+            "body": "var depart := Transform3D(Basis(Vector3(0, 0, -2), Vector3(0, 3, 0), Vector3(4, 0, 0)), Vector3(-4, 3, 9))\ns.transform = depart\nvar points: Array = [Vector3(0, 1, 0), Vector3(0, 1, -1), Vector3(1, 1, -1), Vector3(1, 1, 1)]\nvar copie: Array = points.duplicate()\nvar n: int = s.avancer(points, 100.0)\nvar p: Vector3 = s.position\nreturn [s is Node3D, n, roundi(p.x * 1000.0), roundi(p.y * 1000.0), roundi(p.z * 1000.0), s.transform.basis.is_equal_approx(depart.basis), points == copie]",
+            "expected": [
+              true,
+              4,
+              0,
+              6000,
+              7000,
+              true,
+              true
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "gd05",
+      "title": "Navigation · grille et obstacles",
+      "prompt": "Écris un script GDScript complet qui étend RefCounted et expose distance_grille(taille: Vector2i, depart: Vector2i, cible: Vector2i, murs: Array) -> int. Les coordonnées commencent à (0,0), taille donne largeur et hauteur. Renvoie le nombre minimal de pas entre les deux cases, sans diagonales, ou -1 si le trajet est impossible, la taille invalide, une extrémité hors grille ou sur un mur. Un départ déjà à destination vaut 0 si la case est libre. Les murs sont des Vector2i, ignore les doublons et les murs hors grille. Chaque appel doit fonctionner indépendamment sur la même instance. Tu peux utiliser AStarGrid2D.",
+      "eval": {
+        "type": "godot",
+        "cases": [
+          {
+            "label": "Distance sans diagonales",
+            "expected": [
+              7
+            ],
+            "body": "return [s.distance_grille(Vector2i(5, 4), Vector2i(0, 0), Vector2i(4, 3), [])]"
+          },
+          {
+            "label": "Détour par un couloir étroit",
+            "expected": [
+              9
+            ],
+            "body": "return [s.distance_grille(Vector2i(4, 4), Vector2i(0, 0), Vector2i(3, 0), [Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2)])]"
+          },
+          {
+            "label": "Destination isolée",
+            "expected": [
+              -1
+            ],
+            "body": "return [s.distance_grille(Vector2i(4, 3), Vector2i(0, 0), Vector2i(3, 2), [Vector2i(3, 1), Vector2i(2, 2)])]"
+          },
+          {
+            "label": "Départ égal à la cible",
+            "expected": [
+              0,
+              -1
+            ],
+            "body": "return [s.distance_grille(Vector2i(1, 1), Vector2i(0, 0), Vector2i(0, 0), []), s.distance_grille(Vector2i(1, 1), Vector2i(0, 0), Vector2i(0, 0), [Vector2i(0, 0)])]"
+          },
+          {
+            "label": "Grille invalide et extrémités interdites",
+            "expected": [
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "body": "return [s.distance_grille(Vector2i(0, 2), Vector2i(0, 0), Vector2i(0, 1), []), s.distance_grille(Vector2i(2, 2), Vector2i(-1, 1), Vector2i(0, 1), []), s.distance_grille(Vector2i(2, 2), Vector2i(0, 1), Vector2i(2, 0), []), s.distance_grille(Vector2i(2, 2), Vector2i(1, 0), Vector2i(1, 1), [Vector2i(1, 0)]), s.distance_grille(Vector2i(2, 2), Vector2i(1, 0), Vector2i(1, 1), [Vector2i(1, 1)])]"
+          },
+          {
+            "label": "Obstacles répétés puis grille réinitialisée",
+            "expected": [
+              4,
+              2
+            ],
+            "body": "return [s.distance_grille(Vector2i(3, 2), Vector2i(0, 0), Vector2i(2, 0), [Vector2i(1, 0), Vector2i(1, 0), Vector2i(7, 0), Vector2i(-2, 1)]), s.distance_grille(Vector2i(3, 1), Vector2i(0, 0), Vector2i(2, 0), [])]"
+          }
+        ]
+      }
+    }
+  ]
+}

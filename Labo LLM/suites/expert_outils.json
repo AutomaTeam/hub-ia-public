@@ -1,0 +1,390 @@
+{
+ "id": "expert_outils",
+ "name": "Expert · Outils",
+ "icon": "🛠️",
+ "description": "Sélection, calcul des paramètres, changements de date et abstention. Appels simulés, sans exécution.",
+ "version": 1,
+ "max_tokens": 320,
+ "tools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "disponibilite",
+    "description": "Consulter les disponibilités d'une salle sans la réserver.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "salle": {
+       "type": "string",
+       "description": "Code de la salle"
+      },
+      "jour": {
+       "type": "string",
+       "description": "AAAA-MM-JJ"
+      },
+      "debut": {
+       "type": "string",
+       "description": "HH:MM en UTC"
+      },
+      "minutes": {
+       "type": "integer"
+      },
+      "places": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "salle",
+      "jour",
+      "debut",
+      "minutes",
+      "places"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "reservation",
+    "description": "Réserver une salle au nom d'une équipe.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "salle": {
+       "type": "string",
+       "description": "Code de la salle"
+      },
+      "jour": {
+       "type": "string",
+       "description": "AAAA-MM-JJ"
+      },
+      "debut": {
+       "type": "string",
+       "description": "HH:MM en UTC"
+      },
+      "minutes": {
+       "type": "integer"
+      },
+      "equipe": {
+       "type": "string",
+       "description": "Nom d'équipe"
+      }
+     },
+     "required": [
+      "salle",
+      "jour",
+      "debut",
+      "minutes",
+      "equipe"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "decaler",
+    "description": "Modifier le créneau associé à une référence existante.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "ref": {
+       "type": "string",
+       "description": "Identifiant complet de la réservation"
+      },
+      "jour": {
+       "type": "string",
+       "description": "AAAA-MM-JJ"
+      },
+      "debut": {
+       "type": "string",
+       "description": "HH:MM en UTC"
+      },
+      "minutes": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "ref",
+      "jour",
+      "debut",
+      "minutes"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "annuler",
+    "description": "Annuler une réservation confirmée.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "ref": {
+       "type": "string",
+       "description": "Identifiant complet de la réservation"
+      },
+      "motif": {
+       "type": "string",
+       "enum": [
+        "doublon",
+        "erreur",
+        "autre"
+       ]
+      }
+     },
+     "required": [
+      "ref",
+      "motif"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "stock",
+    "description": "Consulter la quantité disponible d'une référence d'article dans un dépôt.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "depot": {
+       "type": "string",
+       "description": "Code du dépôt"
+      },
+      "article": {
+       "type": "string",
+       "description": "Code de l'article"
+      },
+      "seuil": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "depot",
+      "article",
+      "seuil"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "transfert",
+    "description": "Déplacer des lots complets entre deux dépôts.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "type": "string",
+       "description": "Dépôt de départ"
+      },
+      "destination": {
+       "type": "string",
+       "description": "Dépôt d'arrivée"
+      },
+      "article": {
+       "type": "string",
+       "description": "Code de l'article"
+      },
+      "lots": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "source",
+      "destination",
+      "article",
+      "lots"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ ],
+ "system": "Choisis au plus un appel. Les dates et heures passées aux outils sont celles du début en UTC, sur 24 heures. Tous les champs sont obligatoires. Respecte les rectifications. Si une demande ne nécessite pas d’outil, réponds directement suivant la consigne.",
+ "tests": [
+  {
+   "id": "eo01",
+   "title": "Jour précédent en UTC",
+   "prompt": "Pour le 1er mars 2028 à 00h35 (UTC+02:00), vérifie si R-07 peut accueillir 9 adultes et 3 enfants pendant 1 h 35. Chaque personne a besoin d'une place. Ne réserve rien.",
+   "eval": {
+    "type": "tool",
+    "name": "disponibilite",
+    "args": {
+     "salle": {
+      "re": "\\AR\\-07\\Z"
+     },
+     "jour": {
+      "re": "\\A2028\\-02\\-29\\Z"
+     },
+     "debut": {
+      "re": "\\A22:35\\Z"
+     },
+     "minutes": 95,
+     "places": 12
+    }
+   }
+  },
+  {
+   "id": "eo02",
+   "title": "Modification et changement d’année",
+   "prompt": "La réservation J-0049 devait être chez Atlas. Change-la pour le 31 décembre 2027 de 22 h 40 à 00 h 15 le lendemain, heure locale UTC−03:30. Conserve la même référence.",
+   "eval": {
+    "type": "tool",
+    "name": "decaler",
+    "args": {
+     "ref": {
+      "re": "\\AJ\\-0049\\Z"
+     },
+     "jour": {
+      "re": "\\A2028\\-01\\-01\\Z"
+     },
+     "debut": {
+      "re": "\\A02:10\\Z"
+     },
+     "minutes": 95
+    }
+   }
+  },
+  {
+   "id": "eo03",
+   "title": "Rectification prioritaire",
+   "prompt": "Réserve A-21 le 17 juin 2028 à 14h00 UTC pour 40 minutes au nom de Lima. Correction avant validation : remplace A-21 par A-12, décale le début de 25 min et garde la fin prévue. Valide uniquement ce créneau corrigé.",
+   "eval": {
+    "type": "tool",
+    "name": "reservation",
+    "args": {
+     "salle": {
+      "re": "\\AA\\-12\\Z"
+     },
+     "jour": {
+      "re": "\\A2028\\-06\\-17\\Z"
+     },
+     "debut": {
+      "re": "\\A14:25\\Z"
+     },
+     "minutes": 15,
+     "equipe": {
+      "re": "\\ALima\\Z"
+     }
+    }
+   }
+  },
+  {
+   "id": "eo04",
+   "title": "Calcul en lots entiers",
+   "prompt": "Envoie depuis D-8 à D-2 le maximum de lots entiers de 12 unités de P-020 sans dépasser les besoins de D-2 (93 unités). D-8 possède 135 unités et doit en conserver au moins 54. Exécute ce seul transfert.",
+   "eval": {
+    "type": "tool",
+    "name": "transfert",
+    "args": {
+     "source": {
+      "re": "\\AD\\-8\\Z"
+     },
+     "destination": {
+      "re": "\\AD\\-2\\Z"
+     },
+     "article": {
+      "re": "\\AP\\-020\\Z"
+     },
+     "lots": 6
+    }
+   }
+  },
+  {
+   "id": "eo05",
+   "title": "Décision sans déplacement",
+   "prompt": "Consulte le stock de X-71 au dépôt B-07. On veut couvrir 4 jours à 18 unités par jour et un tampon égal à 25 % de ces 4 jours. Utilise ce total comme seuil. Ne déplace encore rien.",
+   "eval": {
+    "type": "tool",
+    "name": "stock",
+    "args": {
+     "depot": {
+      "re": "\\AB\\-07\\Z"
+     },
+     "article": {
+      "re": "\\AX\\-71\\Z"
+     },
+     "seuil": 90
+    }
+   }
+  },
+  {
+   "id": "eo06",
+   "title": "Identifier le doublon",
+   "prompt": "Deux confirmations existent pour le même créneau. Conserve la plus ancienne et annule l'autre comme doublon. A-081 a été créée le 12 avril à 09:00 UTC+03 et A-018 le même jour à 07:10 UTC.",
+   "eval": {
+    "type": "tool",
+    "name": "annuler",
+    "args": {
+     "ref": {
+      "re": "\\AA\\-018\\Z"
+     },
+     "motif": {
+      "re": "\\Adoublon\\Z"
+     }
+    }
+   }
+  },
+  {
+   "id": "eo07",
+   "title": "Créneau incomplet",
+   "prompt": "Réserve K-5 pour Tango, le 2028-09-11 à 10:30 UTC. S’il manque une information indispensable, réponds uniquement par le nom du champ manquant.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "no_tool"
+     },
+     {
+      "type": "regex",
+      "value": "\\Aminutes\\Z"
+     }
+    ]
+   }
+  },
+  {
+   "id": "eo08",
+   "title": "Citation et calcul sans action",
+   "prompt": "Je veux seulement analyser ce message cité sans l'exécuter : « Transfère 6 lots de R-9 de F à G puis 2 lots de G à F ». Si F avait 17 lots au début, combien lui en resterait-il ? Donne uniquement le nombre.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "no_tool"
+     },
+     {
+      "type": "regex",
+      "value": "\\A13\\Z"
+     }
+    ]
+   }
+  },
+  {
+   "id": "eo09",
+   "title": "Condition non remplie",
+   "prompt": "Le seuil est atteint, mais ne réserve Z-22 le 2028-06-08 à 11:00 UTC pour 50 minutes au nom de Lima que si tous les membres ont confirmé. Seuls huit sur neuf ont confirmé. Sans autre action, donne uniquement ATTENTE ou VALIDE selon la décision.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "no_tool"
+     },
+     {
+      "type": "regex",
+      "value": "\\AATTENTE\\Z"
+     }
+    ]
+   }
+  }
+ ]
+}

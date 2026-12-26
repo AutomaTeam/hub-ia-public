@@ -1,0 +1,190 @@
+{
+ "id": "expert_code",
+ "name": "Expert · Code",
+ "icon": "🧩",
+ "description": "Huit défis Python de programmation dynamique, graphes, chaînes et arithmétique. Chaque fonction est notée sur 12 cas déterministes, dont des égalités, des entrées dégénérées et des solutions impossibles.",
+ "max_tokens": 1200,
+ "tests": [
+  {
+   "id": "ec01",
+   "title": "Atelier · gains et nombre de plannings",
+   "prompt": "Écris en Python la fonction `planning(creneaux, pause)`. La liste non triée contient au plus 3 000 triplets entiers (début, fin, gain), avec début < fin. Le gain peut être négatif ou nul. Après chaque créneau retenu, le suivant doit commencer au plus tôt à fin + pause, où pause est un entier positif ou nul.\nRenvoie le tuple (gain maximal, nombre de choix atteignant ce gain modulo 1 000 000 007). Un choix est un ensemble d’indices de la liste d’origine. Deux entrées identiques sont donc deux options distinctes. Le choix vide est autorisé et rapporte 0. Le gain lui-même reste exact.\nAinsi, avec [(0, 2, 4), (0, 1, 2), (1, 2, 2)] et une pause nulle, la réponse est (4, 2).\nDonne uniquement le code complet dans un seul bloc Python balisé, imports compris. Utilise seulement la bibliothèque standard, sans lecture, affichage ni exemple.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "planning([], 3) == (0, 1)",
+     "planning([(1, 2, -5), (3, 7, -4)], 0) == (0, 1)",
+     "planning([(1, 4, 0), (1, 4, 0)], 0) == (0, 3)",
+     "planning([(8, 9, 3), (1, 3, 7), (3, 5, 4)], 0) == (14, 1)",
+     "planning([(2, 3, 3), (0, 1, 2), (4, 6, 6), (0, 6, 11)], 1) == (11, 2)",
+     "planning([(0, 1, 4), (1, 4, 7), (2, 5, 6), (6, 7, 0)], 1) == (10, 2)",
+     "planning([(1, 2, 2), (0, 2, 4), (0, 1, 2), (0, 1, 2), (1, 2, 2)], 0) == (4, 5)",
+     "planning([(-8, -3, 8), (-1, 0, 1), (-9, 0, 9), (-4, -2, 10), (0, 7, 2)], 2) == (12, 1)",
+     "planning([(2, 5, 7), (3, 5, 8), (1, 5, 10), (5, 7, -1), (7, 8, 7)], 0) == (17, 1)",
+     "planning([(0, 10, 9), (3, 4, 5), (1, 2, 3), (5, 6, 4), (2, 3, 0)], 0) == (12, 2)",
+     "planning([(1, 2, 1000000008), (4, 7, 1), (3, 5, 1)], 0) == (1000000009, 2)",
+     "planning([(i, i + 1, 0) for i in range(64)], 0) == (0, 582344008)"
+    ]
+   },
+   "max_tokens": 950
+  },
+  {
+   "id": "ec02",
+   "title": "Capteurs · segment circulaire le plus court",
+   "prompt": "Écris en Python `circuit(valeurs, seuil)`. Les capteurs forment un anneau dans l’ordre de la liste, qui peut être vide. Les valeurs et le seuil sont des entiers de signe quelconque. Cherche un segment consécutif non vide dont la somme atteint ou dépasse le seuil. On peut revenir du dernier élément au premier, mais on ne peut utiliser un indice deux fois.\nRenvoie le tuple (longueur minimale, indice de départ) avec des indices à partir de 0. À longueur égale, retiens le plus petit indice de départ. Renvoie None en l’absence de solution. Exemple avec [4, -10, 5] et 9, le résultat est (2, 2). Prévois jusqu’à 20 000 capteurs, sans énumérer tous les segments.\nDonne uniquement le code complet dans un seul bloc Python balisé, imports compris. Utilise seulement la bibliothèque standard, sans lecture, affichage ni exemple.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "circuit([], 0) is None",
+     "circuit([-8], -8) == (1, 0)",
+     "circuit([-3, -2, -4], -1) is None",
+     "circuit([-1, -1, 0, -1], 0) == (1, 2)",
+     "circuit([4, -8, 3, 1], 8) == (3, 2)",
+     "circuit([5, 2, -11, 5, 2], 7) == (2, 0)",
+     "circuit([1, 1, 1], 4) is None",
+     "circuit([1, 1, 1], 3) == (3, 0)",
+     "circuit([2, -1, 2, 1, -9], 3) == (2, 2)",
+     "circuit([0, 5, -2, 1, 4, -1, 5], 7) == (3, 4)",
+     "circuit([4, -5, 2, 3, 2, -2], 6) == (3, 2)",
+     "circuit([-6, 3, -2, 3, -2, 4, -9, 4, 1], 6) == (5, 1)"
+    ]
+   },
+   "max_tokens": 950
+  },
+  {
+   "id": "ec03",
+   "title": "Navettes · dérogation unique aux horaires",
+   "prompt": "Écris en Python `arrivee(n, trajets, source, cible)` pour un réseau de n arrêts numérotés de 0 à n−1. On est à la source à la minute 0. Chaque tuple (u, v, p, h, d) de trajets représente une navette orientée de u vers v. Elle part à chaque minute entière t ≥ 0 telle que t % p == h et roule pendant d minutes. On a p, d ≥ 1 et 0 ≤ h < p. Plusieurs navettes peuvent relier les mêmes arrêts.\nOn peut attendre librement et enchaîner des trajets à la minute exacte de l’arrivée. Une seule fois au plus sur tout le parcours, on peut prendre une navette immédiatement en ignorant son horaire. Sa durée ne change pas. Renvoie la première minute d’arrivée possible à la cible, ou None si elle est inaccessible. Prévois jusqu’à 500 arrêts et 3 000 trajets, avec des cycles.\nDonne uniquement le code complet dans un seul bloc Python balisé, imports compris. Utilise seulement la bibliothèque standard, sans lecture, affichage ni exemple.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "arrivee(1, [], 0, 0) == 0",
+     "arrivee(2, [(1, 0, 3, 1, 1)], 0, 1) is None",
+     "arrivee(2, [(0, 1, 12, 10, 5)], 0, 1) == 5",
+     "arrivee(3, [(0, 1, 10, 1, 2), (1, 2, 20, 19, 3)], 0, 2) == 6",
+     "arrivee(3, [(0, 1, 10, 9, 2), (1, 2, 9, 2, 4)], 0, 2) == 6",
+     "arrivee(3, [(0, 1, 12, 5, 4), (1, 2, 10, 7, 5)], 0, 2) == 12",
+     "arrivee(4, [(1, 2, 6, 2, 3), (0, 1, 1, 0, 8), (2, 3, 5, 1, 7)], 0, 3) == 18",
+     "arrivee(4, [(0, 1, 5, 2, 5), (0, 1, 8, 7, 1), (1, 3, 20, 18, 4), (0, 3, 3, 1, 12)], 0, 3) == 11",
+     "arrivee(4, [(2, 0, 9, 7, 3), (2, 3, 3, 0, 4), (3, 0, 1, 0, 2), (0, 2, 5, 1, 5), (0, 1, 12, 11, 1)], 2, 1) == 7",
+     "arrivee(4, [(1, 2, 3, 0, 1), (2, 1, 2, 0, 2), (1, 1, 1, 0, 1), (0, 3, 5, 4, 6)], 1, 3) is None",
+     "arrivee(4, [(0, 1, 9, 5, 2), (1, 2, 3, 0, 4), (2, 3, 15, 12, 1), (0, 3, 1, 0, 14)], 0, 3) == 13",
+     "arrivee(4, [(0, 2, 6, 1, 1), (2, 3, 7, 3, 8), (0, 1, 2, 0, 3), (1, 3, 8, 5, 2), (3, 0, 1, 0, 2)], 0, 3) == 5"
+    ]
+   }
+  },
+  {
+   "id": "ec04",
+   "title": "Texte lacunaire · réparation canonique",
+   "prompt": "Écris en Python `reparer(s)`. La chaîne s, de longueur 0 à 100, ne contient que les caractères '(', ')' et '?'. Chaque '?' doit indépendamment être remplacé par une parenthèse ouvrante, une parenthèse fermante ou la chaîne vide. Seul ce dernier choix coûte 1. Les autres caractères sont intouchables.\nLe résultat doit être équilibré, donc avoir autant d’ouvrantes que de fermantes et jamais plus de fermantes que d’ouvrantes dans un préfixe. La chaîne vide convient. Minimise le coût, puis choisis la plus petite chaîne résultante selon l’ordre lexicographique de Python, où '(' précède ')'. Renvoie le tuple (coût, chaîne), ou None si aucune réparation n’est possible. Ainsi, reparer('?????') vaut (1, '(())').\nDonne uniquement le code complet dans un seul bloc Python balisé, imports compris. Utilise seulement la bibliothèque standard, sans lecture, affichage ni exemple.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "reparer('') == (0, '')",
+     "reparer('?') == (1, '')",
+     "reparer('())(') is None",
+     "reparer('()()') == (0, '()()')",
+     "reparer('????') == (0, '(())')",
+     "reparer('?)(??') == (1, '()()')",
+     "reparer('?))??(') is None",
+     "reparer(')???') is None",
+     "reparer('((?)?') == (1, '(())')",
+     "reparer('((?(??))?') == (1, '(((())))')",
+     "reparer('?()??)(?)??') == (1, '(()(()()))')",
+     "reparer('?' * 42) == (0, '((((((((((((((((((((()))))))))))))))))))))')"
+    ]
+   },
+   "max_tokens": 950
+  },
+  {
+   "id": "ec05",
+   "title": "Deux équipes · déclarations contradictoires",
+   "prompt": "Écris en Python `equipes(n, operations)`. Chacune des n personnes, numérotées de 0 à n−1, appartient à l’une de deux équipes. Au départ on ne connaît aucune affectation. Traite les triplets (u, v, t) dans l’ordre et renvoie une liste de chaînes, une par opération.\nSi t vaut 0 (même équipe) ou 1 (équipes opposées), c’est une déclaration. Renvoie 'ok' et conserve-la si elle est compatible avec toutes les déclarations déjà acceptées, même si elle était déjà déductible. Sinon, renvoie 'refus' et ignore entièrement cette déclaration.\nSi t vaut −1, c’est une question. Renvoie '0' ou '1' si la relation découle des déclarations acceptées, et '?' si les deux réponses restent possibles. Une question ne crée aucune relation. Les deux indices peuvent être égaux. Prévois jusqu’à 10 000 personnes et 20 000 opérations.\nDonne uniquement le code complet dans un seul bloc Python balisé, imports compris. Utilise seulement la bibliothèque standard, sans lecture, affichage ni exemple.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "equipes(1, []) == []",
+     "equipes(1, [(0, 0, -1), (0, 0, 1), (0, 0, 0)]) == ['0', 'refus', 'ok']",
+     "equipes(2, [(1, 0, -1), (0, 1, 1), (1, 0, -1), (0, 1, 1)]) == ['?', 'ok', '1', 'ok']",
+     "equipes(3, [(0, 1, 1), (1, 2, 1), (0, 2, -1), (2, 0, 1), (0, 2, -1)]) == ['ok', 'ok', '0', 'refus', '0']",
+     "equipes(3, [(1, 0, 1), (2, 1, 0), (2, 0, 0), (2, 0, -1), (0, 2, 1)]) == ['ok', 'ok', 'refus', '1', 'ok']",
+     "equipes(4, [(0, 1, 1), (2, 3, 1), (3, 0, -1), (1, 3, 1), (2, 0, -1), (1, 2, -1)]) == ['ok', 'ok', '?', 'ok', '1', '0']",
+     "equipes(4, [(2, 3, 0), (2, 0, 1), (1, 0, 0), (1, 3, -1), (2, 1, 0), (0, 1, -1)]) == ['ok', 'ok', 'ok', '1', 'refus', '0']",
+     "equipes(5, [(1, 2, 1), (2, 4, 0), (3, 4, 1), (0, 1, -1), (3, 1, -1), (3, 4, 0), (0, 3, 1), (0, 2, -1)]) == ['ok', 'ok', 'ok', '?', '0', 'refus', 'ok', '0']",
+     "equipes(6, [(0, 1, 1), (2, 3, 0), (4, 5, 1), (3, 4, 0), (1, 5, 1), (5, 0, -1), (2, 0, -1), (5, 1, 0)]) == ['ok', 'ok', 'ok', 'ok', 'ok', '0', '1', 'refus']",
+     "equipes(2, [(0, 1, 0), (0, 1, 1), (0, 1, 1), (0, 1, -1)]) == ['ok', 'refus', 'refus', '0']",
+     "equipes(3, [(0, 1, -1), (1, 0, -1), (2, 1, -1), (0, 2, -1)]) == ['?', '?', '?', '?']",
+     "equipes(5, [(0, 1, 1), (1, 2, 1), (2, 3, 1), (3, 4, 1), (4, 0, 1), (0, 4, 0), (1, 3, -1), (4, 1, -1)]) == ['ok', 'ok', 'ok', 'ok', 'refus', 'ok', '0', '1']"
+    ]
+   },
+   "max_tokens": 1050
+  },
+  {
+   "id": "ec06",
+   "title": "Échos · motif maximal sans chevauchement",
+   "prompt": "Écris en Python `echo(texte, k)` pour une chaîne de 0 à 800 lettres minuscules de a à z et un entier k ≥ 1. Cherche un motif non vide, formé de caractères consécutifs, dont on peut choisir k occurrences deux à deux disjointes dans le texte. Deux occurrences peuvent se toucher. D’autres occurrences, même chevauchantes, peuvent exister.\nMaximise d’abord la longueur du motif. À égalité, choisis le motif lexicographiquement le plus petit. Pour ce motif, retiens la plus petite liste lexicographique de k indices de départ strictement croissants, numérotés à partir de zéro, parmi les choix disjoints. Renvoie le tuple (motif, liste), ou ('', []) si aucun motif ne convient. Ainsi, echo('aaaaa', 2) vaut ('aa', [0, 2]).\nDonne uniquement le code complet dans un seul bloc Python balisé, imports compris. Utilise seulement la bibliothèque standard, sans lecture, affichage ni exemple.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "echo('', 1) == ('', [])",
+     "echo('zebra', 1) == ('zebra', [0])",
+     "echo('abc', 2) == ('', [])",
+     "echo('abab', 3) == ('', [])",
+     "echo('aaaaaaa', 3) == ('aa', [0, 2, 4])",
+     "echo('banana', 2) == ('an', [1, 3])",
+     "echo('babaacac', 2) == ('ac', [4, 6])",
+     "echo('zzxzzyaabaac', 2) == ('aa', [6, 9])",
+     "echo('abcabcxabcy', 3) == ('abc', [0, 3, 7])",
+     "echo('ababababa', 2) == ('abab', [0, 4])",
+     "echo('ababaabaabaa', 3) == ('aba', [0, 5, 8])",
+     "echo('abac' * 20, 7) == ('abacabac', [0, 8, 16, 24, 32, 40, 48])"
+    ]
+   },
+   "max_tokens": 1000
+  },
+  {
+   "id": "ec07",
+   "title": "Relief · destinations possibles de l’eau",
+   "prompt": "Écris en Python `bassins(grille)` pour une grille rectangulaire d’altitudes entières, liste de listes de taille maximale 40 × 40. Une goutte peut avancer d’une case dans les quatre directions orthogonales, sans jamais monter ni sortir de la grille. Elle peut traverser librement les cases adjacentes de même hauteur.\nUn plateau est un ensemble maximal de cases de même hauteur reliées de cette façon. Il est terminal si aucune de ses cases n’a de voisin plus bas. Son identifiant est son plus petit couple (ligne, colonne) dans l’ordre lexicographique, indices à partir de 0.\nRenvoie une liste de listes de même forme. Pour chaque départ, inscris le tuple identifiant l’unique plateau terminal accessible, ou None si plusieurs plateaux terminaux sont accessibles. Plusieurs chemins vers le même plateau comptent pour une seule destination. Pour [], renvoie []. Exemple pour [[0, 2, 0]], le résultat est [[(0, 0), None, (0, 2)]].\nDonne uniquement le code complet dans un seul bloc Python balisé, imports compris. Utilise seulement la bibliothèque standard, sans lecture, affichage ni exemple.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "bassins([]) == []",
+     "bassins([[7]]) == [[(0, 0)]]",
+     "bassins([[4, 4, 4], [4, 4, 4]]) == [[(0, 0), (0, 0), (0, 0)], [(0, 0), (0, 0), (0, 0)]]",
+     "bassins([[3, 3, 3, 0]]) == [[(0, 3), (0, 3), (0, 3), (0, 3)]]",
+     "bassins([[1, 4, 4, 0]]) == [[(0, 0), None, None, (0, 3)]]",
+     "bassins([[0, 2], [2, 0]]) == [[(0, 0), None], [None, (1, 1)]]",
+     "bassins([[0, 1, 2], [1, 4, 1], [2, 1, 0]]) == [[(0, 0), (0, 0), None], [(0, 0), None, (2, 2)], [None, (2, 2), (2, 2)]]",
+     "bassins([[5, 4, 3], [4, 3, 2], [3, 2, 1]]) == [[(2, 2), (2, 2), (2, 2)], [(2, 2), (2, 2), (2, 2)], [(2, 2), (2, 2), (2, 2)]]",
+     "bassins([[0, 2, 0], [4, 3, 4]]) == [[(0, 0), None, (0, 2)], [None, None, None]]",
+     "bassins([[2, 1, 2], [1, 1, 1], [3, 0, 3]]) == [[(2, 1), (2, 1), (2, 1)], [(2, 1), (2, 1), (2, 1)], [(2, 1), (2, 1), (2, 1)]]",
+     "bassins([[3], [2], [2], [1], [2], [0]]) == [[(3, 0)], [(3, 0)], [(3, 0)], [(3, 0)], [None], [(5, 0)]]",
+     "bassins([[3, -1, 4, -1], [3, 3, 3, 3], [5, 4, 2, 2], [0, 2, 2, 1]]) == [[None, (0, 1), None, (0, 3)], [None, None, None, None], [None, None, None, None], [(3, 0), None, None, (3, 3)]]"
+    ]
+   }
+  },
+  {
+   "id": "ec08",
+   "title": "Horloges · coïncidences hors fermeture",
+   "prompt": "Écris en Python `coincidences(horloges, debut, fin, fermetures)`. Cherche les instants entiers t dans [debut, fin) tels que, pour tout couple (p, r) de la liste horloges, t % p == r. On a p ≥ 1 et 0 ≤ r < p. Les périodes ne sont pas forcément premières entre elles. Si la liste est vide, tous les instants satisfont cette condition.\nÉcarte les instants couverts par au moins une fermeture. Chaque couple (a, b) de fermetures désigne [a, b), avec a ≤ b. Ces intervalles non triés peuvent se recouvrir et déborder de la fenêtre. Les bornes sont entières, éventuellement négatives, et debut ≤ fin.\nRenvoie le tuple (premier instant retenu, nombre total d’instants retenus), ou (None, 0) s’il n’y en a pas. Prévois jusqu’à 15 horloges, 1 000 fermetures et des bornes de valeur absolue jusqu’à 10**18. Les calculs doivent être exacts, sans parcourir la fenêtre instant par instant.\nDonne uniquement le code complet dans un seul bloc Python balisé, imports compris. Utilise seulement la bibliothèque standard, sans lecture, affichage ni exemple.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "coincidences([], 0, 0, []) == (None, 0)",
+     "coincidences([], 1, 12, [(7, 10), (0, 3), (2, 5), (9, 17), (5, 5)]) == (5, 2)",
+     "coincidences([(4, 1), (6, 2)], -20, 50, []) == (None, 0)",
+     "coincidences([(4, 3), (6, 1)], -22, 27, []) == (-17, 4)",
+     "coincidences([(7, 4), (7, 4), (1, 0)], -12, 20, [(-10, -3), (4, 11)]) == (-3, 3)",
+     "coincidences([(3, 0)], -6, 9, [(0, 3), (-7, -6), (3, 6)]) == (-6, 3)",
+     "coincidences([(4, 0), (2, 0)], 0, 16, [(-3, 6), (3, 20)]) == (None, 0)",
+     "coincidences([(2, 1)], 0, 30, [(6, 7), (1, 5), (3, 11), (13, 20), (9, 10), (19, 23)]) == (11, 5)",
+     "coincidences([(3, 2), (4, 1), (5, 3)], -90, 220, [(10, 110), (160, 199), (-47, -14)]) == (-67, 3)",
+     "coincidences([(11, 9), (8, 2)], 999999999999999685, 1000000000000000000, [(999999999999999690, 999999999999999754)]) == (999999999999999810, 3)",
+     "coincidences([(9, 7), (12, 4)], -1000000000000000000, -999999999999999800, [(-999999999999999993, -999999999999999978)]) == (-999999999999999956, 5)",
+     "coincidences([(4, 1), (6, 1), (8, 5)], -150, 155, [(134, 180), (5, 77), (-180, -43), (10, 22), (-4, 1)]) == (-35, 5)"
+    ]
+   }
+  }
+ ]
+}

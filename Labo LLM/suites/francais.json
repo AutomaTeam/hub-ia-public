@@ -1,0 +1,164 @@
+{
+ "id": "francais",
+ "name": "Français",
+ "icon": "🗣️",
+ "description": "Compréhension, grammaire, vocabulaire et capacité à répondre en français.",
+ "max_tokens": 400,
+ "tests": [
+  {
+   "id": "f01",
+   "title": "Compréhension",
+   "prompt": "Texte : « Léa a acheté trois pommes et deux poires au marché, puis elle a donné une pomme à son frère Hugo. »\nQuestion : combien de pommes reste-t-il à Léa ? Termine par « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 2
+   }
+  },
+  {
+   "id": "f02",
+   "title": "Pluriel",
+   "prompt": "Quel est le pluriel de « cheval » ? Réponds par le seul mot.",
+   "eval": {
+    "type": "contains",
+    "value": "chevaux"
+   }
+  },
+  {
+   "id": "f03",
+   "title": "Orthographe",
+   "prompt": "Corrige les fautes de cette phrase et donne seulement la phrase corrigée : « Les enfant mange des pomme rouge. »",
+   "eval": {
+    "type": "contains",
+    "value": "les enfants mangent des pommes rouges"
+   }
+  },
+  {
+   "id": "f04",
+   "title": "Conjugaison",
+   "prompt": "Conjugue le verbe « aller » à la première personne du pluriel du futur simple. Réponds par le pronom et le verbe seulement.",
+   "eval": {
+    "type": "contains",
+    "value": "nous irons"
+   }
+  },
+  {
+   "id": "f05",
+   "title": "Féminin",
+   "prompt": "Quel est le féminin de « acteur » ? Un seul mot.",
+   "eval": {
+    "type": "contains",
+    "value": "actrice"
+   }
+  },
+  {
+   "id": "f06",
+   "title": "Expression",
+   "prompt": "Que signifie l'expression « poser un lapin » ? Réponds en une phrase.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "regex",
+      "value": "pas venu|ne pas venir|ne vient pas|ne pas se pr[ée]senter|rendez-vous|absent|sans pr[ée]venir|faux bond"
+     },
+     {
+      "type": "lang",
+      "value": "fr"
+     }
+    ]
+   }
+  },
+  {
+   "id": "f07",
+   "title": "Répondre en français",
+   "prompt": "Explain in two sentences what photosynthesis is. Answer only in French.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "lang",
+      "value": "fr"
+     },
+     {
+      "type": "contains",
+      "value": [
+       "lumiere",
+       "soleil",
+       "lumineuse"
+      ],
+      "any": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "f08",
+   "title": "Synonyme",
+   "prompt": "Donne un synonyme de « rapide ». Un seul mot.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "contains",
+      "value": [
+       "veloce",
+       "prompt",
+       "vif",
+       "leste",
+       "preste",
+       "expeditif",
+       "hatif",
+       "fulgurant",
+       "vite",
+       "prompte",
+       "express",
+       "eclair"
+      ],
+      "any": true
+     },
+     {
+      "type": "words",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  },
+  {
+   "id": "f09",
+   "title": "Antonyme",
+   "prompt": "Quel est le contraire de « généreux » ? Un seul mot.",
+   "eval": {
+    "type": "contains",
+    "value": [
+     "avare",
+     "egoiste",
+     "radin",
+     "pingre",
+     "mesquin",
+     "chiche",
+     "grippe-sou"
+    ],
+    "any": true
+   }
+  },
+  {
+   "id": "f10",
+   "title": "Syllabes",
+   "prompt": "Combien de syllabes y a-t-il dans le mot « ordinateur » ? Termine par « Réponse : <nombre> ».",
+   "eval": {
+    "type": "number",
+    "value": 4
+   }
+  },
+  {
+   "id": "f11",
+   "title": "Accord du participe",
+   "prompt": "Complète avec le participe passé de « manger » correctement accordé, et donne seulement la phrase complète : « Les pommes que j'ai ___ étaient sucrées. »",
+   "eval": {
+    "type": "contains",
+    "value": "j'ai mangees"
+   }
+  }
+ ]
+}

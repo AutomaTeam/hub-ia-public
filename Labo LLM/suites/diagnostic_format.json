@@ -1,0 +1,65 @@
+{
+ "id": "diagnostic_format",
+ "name": "Réponses brutes",
+ "description": "Cinq exercices Expert pour mesurer le respect du format et la latence. Hors classement Expert.",
+ "icon": "⏱",
+ "system": "La réponse finale est lue par un programme. Respecte exactement le format demandé. Donne seulement la réponse brute, sans mise en forme Markdown, sans formule LaTeX et sans explication. Garde tes calculs et vérifications hors de la réponse finale.",
+ "tests": [
+  {
+   "id": "er01",
+   "title": "Les balises de l’estuaire",
+   "prompt": "Trois balises s’allument pendant un instant aux minutes entières. Depuis l’origine t = 0, la première clignote à partir de t = 5 puis toutes les 12 minutes, la deuxième à partir de t = 11 puis toutes les 18 minutes, la troisième à partir de t = 9 puis toutes les 25 minutes. Un observateur arrive à t = 1200 et s’absente de t = 1980 à t = 2070 inclus. À quelle minute t verra-t-il pour la première fois les trois éclats simultanés ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?2909\\.?$"
+   },
+   "max_tokens": 512,
+   "source_suite": "expert_raisonnement"
+  },
+  {
+   "id": "ek03",
+   "title": "Titrage à deux équivalences",
+   "prompt": "Un échantillon de 3,200 g contient du carbonate de sodium anhydre, de l’hydrogénocarbonate de sodium et un composé soluble inerte. On dissout le tout dans l’eau et on ajuste à 200,0 mL. Sur une prise de 20,0 mL, il faut 12,0 mL de HCl à 0,100 mol/L pour convertir tout le carbonate en hydrogénocarbonate. Il faut au total 31,0 mL du même acide depuis le début pour atteindre la seconde équivalence. Les masses molaires respectives des deux sels sont 106 et 84 g/mol. Quelle masse de composé inerte, en mg, contenait l’échantillon initial ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?1340\\.?$"
+   },
+   "max_tokens": 512,
+   "source_suite": "expert_connaissances"
+  },
+  {
+   "id": "ecx1",
+   "title": "Registre révisé · 65 lignes",
+   "prompt": "Registre de mesures. Colonnes : identifiant, version, statut, valeur. Pour chaque identifiant, seule la version la plus élevée parmi les lignes OK compte. Les lignes ne sont pas triées.\nB321 v5 OK 201\nB299 v6 OK 354\nB898 v4 OK 159\nB467 v5 OK 79\nB535 v4 OK 534\nB193 v2 OK 692\nB142 v4 OK 474\nB632 v6 OK 114\nB802 v4 OK 164\nB414 v2 OK 474\nB331 v4 OK 450\nB928 v5 OK 784\nB436 v1 OK 185\nB345 v4 OK 234\nB125 v1 OK 773\nB173 v4 OK 243\nB802 v9 REJET 587\nB396 v6 OK 141\nB281 v7 OK 669\nB175 v2 OK 52\nB741 v2 OK 118\nB643 v1 OK 537\nB467 v6 OK 619\nB473 v5 OK 477\nB132 v2 OK 323\nB755 v3 OK 463\nB208 v2 OK 522\nB117 v4 OK 95\nB869 v7 OK 337\nB541 v6 OK 287\nB216 v7 OK 571\nB731 v7 OK 242\nB123 v5 OK 214\nB329 v1 OK 753\nB667 v4 OK 119\nB124 v1 OK 540\nB897 v4 OK 799\nB526 v1 OK 286\nB604 v6 OK 330\nB337 v3 OK 72\nB760 v7 OK 419\nB213 v4 OK 534\nB587 v2 OK 796\nB899 v4 OK 606\nB313 v5 OK 272\nB991 v5 OK 637\nB417 v4 OK 242\nB642 v7 OK 268\nB306 v6 OK 587\nB198 v3 OK 55\nB229 v5 OK 713\nB884 v5 OK 757\nB191 v6 OK 287\nB123 v3 OK 555\nB322 v4 OK 185\nB153 v2 OK 331\nB736 v4 OK 527\nB593 v1 OK 51\nB335 v6 OK 472\nB665 v7 OK 96\nB453 v5 OK 711\nB398 v1 OK 655\nB981 v4 OK 728\nB467 v7 REJET 587\nB802 v3 OK 79\n\nConsidère uniquement B802, B467, B123. Calcule la somme des trois valeurs retenues. Réponds avec les trois identifiants par valeur décroissante, séparés par des virgules sans espace, puis un signe = et la somme.",
+   "eval": {
+    "type": "regex",
+    "value": "\\AB467,B123,B802=997\\Z",
+    "ignorecase": false
+   },
+   "max_tokens": 512,
+   "source_suite": "expert_contexte"
+  },
+  {
+   "id": "ek08",
+   "title": "Signaux et interférences",
+   "prompt": "Dans une même résistance, trois tensions sinusoïdales de même fréquence se superposent. Leurs amplitudes crêtes sont respectivement 4, 3 et 2 volts et leurs phases fixes respectives sont 0°, 120° et 240°. Une quatrième tension sinusoïdale, d’amplitude crête 4 volts et de fréquence double, s’ajoute à la somme. On moyenne sur une période complète du signal fondamental. Par quel facteur la puissance moyenne dissipée dépasse-t-elle celle produite par une sinusoïde seule d’amplitude crête 1 volt dans la même résistance ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?19\\.?$"
+   },
+   "max_tokens": 512,
+   "source_suite": "expert_connaissances"
+  },
+  {
+   "id": "er04",
+   "title": "Le générique de six lettres",
+   "prompt": "Un générique aligne les lettres A, B, C, D, E et F une fois chacune, de gauche à droite. Il y a exactement une lettre entre B et E, et B précède E. Il y a exactement deux lettres entre A et D, dans un sens ou dans l’autre. C apparaît avant F, qui apparaît avant A. D et F ne sont pas voisins. Quel est le générique ?\n\nDonne uniquement les six lettres accolées dans l’ordre.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?CBDEFA\\.?$"
+   },
+   "max_tokens": 512,
+   "source_suite": "expert_raisonnement"
+  }
+ ]
+}

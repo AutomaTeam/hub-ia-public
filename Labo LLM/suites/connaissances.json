@@ -1,0 +1,189 @@
+{
+ "id": "connaissances",
+ "name": "Culture générale",
+ "icon": "📚",
+ "description": "QCM de culture générale (une seule bonne réponse).",
+ "max_tokens": 200,
+ "tests": [
+  {
+   "id": "k01",
+   "title": "Quelle est la capitale de l'Australie",
+   "prompt": "Quelle est la capitale de l'Australie ?\nA) Sydney\nB) Melbourne\nC) Canberra\nD) Perth\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "C"
+   }
+  },
+  {
+   "id": "k02",
+   "title": "Quelle planète est la plus proche du Sol",
+   "prompt": "Quelle planète est la plus proche du Soleil ?\nA) Vénus\nB) Mercure\nC) Mars\nD) la Terre\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "B"
+   }
+  },
+  {
+   "id": "k03",
+   "title": "Quel est le symbole chimique de l'or",
+   "prompt": "Quel est le symbole chimique de l'or ?\nA) Ag\nB) Au\nC) Or\nD) Go\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "B"
+   }
+  },
+  {
+   "id": "k04",
+   "title": "Qui a écrit « Les Misérables »",
+   "prompt": "Qui a écrit « Les Misérables » ?\nA) Émile Zola\nB) Honoré de Balzac\nC) Victor Hugo\nD) Gustave Flaubert\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "C"
+   }
+  },
+  {
+   "id": "k05",
+   "title": "En quelle année a eu lieu la prise de la",
+   "prompt": "En quelle année a eu lieu la prise de la Bastille ?\nA) 1789\nB) 1792\nC) 1776\nD) 1815\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "A"
+   }
+  },
+  {
+   "id": "k06",
+   "title": "Quel est le plus long fleuve de France",
+   "prompt": "Quel est le plus long fleuve de France ?\nA) la Seine\nB) le Rhône\nC) la Garonne\nD) la Loire\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "D"
+   }
+  },
+  {
+   "id": "k07",
+   "title": "Quelle est environ la vitesse de la lumi",
+   "prompt": "Quelle est environ la vitesse de la lumière dans le vide ?\nA) 300 000 km/s\nB) 30 000 km/s\nC) 3 000 km/s\nD) 3 000 000 km/s\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "A"
+   }
+  },
+  {
+   "id": "k08",
+   "title": "Quel est l'os le plus long du corps huma",
+   "prompt": "Quel est l'os le plus long du corps humain ?\nA) le tibia\nB) le fémur\nC) l'humérus\nD) le radius\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "B"
+   }
+  },
+  {
+   "id": "k09",
+   "title": "Quel langage de programmation a été créé",
+   "prompt": "Quel langage de programmation a été créé par Guido van Rossum ?\nA) Java\nB) Ruby\nC) Python\nD) Perl\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "C"
+   }
+  },
+  {
+   "id": "k10",
+   "title": "Combien de côtés a un hexagone",
+   "prompt": "Combien de côtés a un hexagone ?\nA) 5\nB) 6\nC) 7\nD) 8\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "B"
+   }
+  },
+  {
+   "id": "k11",
+   "title": "Qui a peint « La Joconde »",
+   "prompt": "Qui a peint « La Joconde » ?\nA) Michel-Ange\nB) Raphaël\nC) Léonard de Vinci\nD) Botticelli\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "C"
+   }
+  },
+  {
+   "id": "k12",
+   "title": "Quel gaz est le plus abondant dans l'atm",
+   "prompt": "Quel gaz est le plus abondant dans l'atmosphère terrestre ?\nA) l'oxygène\nB) l'azote\nC) l'argon\nD) le dioxyde de carbone\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "B"
+   }
+  },
+  {
+   "id": "k13",
+   "title": "Quelle est la monnaie du Japon",
+   "prompt": "Quelle est la monnaie du Japon ?\nA) le yuan\nB) le won\nC) le yen\nD) le ringgit\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "C"
+   }
+  },
+  {
+   "id": "k14",
+   "title": "Que signifie le sigle « CPU » en informa",
+   "prompt": "Que signifie le sigle « CPU » en informatique ?\nA) Central Processing Unit\nB) Computer Personal Unit\nC) Central Program Utility\nD) Core Power Unit\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "A"
+   }
+  },
+  {
+   "id": "k15",
+   "title": "Quelle est la plus haute montagne du mon",
+   "prompt": "Quelle est la plus haute montagne du monde ?\nA) le K2\nB) le mont Blanc\nC) le Kilimandjaro\nD) l'Everest\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "D"
+   }
+  },
+  {
+   "id": "k16",
+   "title": "Quel organe produit l'insuline",
+   "prompt": "Quel organe produit l'insuline ?\nA) le foie\nB) le pancréas\nC) les reins\nD) la rate\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "B"
+   }
+  },
+  {
+   "id": "k17",
+   "title": "Dans quel pays se trouve la ville de Mar",
+   "prompt": "Dans quel pays se trouve la ville de Marrakech ?\nA) l'Algérie\nB) la Tunisie\nC) le Maroc\nD) l'Égypte\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "C"
+   }
+  },
+  {
+   "id": "k18",
+   "title": "Quelle est la formule chimique de l'eau",
+   "prompt": "Quelle est la formule chimique de l'eau ?\nA) CO2\nB) NaCl\nC) O2\nD) H2O\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "D"
+   }
+  },
+  {
+   "id": "k19",
+   "title": "Combien de joueurs une équipe de footbal",
+   "prompt": "Combien de joueurs une équipe de football a-t-elle sur le terrain ?\nA) 11\nB) 9\nC) 10\nD) 12\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "A"
+   }
+  },
+  {
+   "id": "k20",
+   "title": "Quel scientifique a formulé la théorie d",
+   "prompt": "Quel scientifique a formulé la théorie de la relativité générale ?\nA) Isaac Newton\nB) Albert Einstein\nC) Niels Bohr\nD) Marie Curie\n\nRéponds uniquement par la lettre de la bonne réponse.",
+   "eval": {
+    "type": "choice",
+    "value": "B"
+   }
+  }
+ ]
+}

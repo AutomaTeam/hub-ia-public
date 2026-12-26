@@ -1,0 +1,105 @@
+{
+ "id": "expert_francais",
+ "name": "Expert · Français",
+ "icon": "🖋️",
+ "description": "Accords délicats, conjugaison littéraire, pronoms, paronymes et discours indirect. Chaque réponse doit être complète et accentuée.",
+ "max_tokens": 192,
+ "tests": [
+  {
+   "id": "ef01",
+   "title": "Participes et compléments antéposés",
+   "prompt": "Forme et accorde le participe passé de chaque infinitif entre parenthèses. Dans la troisième phrase, ce sont les chercheuses qui classent les notes.\nLes notes qu’elles se sont (transmettre) ont disparu.\nLes responsables se sont (succéder) à ce poste.\nLes chercheuses que j’ai (voir) classer ces notes sont revenues.\nLes notes que j’ai (voir) classer sont introuvables.\nVoici les fiches qu’elles ont (faire) relire.\nDonne seulement les cinq participes dans l’ordre, séparés par des barres obliques. Respecte les accents.",
+   "max_tokens": 128,
+   "eval": {
+    "type": "regex",
+    "value": "\\Atransmises[^\\S\\r\\n]*/[^\\S\\r\\n]*succ(?:é|é)d(?:é|é)[^\\S\\r\\n]*/[^\\S\\r\\n]*vues[^\\S\\r\\n]*/[^\\S\\r\\n]*vu[^\\S\\r\\n]*/[^\\S\\r\\n]*fait\\Z",
+    "ignorecase": true,
+    "strip": true
+   }
+  },
+  {
+   "id": "ef02",
+   "title": "Imparfait du subjonctif",
+   "prompt": "Conjugue à l’imparfait du subjonctif les cinq verbes suivants, aux personnes indiquées. Respecte les accents et ne donne ni « que » ni les pronoms.\nIl (résoudre), nous (acquérir), vous (venir), elle (tenir), elles (mourir).\nRéponds uniquement par les cinq formes dans l’ordre, séparées par des barres obliques.",
+   "max_tokens": 128,
+   "eval": {
+    "type": "regex",
+    "value": "\\Ar(?:é|é)sol(?:û|û)t[^\\S\\r\\n]*/[^\\S\\r\\n]*acquissions[^\\S\\r\\n]*/[^\\S\\r\\n]*vinssiez[^\\S\\r\\n]*/[^\\S\\r\\n]*t(?:î|î)nt[^\\S\\r\\n]*/[^\\S\\r\\n]*mourussent\\Z",
+    "ignorecase": true,
+    "strip": true
+   }
+  },
+  {
+   "id": "ef03",
+   "title": "Pronoms à l’impératif",
+   "prompt": "Dans les quatre ordres ci-dessous, remplace tous les groupes compléments par des pronoms personnels, y compris les groupes introduits par « à » et « de ». Conserve le nombre écrit en lettres, la personne du verbe, la polarité et le point final. Écris seulement les quatre phrases transformées, une par ligne, sans numérotation.\nMontre ce plan à Zoé.\nRapporte trois cartons à tes collègues.\nNe confie pas ces clés à Lina.\nNe parlez pas de ces lettres aux voisins.",
+   "max_tokens": 192,
+   "eval": {
+    "type": "regex",
+    "value": "\\AMontre[-‐‑]le[-‐‑]lui\\.\\r?\\nRapporte[-‐‑]leur[-‐‑]en[^\\S\\r\\n]+trois\\.\\r?\\nNe[^\\S\\r\\n]+les[^\\S\\r\\n]+lui[^\\S\\r\\n]+confie[^\\S\\r\\n]+pas\\.\\r?\\nNe[^\\S\\r\\n]+leur[^\\S\\r\\n]+en[^\\S\\r\\n]+parlez[^\\S\\r\\n]+pas\\.\\Z",
+    "ignorecase": false,
+    "strip": true
+   }
+  },
+  {
+   "id": "ef04",
+   "title": "Accord ou invariabilité",
+   "prompt": "Complète chaque blanc avec la forme correcte de l’expression indiquée. Les deux premiers « tout » signifient « entièrement ». Le h de « honteuses » est aspiré.\nElles semblaient ___ (tout) étonnées, puis ___ (tout) honteuses.\n___ (quelque) complexes que soient les règles, il reste encore ___ (quelque) exceptions à examiner, ___ (quel que) soient les circonstances.\nÉcris seulement les cinq réponses dans l’ordre, séparées par des barres obliques.",
+   "max_tokens": 128,
+   "eval": {
+    "type": "regex",
+    "value": "\\Atout[^\\S\\r\\n]*/[^\\S\\r\\n]*toutes[^\\S\\r\\n]*/[^\\S\\r\\n]*quelque[^\\S\\r\\n]*/[^\\S\\r\\n]*quelques[^\\S\\r\\n]*/[^\\S\\r\\n]*quelles[^\\S\\r\\n]+que\\Z",
+    "ignorecase": true,
+    "strip": true
+   }
+  },
+  {
+   "id": "ef05",
+   "title": "Paronymes en contexte",
+   "prompt": "Dans chaque paire, choisis le nom qui correspond exactement au sens demandé. Donne seulement les sept noms dans l’ordre, séparés par des barres obliques.\n1. Sens particulier d’un mot dans un dictionnaire (acceptation, acception).\n2. Hypothèse fondée sur des indices incertains (conjecture, conjoncture).\n3. Penchant spontané pour un art (inclinaison, inclination).\n4. Apparition soudaine et brusque de visiteurs dans une salle (irruption, éruption).\n5. Action de forcer une serrure pour entrer (infraction, effraction).\n6. Entente secrète au détriment d’un tiers (collision, collusion).\n7. Action de bannir un adversaire politique (proscription, prescription).",
+   "max_tokens": 192,
+   "eval": {
+    "type": "regex",
+    "value": "\\Aacception[^\\S\\r\\n]*/[^\\S\\r\\n]*conjecture[^\\S\\r\\n]*/[^\\S\\r\\n]*inclination[^\\S\\r\\n]*/[^\\S\\r\\n]*irruption[^\\S\\r\\n]*/[^\\S\\r\\n]*effraction[^\\S\\r\\n]*/[^\\S\\r\\n]*collusion[^\\S\\r\\n]*/[^\\S\\r\\n]*proscription\\Z",
+    "ignorecase": true,
+    "strip": true
+   }
+  },
+  {
+   "id": "ef06",
+   "title": "Relatifs composés et contractions",
+   "prompt": "Complète chaque blanc avec une forme de « lequel », en la contractant avec « à » ou « de » chaque fois que la construction l’exige. Il ne faut changer aucun des mots déjà imprimés.\nLes deux passerelles au-dessous ___ passe le canal ont été repeintes.\nLe règlement ___ cette clause déroge sera révisé.\nLa vanne près ___ attend le technicien est fermée.\nLes piliers contre ___ s’appuie la digue sont fissurés.\nLes mesures ___ nous nous opposions ont été retirées.\nRéponds seulement par les cinq groupes manquants dans l’ordre, séparés par des barres obliques.",
+   "max_tokens": 128,
+   "eval": {
+    "type": "regex",
+    "value": "\\Adesquelles[^\\S\\r\\n]*/[^\\S\\r\\n]*auquel[^\\S\\r\\n]*/[^\\S\\r\\n]*de[^\\S\\r\\n]+laquelle[^\\S\\r\\n]*/[^\\S\\r\\n]*lesquels[^\\S\\r\\n]*/[^\\S\\r\\n]*auxquelles\\Z",
+    "ignorecase": true,
+    "strip": true
+   }
+  },
+  {
+   "id": "ef07",
+   "title": "Discours rapporté et repères temporels",
+   "prompt": "Une semaine plus tard, je rapporte ces paroles d’Inès, qui s’adressait à moi seul.\n« J’ai retrouvé hier les plans que tu m’avais confiés et je te les rendrai demain. »\nTranscris en discours indirect avec la concordance classique des temps. Commence par « Inès m’a dit qu’elle », répète « qu’elle » après « et », remplace « hier » et « demain » par « la veille » et « le lendemain » à la même place. Conserve tous les autres mots, sauf les changements de personne et de temps nécessaires. Donne uniquement la phrase, avec un point final et sans virgule.",
+   "max_tokens": 192,
+   "eval": {
+    "type": "regex",
+    "value": "\\AIn(?:è|è)s[^\\S\\r\\n]+m[’']a[^\\S\\r\\n]+dit[^\\S\\r\\n]+qu[’']elle[^\\S\\r\\n]+avait[^\\S\\r\\n]+retrouv(?:é|é)[^\\S\\r\\n]+la[^\\S\\r\\n]+veille[^\\S\\r\\n]+les[^\\S\\r\\n]+plans[^\\S\\r\\n]+que[^\\S\\r\\n]+je[^\\S\\r\\n]+lui[^\\S\\r\\n]+avais[^\\S\\r\\n]+confi(?:é|é)s[^\\S\\r\\n]+et[^\\S\\r\\n]+qu[’']elle[^\\S\\r\\n]+me[^\\S\\r\\n]+les[^\\S\\r\\n]+rendrait[^\\S\\r\\n]+le[^\\S\\r\\n]+lendemain\\.\\Z",
+    "ignorecase": false,
+    "strip": true
+   }
+  },
+  {
+   "id": "ef08",
+   "title": "Adjectifs verbaux et participes présents",
+   "prompt": "Pour chaque infinitif entre parenthèses, écris le participe présent ou l’adjectif verbal exigé par la syntaxe. Prête attention au radical et aux accords.\nCes arguments très (convaincre) ont surpris le jury.\nLes juristes (convaincre) le jury de suspendre la séance ont obtenu un délai.\nUne marche (fatiguer) attend les randonneurs.\nLes marches (fatiguer) les débutants sont facultatives.\nLes pages (précéder) la conclusion reprennent les hypothèses du chapitre (précéder).\nDonne seulement les six formes dans l’ordre, séparées par des barres obliques.",
+   "max_tokens": 128,
+   "eval": {
+    "type": "regex",
+    "value": "\\Aconvaincants[^\\S\\r\\n]*/[^\\S\\r\\n]*convainquant[^\\S\\r\\n]*/[^\\S\\r\\n]*fatigante[^\\S\\r\\n]*/[^\\S\\r\\n]*fatiguant[^\\S\\r\\n]*/[^\\S\\r\\n]*pr(?:é|é)c(?:é|é)dant[^\\S\\r\\n]*/[^\\S\\r\\n]*pr(?:é|é)c(?:é|é)dent\\Z",
+    "ignorecase": true,
+    "strip": true
+   }
+  }
+ ]
+}

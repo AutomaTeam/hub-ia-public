@@ -1,0 +1,8 @@
+{
+ "titre": "Sous-titres SRT vers WebVTT selon une spécification",
+ "categorie": "spec",
+ "limite_min": 40,
+ "tests_caches_min": 20,
+ "portee": ["soustitres/*", "tests/*", "README.md", "SPEC.md", ".gitignore"],
+ "consigne": "Ce petit projet convertit des sous-titres SRT en WebVTT pour le lecteur web de VIDEOTHEQUE. La version actuelle (soustitres/convert.py) ne marche qu'avec des fichiers parfaits, et plante ou donne n'importe quoi sur les vrais fichiers trouvés sur Internet.\n\nLe comportement attendu est décrit en détail dans SPEC.md : lis-le entièrement et implémente-le complètement (fonction convertir et ligne de commande). Ajoute des tests pour chaque règle de la spec dans tests/, puis lance tous les tests : python -B -m unittest discover -s tests -p \"test_*.py\" -v\n\nPython standard uniquement. Quand c'est fini, résume ce que tu as fait et ce qui reste éventuellement non géré."
+}

@@ -1,0 +1,174 @@
+﻿LABO LLM - trouver, installer et comparer des modeles de langage (LLM)
+=====================================================================
+
+Depuis le Hub IA, ouvrir Labo LLM (Ctrl+3). Le Labo complet apparait dans le Hub avec WebView2.
+"Vue rapide" retrouve les raccourcis et les campagnes. "Fenetre separee" ouvre la page dans Edge,
+egalement disponible avec le raccourci Labo LLM si WebView2 est absent.
+Sur iPhone, scanner le QR code du Hub avec Tailscale connecte. Dans Safari, choisir Partager,
+puis Sur l'ecran d'accueil et ouvrir HUB IA depuis son icone. Dans une conversation, toucher le
+bouton a quatre coins pour masquer la navigation. Plus donne acces au reste du Labo.
+
+Godot 4.7.2 · GDScript
+  Depuis Résultats > Godot, ouvrir « Préparer un test Godot » puis choisir les modèles.
+  Ce profil indépendant vérifie cinq fichiers .gd complets hors de l’arbre de scène.
+  Il couvre les déplacements 2D et 3D, un panneau d’interface, un inventaire avec signaux
+  et la navigation sur grille. Chaque cas est exécuté par Godot 4.7.2 sans affichage,
+  dans un nouveau projet temporaire sans réseau ni dossier personnel partagé.
+  Chaque fichier rapporte jusqu’à 6 points sur 30. Si le script ne se charge pas, il
+  obtient zéro. Le diagnostic sans balises Markdown ne change pas la note officielle.
+  Ouvrir « Voir les scripts » pour lire le fichier et les erreurs du moteur.
+
+  Sur un autre PC, démarrer Docker Desktop en mode Linux et activer l’exécution du code
+  dans les réglages du Labo. Dans le dossier Labo LLM, lancer une fois dans PowerShell
+  python -m labo.godot_bench
+  Cette commande télécharge l’archive Linux officielle, vérifie son empreinte et construit
+  l’image locale. Aucune modification de l’éditeur Godot Windows ni des projets existants.
+
+GODOT-256K · contexte long
+  La campagne locale de référence et son tableau de bord sont reproductibles depuis
+  le Labo avec les commandes du fichier GODOT-256K.md.
+
+Tests pratiques · Outils, MCP et Python
+  Ouvrir Résultats > Tests pratiques. Choisir Préparer un test puis les modèles à comparer.
+  Chaque domaine vaut un tiers du score. Les scénarios exigent le bon ordre, les bons types
+  d’arguments, les erreurs attendues et une réponse exacte. Le musée utilise des fonctions locales.
+  Le serveur MCP du Labo est un processus séparé avec un catalogue fictif. Il ne contacte aucun
+  service personnel. Les données de ces exercices ne changent pas les préférences du chat.
+  Les quatre programmes Python sont exécutés tels quels, sur neuf entrées cachées chacun.
+  Une sortie incorrecte ou l’absence du saut de ligne final invalide le cas. Un second essai
+  sans balises Markdown est affiché séparément et ne change pas la note du fichier brut.
+
+  Pour Code intégral, activer l’exécution du code dans le Labo et démarrer Docker Desktop en mode
+  Linux. Télécharger l’image une fois dans PowerShell avec cette commande
+  docker pull python@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+  Le conteneur utilise Python 3.11 sans réseau, sans dossier partagé, avec 192 Mo de mémoire et
+  deux secondes par entrée. Sans Docker, décocher Code intégral pour tester les outils seuls.
+  Les suites classiques et Expert conservent leurs propres correcteurs.
+
+Analyse des résultats et essai court
+  Sur Accueil, ouvrir Classement Expert puis Analyser les réponses. Le score strict est conservé.
+  Une estimation repère certaines réponses exactes isolées en début ou fin de texte malgré
+  une explication ou une mise en forme supplémentaire. Ouvrir la ligne pour vérifier chaque cas.
+  L’essai court reprend cinq questions avec une consigne de sortie brute. Il permet de comparer
+  des réglages sur les mêmes questions et reste distinct du classement Expert.
+  Pour Qwen4 UD Q4 sur la RTX 3060 Ti, la prédiction multi-jetons est proposée en option
+  sur cet essai uniquement, sans modifier les réglages des conversations.
+
+Tests Expert
+  Dans Lancer des tests, choisir Expert pour 63 épreuves dans huit domaines. Le profil ajoute
+  les mesures de vitesse hors note. Les exercices Python incluent 12 vérifications chacun.
+  Pour reproduire la campagne du 13 décembre 2026, utiliser 16 384 jetons de contexte,
+  un cache q8_0, une réflexion limitée à 2 048 jetons, 3 072 jetons supplémentaires pour
+  la génération, une température nulle et une répétition. Le code est évalué si son exécution
+  est activée dans Réglages. Les outils sont simulés. La rédaction est évaluée sur les faits
+  et les consignes mesurables, sans note de style ni recours à un modèle externe.
+  Dans Résultats, choisir Expert. Chaque domaine pèse un huitième de la note. Seule la dernière
+  exécution terminée avec les huit domaines entièrement notés est prise pour chaque modèle.
+  Les anciennes exécutions restent dans l’historique. Une réponse coupée peut perdre des points.
+
+Vision et outils
+  Ouvrir Mes modèles dans le Labo ou chercher « Vision et outils » dans le Hub avec Ctrl+K.
+  Chaque carte indique les options disponibles. Un projecteur compatible permet de joindre
+  des images. Pour modifier ce réglage, appliquer les réglages du serveur Qwen entre deux
+  conversations ou recharger le modèle dans le bac à sable. Le bac à sable traite jusqu’à
+  quatre images dans le contexte local. Les API externes restent en mode texte.
+  Outils autorise la présentation des outils à Qwen à la prochaine conversation de projet.
+  Les permissions du projet restent en vigueur. Couper Outils désactive aussi l’outil web.
+  Blender, s’il est installé, est accessible dans Applis & réglages et détecté par Qwen quand
+  les outils sont actifs. Les applications tierces conservent leurs propres réglages.
+
+Pour aller plus vite
+  - La loupe ou Ctrl+K retrouve les pages du Labo, les modèles locaux et les exécutions.
+  - Dans Mes modèles, utiliser les étoiles pour les favoris sur cet appareil. Plusieurs modèles
+    peuvent être cochés avant de préparer une campagne, même en changeant les filtres.
+  - Dans Résultats, choisir deux à six modèles. La moyenne compare les mêmes suites notées
+    pour tous. Les résultats manquants ne valent pas zéro. Ouvrir le détail pour voir les écarts.
+  - Dans Conversations Qwen, la loupe cherche un mot dans le fil. Une coupure pendant un envoi
+    rend le brouillon disponible tant que la page reste ouverte. Vérifier le fil avant de renvoyer.
+  - Le bac à sable conserve séparément les échanges et consignes de chaque modèle et serveur
+    dans cet onglet. Une API externe reçoit les messages que vous lui envoyez. Sur téléphone,
+    toucher Réglages pour changer de modèle. Entrée passe à la ligne et Envoyer valide.
+
+Ce que fait l'application
+  - Catalogue Hugging Face : recherche de modeles GGUF (utilisables par llama.cpp) avec filtres
+    (taille, architecture, licence, MoE, francais, telechargements...) et une estimation de ce que
+    donne chaque modele sur CETTE machine : tout sur le GPU, GPU + RAM ou trop gros, et vitesse
+    d'ecriture estimee. Fiche detaillee : toutes les quantifications, la variante conseillee, le README.
+  - Installation : telechargement avec reprise, pause, annulation et verification SHA-256, dans
+    Donnees\GodotLocalAI\HuggingFace\<alias> avec un installed.json au format du hub (l'Atelier le voit aussi).
+  - Tests automatiques : choisissez plusieurs modeles et plusieurs suites, tout s'enchaine seul :
+      Vitesse (llama-bench + mesures reelles), Raisonnement & maths, Code Python (execute contre des
+      tests unitaires), Respect des consignes, Francais, Culture generale, Appels d'outils,
+      Contexte long (aiguille dans une botte de foin), Redaction (notee par un modele juge).
+    On peut aussi tester le serveur Qwen du hub deja charge, ou toute API compatible OpenAI
+    (LM Studio, Ollama, vLLM...). Les modeles locaux tournent sur le port 8091 : le serveur du hub
+    (port 8080) n'est jamais touche, sauf si vous cochez "Arreter le serveur Qwen du hub".
+  - Statistiques : classement, score par suite, vitesses, VRAM, graphiques (radar, score/vitesse,
+    efficacite par Go), historique, detail de chaque reponse, comparaison test par test, export CSV/JSON.
+  - Suites personnelles : creez vos propres tests (editeur JSON integre, 19 types de correcteurs).
+  - Bac a sable : discuter avec un modele, vitesses affichees a chaque reponse.
+  - Serveur Qwen du hub (Claude Code), dans "Mes modeles" et le detail d'une campagne :
+      "Utiliser pour Claude Code" : ce modele devient celui du serveur Qwen (charge au prochain demarrage
+      du serveur, ou tout de suite avec "Appliquer les reglages" dans le hub). Claude Code a besoin d'un
+      modele qui sait appeler des outils : verifiez la suite "Appels d'outils".
+      "Regler pour le serveur" : le Labo charge le modele plusieurs fois au contexte du serveur (128k, 256k
+      ou 512k) avec differentes repartitions carte graphique / processeur, mesure les vitesses et garde la
+      plus rapide (Donnees\LaboLLM\profils-serveur.json, lu par qwen-claude.ps1). De 1 a 2 minutes par
+      essai pour un gros modele. Les deux Qwen4 35B sont deja regles a la main : pas de bouton pour eux.
+  - Acces depuis le telephone (Reglages) : le Labo ecoute aussi sur l'adresse Tailscale du PC
+    (http://<nom du PC>.<reseau>.ts.net:8765), uniquement pour vos appareils Tailscale, avec un code
+    d'acces (une fois tous les 30 jours par telephone). Rien n'est ouvert sur Internet ni sur le Wi-Fi.
+    QR code (Reglages du Labo et hub, Applis & reglages) : l'adresse avec le code apres # (jamais envoye
+    au serveur) ; l'appareil photo de l'iPhone ouvre Safari et la page de connexion se connecte seule, sur
+    « Conversations Qwen » si elles sont autorisees. Changer le code rend les anciens QR codes perimes.
+    (labo\qr.py : encodeur QR sans bibliotheque, verifie identique a la bibliotheque qrcode.)
+    A la premiere ouverture, Windows peut demander d'autoriser Python (pythonw) sur le reseau : acceptez
+    pour les reseaux prives. Depuis le telephone, les reglages, les suites perso, l'ouverture de dossiers
+    et la fermeture du Labo restent reserves au PC. Tant que l'acces est ouvert, le Labo ne se ferme pas
+    tout seul, et le hub le demarre (sans fenetre) a son lancement.
+  - Conversations Qwen (surtout pour le telephone) : choisir un projet recent du hub, demarrer ou reprendre
+    une conversation avec Qwen. Comme la fenetre de conversation du hub : Claude Code tourne sur le PC
+    (preparation par qwen-claude.ps1 -Action Preparer, serveur Qwen demarre si besoin), reponse au fil de
+    l'eau, outils, boutons de permission, photos (reduites a 1568 px). Une conversation a la fois.
+    Depuis le telephone, seulement si le PC l'autorise (hub, Applis & reglages : « Conversations avec Qwen
+    depuis le telephone », reglage remote_chat ; il ne se change pas depuis le telephone).
+  - Tests de nuit : case « Cette nuit » dans Lancer des tests. Les executions attendent la plage 1 h - 7 h
+    (reglages nuit_debut / nuit_fin), puis le serveur Qwen du hub est arrete s'il ne repond a rien ; le PC
+    ne se met pas en veille tant qu'il en reste. A la fin, Donnees\LaboLLM\nuit-bilan.json : le hub envoie
+    une notification de bilan et relance le serveur Qwen s'il l'avait ete pour la nuit.
+
+Ou sont les choses
+  Labo LLM\labo.py            point d'entree (python labo.py --serveur = serveur seul, sans fenetre)
+  Labo LLM\labo\              code Python (bibliotheque standard uniquement, rien a installer)
+  Labo LLM\ui\                interface (HTML/CSS/JS, aucune ressource en ligne)
+  Labo LLM\suites\            suites de tests integrees (JSON)
+  Donnees\LaboLLM\            base des resultats (labo.db), reglages, journaux, suites perso, profil de la fenetre
+
+Integration dans le Hub IA (onglet Labo LLM)
+  Le hub affiche l'etat du Labo, le test en cours (progression), le classement et les dernieres campagnes,
+  ouvre n'importe quelle page du Labo, et un bouton "Tester" sur chaque modele (onglet Modeles & disque).
+  Quand l'onglet est affiche, le hub demarre le Labo sans fenetre s'il est ferme (pour montrer les resultats).
+  Il notifie la fin d'une campagne et previent si l'on demarre Qwen pendant un test du Labo.
+  API locale utilisee (http://127.0.0.1:8765/api) :
+    GET  hub/status[?garder=1]   resume pour le hub (garder=1 : le Labo reste ouvert tant que l'onglet est affiche)
+    POST ui/goto {page}          affiche une page dans la fenetre ouverte (ex. "run/3", "tests/<cle encodee>")
+    pythonw labo.py --page <page>  ouvre la fenetre sur cette page ou y bascule la fenetre deja ouverte
+    GET  server                  modele et contexte du serveur Qwen, profils mesures, reglage en cours
+    POST server/use {key}        "Utiliser pour Claude Code" (ecrit .claude-qwen\lanceur.json et
+                                 .claude-qwen\lanceur-graphique.modele.txt, que le hub ouvert applique)
+    POST server/tune {key, ctx, stop_hub}, server/tune/cancel   "Regler pour le serveur"
+    POST remote/code             nouveau code d'acces telephone
+    POST nuit/vu                 bilan de nuit lu (hub/status le donne dans "nuit": {attente, bilan})
+    GET  conv/projects, conv/state?v=N ; POST conv/open {dossier, id}, conv/send {text, images},
+         conv/permission {item, rep}, conv/interrupt, conv/close     page Conversations Qwen
+  Autres routes : GET ping, system, live, local, suites, runs, runs/<id>, leaderboard, export.csv,
+    hf/search?q=..., hf/model?repo=... ; POST jobs, jobs/cancel_all, downloads, engine/start, engine/stop,
+    chat, settings, quit.
+  Le hub notifie aussi la fin d'un telechargement et d'un reglage pour le serveur (fenetre du Labo fermee).
+  Depuis le hub aussi : bouton "Regler pour le serveur" sur chaque modele (onglet Modeles & disque, progression
+  affichee dessous) et interrupteur "HUB IA dans Safari" avec adresse et code (onglet Applis & reglages).
+  S'il faut le Labo et qu'il est ferme, le hub le demarre sans fenetre puis envoie la demande.
+
+Fermeture : bouton "Quitter le Labo" dans Reglages, ou automatiquement quelques minutes apres la
+fermeture de la fenetre si aucun test ni telechargement ne tourne (reglable ; jamais quand l'acces
+depuis le telephone est ouvert).

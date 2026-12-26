@@ -1,0 +1,91 @@
+CODE MODE DANS LE HUB IA
+========================
+
+Dans Modèles & disque, le bouton Code Mode permet de le couper ou de le réactiver
+pour chaque variante de Qwen4 et de Muse Glimmer. Le réglage Outils du Labo est
+prioritaire. Pour renouveler les outils, ouvre une autre conversation ou ferme
+et reprends la conversation actuelle. Le serveur du modèle peut rester en marche.
+
+Exemples de demandes
+--------------------
+• Avec Code Mode, liste les modèles installés et groupe-les par quantification.
+• Avec Code Mode, compare les essais 41 et 42 du Labo et explique leurs écarts.
+• Calcule la médiane de ces durées en JavaScript avec Code Mode : 12, 24, 17, 18.
+
+Fonctionnement
+--------------
+Claude Code lance un seul serveur MCP local par conversation sur l’entrée et la
+sortie standard. Aucun port supplémentaire ne reste ouvert. Le serveur propose
+deux outils de calcul et de recherche. search décrit les fonctions disponibles. execute reçoit le corps
+d’une fonction JavaScript synchrone et renvoie la valeur JSON donnée par return.
+Le champ data est une entrée JSON facultative. Les permissions Claude Code en
+vigueur continuent de s’appliquer. Le relecteur conserve ses outils de lecture.
+
+Captures et images
+-------------------
+Avec Vision, Outils et Code Mode actifs, l’outil capture permet
+à Qwen de vérifier une page locale. Exemple de demande
+  Montre-moi un screen de http://localhost:3000/ sur mobile et vérifie le menu.
+
+La capture utilise Edge et Playwright pour Python dans une session séparée.
+Elle accepte uniquement HTTP sur localhost ou 127.0.0.1, avec un port explicite
+entre 1024 et 65535. Les ressources externes et les connexions WebSocket sont
+bloquées. Pour partager une fenêtre déjà ouverte, utilise Capture ou Windows +
+Maj + S puis Ctrl + V dans le fil. Clique sur une miniature pour l’agrandir,
+l’enregistrer ou la joindre à un nouveau message.
+
+Mémoire et aperçu dans la discussion
+-------------------------------------
+Dans Mémoire, active le partage pour le projet choisi puis enregistre les
+décisions utiles. Mémoriser permet de relire une réponse avant de la conserver.
+Au prochain envoi, le Hub fournit au modèle les repères, l’objectif, une sélection
+des tâches et la page locale. Les notes du projet ne sont pas incluses. Le bloc
+est renouvelé lors d’une modification ou à la reprise de la discussion.
+Désactiver le partage laisse les messages déjà transmis dans leur historique.
+
+Dans Aperçu en direct, indique l’adresse du serveur de développement. Afficher
+la conserve pour le projet. La croix à côté de l’adresse permet de l’oublier.
+Choisis Bureau ou Mobile puis Analyser pour vérifier sans modifier les fichiers.
+Corriger et vérifier lance une demande au modèle avec les permissions en vigueur.
+Garde le panneau ouvert pour comparer les captures avant et après. Le contrôle
+porte sur l’adresse enregistrée, dans une nouvelle session sans authentification.
+
+L’outil audit mesure les débordements, les textes coupés, les images manquantes
+et les petites cibles interactives. Qwen4 reçoit aussi la capture avec Vision
+active. Muse Glimmer sans projecteur utilise le rapport chiffré. Ces mesures
+peuvent signaler des choix volontaires et ne couvrent pas toute la conception.
+
+Exemples de code pour execute
+  return hub.models().map(m => m.name);
+  return hub.runs().slice(0, 3);
+  return hub.run(41);
+  return hub.compare(41, 42).differences;
+  return hub.stats(hub.tests(42).map(t => t.tps));
+
+Les scores des essais sont sur 100, ceux des exercices sur 1. La comparaison
+rapproche les identifiants de suite et d’exercice. Vérifier les réglages et les
+questions avant de comparer des campagnes différentes.
+
+Le serveur lit l’inventaire HuggingFace du Hub et une sélection de champs du
+Labo. Il conserve au maximum 200 essais et les 5 000 exercices les plus récents
+par appel. Les conversations, les réponses, les traces de raisonnement, les
+clés et les chemins des modèles ne font pas partie des données de calcul.
+
+Chaque appel execute démarre un processus QuickJS neuf sans interface vers
+les fichiers, le réseau ou le terminal. Limites du contexte JS : 48 Mio, une
+seconde de temps processeur, quatre secondes au total pour le processus.
+Le code est limité à 12 000 caractères et la sortie JSON à 8 192 octets.
+Les outils de projet habituels restent disponibles selon les autorisations.
+
+Installation locale
+-------------------
+Après un déplacement du Hub ou de Python, exécuter depuis la racine du Hub
+  python -I -B "Qwen pour Claude\code-mode\installer.py"
+
+Le programme utilise Python 3.10+ sur Windows x64 et installe quickjs-ng dans
+Données\CodeMode\lib. Il vérifie l’empreinte de la distribution lors du
+téléchargement et teste le moteur avant d’écrire Données\CodeMode\mcp.json.
+Un fichier .off dans ce dossier mémorise chaque désactivation.
+
+Vérification depuis la racine du Hub
+  python -B Tests\test_code_mode.py -v

@@ -1,0 +1,15 @@
+using System;
+using System.Text;
+using System.Threading;
+sealed class StreamingCheck {
+ static int Main() {
+  using (var timer = new CancellationTokenSource(25000))
+  using (var engine = new AgentEngine(null, null, Console.WriteLine, Console.WriteLine)) {
+   var model=engine.Model(timer.Token).GetAwaiter().GetResult();
+   var rendered=new StringBuilder();
+   string end=engine.Run(model,"Discussion","Réponds uniquement par le mot SALUT.","",timer.Token,x=>rendered.Append(x)).GetAwaiter().GetResult();
+   Console.WriteLine(model + " | " + end);
+   return rendered.Length > 0 && rendered.ToString()==end && end.IndexOf("SALUT",StringComparison.OrdinalIgnoreCase)>=0 ? 0 : 1;
+  }
+ }
+}

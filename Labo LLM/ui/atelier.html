@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier du projet</title>
+<meta http-equiv="Content-Security-Policy" content="frame-src http://localhost:* http://127.0.0.1:*; object-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#E9EDF0;background:#101316;font:14px/1.45 system-ui;color-scheme:dark;display:flex;flex-direction:column;height:100dvh}
+header,form,.row,footer,nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header{padding:10px 12px;border-bottom:1px solid #262C31;background:#16191C}
+button,input,textarea{font:inherit;color:inherit;background:#20252A;border:1px solid #262C31;border-radius:9px;padding:8px 10px;min-width:0}
+button{cursor:pointer;font-size:13px;font-weight:550}
+button[aria-pressed=true]{background:#3A4249;border-color:#C6CED4}
+button:hover{border-color:#C6CED4}button:disabled{opacity:.55;cursor:default}
+.primary{background:#C6CED4;color:#20252A;border-color:transparent}
+#close{margin-left:auto;font-size:16px;line-height:1}
+h2{font-size:16px;margin:0 0 6px}p{margin:5px 0 12px}small,.hint,#status{color:#98A3AC;font-size:12px}
+#status{padding:6px 12px;overflow-wrap:anywhere;flex:none}#status.err{color:#F08A84}
+section{min-height:0;padding:12px;overflow:auto;flex:1}
+#memory label{display:block;margin:10px 0}textarea{width:100%;margin-top:7px;min-height:155px;height:34vh;resize:vertical}
+#preview{display:flex;flex-direction:column;gap:9px}
+#url{flex:1;min-width:130px}#stage{min-height:160px;flex:1;overflow:hidden;background:#101316;border:1px solid #262C31;border-radius:10px;position:relative}
+#stage iframe{position:absolute;top:0;left:0;border:0;background:white;transform-origin:top left}
+#empty{position:absolute;inset:0;display:grid;align-content:center;padding:20px;text-align:center;color:#98A3AC}
+#empty strong{font-size:16px;color:#E9EDF0}
+#report{max-height:34vh;overflow:auto;font-size:13px}
+#report summary{cursor:pointer;font-weight:600}li{overflow-wrap:anywhere}ul{padding-left:20px;margin:8px 0}
+#photos{display:flex;gap:8px}#photos button{flex:1;padding:4px}#photos img{display:block;width:100%;height:90px;object-fit:contain}
+dialog{background:#101316;color:inherit;border:1px solid #3A4249;border-radius:12px;max-width:96vw;max-height:93vh;overflow:auto}
+dialog img{max-width:100%;display:block}dialog img.full{max-width:none}dialog::backdrop{background:#101316bd}
+[hidden]{display:none!important}.spacer{flex:1}
+</style><link rel="stylesheet" href="console.css?v=21">
+</head>
+<body class="atelier">
+<header><button id="tabPreview">Aperçu</button><button id="tabMemory">Mémoire</button><button id="close" aria-label="Fermer le panneau">×</button></header>
+<section id="memory" hidden>
+<h2 id="project">Mémoire du projet</h2>
+<label><input type="checkbox" id="enabled"> Partager avec Qwen4 et Muse</label>
+<label>Décisions, préférences et conventions<textarea maxlength="4000" id="facts" placeholder="Ex. Utiliser les composants existants et préserver les raccourcis clavier."></textarea></label>
+<p class="hint">Au prochain envoi, le Hub joindra ces repères, l’objectif, les tâches prioritaires et la page locale. Les notes privées restent séparées. Désactiver la mémoire ne supprime pas les messages déjà envoyés.</p>
+<div class="row"><button id="save" class="primary">Enregistrer</button><small id="count"></small></div>
+</section>
+<section id="preview" hidden>
+<form id="address"><input id="url" aria-label="Page locale du projet" placeholder="http://localhost:3000/" maxlength="1024" autocomplete="off" required><button>Afficher</button><button id="forget" type="button" aria-label="Oublier cette adresse" title="Oublier cette adresse">×</button></form>
+<nav><button id="desktop" aria-pressed="true">Bureau</button><button id="mobile" aria-pressed="false">Mobile</button><small id="size">1280 × 800</small><span class="spacer"></span><button id="scale" title="Afficher à taille réelle">100 %</button><button id="reload" title="Actualiser l’aperçu">Actualiser</button></nav>
+<div id="stage"><div id="empty"><strong>Ouvre ton projet en direct</strong><p>Démarre son serveur de développement et indique son adresse HTTP locale avec le port.</p></div></div>
+<details id="report" hidden open><summary></summary><div id="photos"></div><ul id="issues"></ul></details>
+<footer><button id="check">Analyser</button><button class="primary" id="fix">Corriger et vérifier</button></footer>
+<small>La correction demande au modèle de modifier le projet selon tes autorisations. Contrôle dans une session Edge séparée, sans connexion ni ressources externes.</small>
+</section>
+<div id="status" role="status"></div>
+<dialog id="zoom"><button id="zoomClose">Fermer</button> <button id="real">100 %</button><img alt="Capture de la page"></dialog>
+<script src="atelier.js?v=21"></script></body></html>

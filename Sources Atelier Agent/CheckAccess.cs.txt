@@ -1,0 +1,21 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Threading;
+class CheckAccess {
+ static int Main(string[] args) {
+  string file=Path.Combine(args[0],"fixture.txt");
+  File.WriteAllText(file,"fixture atelier");
+  if(FolderAccess.Read(FolderAccess.Resolve(args[0],"fixture.txt"))!="fixture atelier")return 1;
+  try {FolderAccess.Resolve(args[0],"..\\other.txt");return 2;}catch(IOException){}
+  if(WebAccess.PublicAddress(IPAddress.Parse("127.0.0.1"))||WebAccess.PublicAddress(IPAddress.Parse("100.64.1.2")))return 3;
+  using (var timer=new CancellationTokenSource(26000))
+  using(var web=new WebAccess()) {
+   var results=web.Search("Godot 4 official engine documentation",timer.Token).GetAwaiter().GetResult();
+   if(!results.Contains("https://")||!results.Contains("Godot"))return 4;
+   var page=web.ReadPage("https://godotengine.org/",timer.Token).GetAwaiter().GetResult();
+   if(!page.Contains("Godot"))return 5;
+  }
+  Console.WriteLine("Recherche Bing, lecture HTTPS et bornes des dossiers : OK");return 0;
+ }
+}

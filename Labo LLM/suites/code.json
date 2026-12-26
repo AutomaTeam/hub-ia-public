@@ -1,0 +1,183 @@
+{
+ "id": "code",
+ "name": "Code Python",
+ "icon": "💻",
+ "description": "Le code produit est exécuté contre des tests unitaires (processus isolé, 10 s max).",
+ "max_tokens": 1500,
+ "tests": [
+  {
+   "id": "c01",
+   "title": "Palindrome",
+   "prompt": "Écris une fonction Python `est_palindrome(s)` qui renvoie True si la chaîne s est un palindrome en ignorant la casse, les espaces et la ponctuation (et False sinon).\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "est_palindrome('Esope reste ici et se repose') is True",
+     "est_palindrome('abc') is False",
+     "est_palindrome('') is True",
+     "est_palindrome('A man, a plan, a canal: Panama') is True"
+    ]
+   }
+  },
+  {
+   "id": "c02",
+   "title": "FizzBuzz",
+   "prompt": "Écris une fonction Python `fizzbuzz(n)` qui renvoie la liste des chaînes de 1 à n où les multiples de 3 sont remplacés par 'Fizz', ceux de 5 par 'Buzz' et ceux de 15 par 'FizzBuzz'.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "fizzbuzz(5) == ['1','2','Fizz','4','Buzz']",
+     "fizzbuzz(15)[-1] == 'FizzBuzz'",
+     "fizzbuzz(0) == []"
+    ]
+   }
+  },
+  {
+   "id": "c03",
+   "title": "Nombres premiers",
+   "prompt": "Écris une fonction Python `premiers_jusqua(n)` qui renvoie la liste croissante des nombres premiers inférieurs ou égaux à n.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "premiers_jusqua(10) == [2,3,5,7]",
+     "premiers_jusqua(2) == [2]",
+     "premiers_jusqua(1) == []",
+     "len(premiers_jusqua(100)) == 25"
+    ]
+   }
+  },
+  {
+   "id": "c04",
+   "title": "Chiffres romains",
+   "prompt": "Écris une fonction Python `romain_vers_entier(s)` qui convertit un nombre en chiffres romains (chaîne) en entier.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "romain_vers_entier('III') == 3",
+     "romain_vers_entier('LVIII') == 58",
+     "romain_vers_entier('MCMXCIV') == 1994",
+     "romain_vers_entier('IV') == 4"
+    ]
+   }
+  },
+  {
+   "id": "c05",
+   "title": "Aplatir",
+   "prompt": "Écris une fonction Python `aplatir(liste)` qui aplatit une liste imbriquée à n'importe quelle profondeur.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "aplatir([1,[2,[3,[4]]],5]) == [1,2,3,4,5]",
+     "aplatir([]) == []",
+     "aplatir([[[]]]) == []"
+    ]
+   }
+  },
+  {
+   "id": "c06",
+   "title": "Anagrammes",
+   "prompt": "Écris une fonction Python `est_anagramme(a, b)` qui renvoie True si a et b sont des anagrammes l'un de l'autre, en ignorant la casse et les espaces.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "est_anagramme('Chien','Niche') is True",
+     "est_anagramme('abc','abd') is False",
+     "est_anagramme('Marie','Aimer') is True",
+     "est_anagramme('aab','abb') is False"
+    ]
+   }
+  },
+  {
+   "id": "c07",
+   "title": "Intervalles",
+   "prompt": "Écris une fonction Python `fusionner(intervalles)` qui fusionne les intervalles qui se chevauchent ou se touchent ; l'entrée est une liste de paires [début, fin] non triée ; renvoie une liste triée de paires.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "[list(x) for x in fusionner([[1,3],[8,10],[2,6],[15,18]])] == [[1,6],[8,10],[15,18]]",
+     "[list(x) for x in fusionner([[1,4],[4,5]])] == [[1,5]]",
+     "list(fusionner([])) == []"
+    ]
+   }
+  },
+  {
+   "id": "c08",
+   "title": "Comptage de mots",
+   "prompt": "Écris une fonction Python `compter_mots(texte)` qui renvoie un dictionnaire mot → nombre d'occurrences, en minuscules et sans la ponctuation.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "compter_mots('Le chat, le chien.') == {'le':2,'chat':1,'chien':1}",
+     "compter_mots('') == {}"
+    ]
+   }
+  },
+  {
+   "id": "c09",
+   "title": "Fibonacci",
+   "prompt": "Écris une fonction Python `fib(n)` qui renvoie le n-ième nombre de Fibonacci avec fib(0) = 0 et fib(1) = 1 ; elle doit être rapide pour n = 90.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "fib(0) == 0",
+     "fib(10) == 55",
+     "fib(50) == 12586269025",
+     "fib(90) == 2880067194370816120"
+    ]
+   }
+  },
+  {
+   "id": "c10",
+   "title": "Binaire",
+   "prompt": "Écris une fonction Python `binaire(n)` qui renvoie l'écriture binaire (chaîne) de l'entier positif n sans utiliser bin() ni format().\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "binaire(0) == '0'",
+     "binaire(5) == '101'",
+     "binaire(255) == '11111111'"
+    ]
+   }
+  },
+  {
+   "id": "c11",
+   "title": "PGCD",
+   "prompt": "Écris une fonction Python `pgcd(a, b)` qui renvoie le plus grand commun diviseur de deux entiers positifs ou nuls.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "pgcd(12,18) == 6",
+     "pgcd(17,5) == 1",
+     "pgcd(0,7) == 7"
+    ]
+   }
+  },
+  {
+   "id": "c12",
+   "title": "Parenthèses",
+   "prompt": "Écris une fonction Python `bien_parenthesee(s)` qui renvoie True si les parenthèses (), crochets [] et accolades {} de s sont correctement équilibrées et imbriquées.\nDonne uniquement le code complet dans un bloc ```python```, sans exemple d'utilisation.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "bien_parenthesee('([]{})') is True",
+     "bien_parenthesee('([)]') is False",
+     "bien_parenthesee('') is True",
+     "bien_parenthesee('((') is False"
+    ]
+   }
+  },
+  {
+   "id": "c13",
+   "title": "Correction de bug",
+   "prompt": "Cette fonction doit renvoyer la moyenne d'une liste de nombres, ou 0 si la liste est vide, mais elle est fausse :\n\n```python\ndef moyenne(l):\n    total = 0\n    for x in l:\n        total += x\n    return total / len(l) - 1\n```\n\nDonne la version corrigée complète dans un bloc ```python```.",
+   "eval": {
+    "type": "python",
+    "tests": [
+     "moyenne([1,2,3]) == 2",
+     "moyenne([]) == 0",
+     "moyenne([5]) == 5"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,246 @@
+﻿    <ScrollViewer Grid.Row="2" x:Name="Page6" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer.Resources>
+        <Style x:Key="AHint" TargetType="TextBlock">
+          <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#98A3AC"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="ALigne" TargetType="Border">
+          <Setter Property="BorderBrush" Value="#20252A"/><Setter Property="BorderThickness" Value="0,1,0,0"/><Setter Property="Padding" Value="0,13"/>
+        </Style>
+        <Style x:Key="APad" TargetType="TextBox" BasedOn="{StaticResource HubField}">
+          <Setter Property="BorderBrush" Value="#262C31"/><Setter Property="Padding" Value="12,9"/>
+        </Style>
+      </ScrollViewer.Resources>
+      <StackPanel Margin="0,0,0,6">
+        <DockPanel Margin="12,8,6,12">
+          <Button x:Name="ALaunch" Style="{StaticResource BtnAccent}" Content="Nouvelle mission" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"/>
+          <StackPanel>
+            <TextBlock Text="Agents" Style="{StaticResource Titre}" HorizontalAlignment="Left"/>
+            <TextBlock x:Name="ASummary" Style="{StaticResource AHint}" Margin="1,3,0,0" Text="Lecture du moteur local…"/>
+          </StackPanel>
+        </DockPanel>
+        <Border Style="{StaticResource Card}">
+          <UniformGrid Columns="4">
+            <StackPanel Margin="0,0,14,0">
+              <DockPanel><TextBlock x:Name="ACpu" DockPanel.Dock="Right" FontWeight="SemiBold" Text="—"/><TextBlock Text="CPU" Style="{StaticResource AHint}"/></DockPanel>
+              <Viewbox Height="26" Stretch="Fill" Margin="0,8" ToolTip="60 derniers relevés">
+                <Canvas Width="220" Height="32" ClipToBounds="True">
+                  <Polygon x:Name="ACpuArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="ACpuLine" Stroke="#6FD6BB" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+                </Canvas>
+              </Viewbox>
+              <TextBlock x:Name="ACpuInfo" Style="{StaticResource AHint}" FontSize="11" Text="Mesure en attente"/>
+            </StackPanel>
+            <StackPanel Margin="14,0,14,0">
+              <DockPanel><TextBlock x:Name="ARam" DockPanel.Dock="Right" FontWeight="SemiBold" Text="—"/><TextBlock Text="RAM" Style="{StaticResource AHint}"/></DockPanel>
+              <Viewbox Height="26" Stretch="Fill" Margin="0,8" ToolTip="60 derniers relevés">
+                <Canvas Width="220" Height="32" ClipToBounds="True">
+                  <Polygon x:Name="ARamArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="ARamLine" Stroke="#6FD6BB" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+                </Canvas>
+              </Viewbox>
+              <TextBlock x:Name="ARamInfo" Style="{StaticResource AHint}" FontSize="11" Text="Mesure en attente"/>
+            </StackPanel>
+            <StackPanel Margin="14,0,14,0">
+              <DockPanel><TextBlock x:Name="AGpu" DockPanel.Dock="Right" FontWeight="SemiBold" Text="—"/><TextBlock Text="GPU" Style="{StaticResource AHint}"/></DockPanel>
+              <Viewbox Height="26" Stretch="Fill" Margin="0,8" ToolTip="60 derniers relevés">
+                <Canvas Width="220" Height="32" ClipToBounds="True">
+                  <Polygon x:Name="AGpuArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="AGpuLine" Stroke="#6FD6BB" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+                </Canvas>
+              </Viewbox>
+              <TextBlock x:Name="AGpuInfo" Style="{StaticResource AHint}" FontSize="11" Text="Mesure en attente"/>
+            </StackPanel>
+            <StackPanel Margin="14,0,0,0">
+              <DockPanel><TextBlock x:Name="AVram" DockPanel.Dock="Right" FontWeight="SemiBold" Text="—"/><TextBlock Text="VRAM" Style="{StaticResource AHint}"/></DockPanel>
+              <Viewbox Height="26" Stretch="Fill" Margin="0,8" ToolTip="60 derniers relevés">
+                <Canvas Width="220" Height="32" ClipToBounds="True">
+                  <Polygon x:Name="AVramArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="AVramLine" Stroke="#6FD6BB" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+                </Canvas>
+              </Viewbox>
+              <TextBlock x:Name="AVramInfo" Style="{StaticResource AHint}" FontSize="11" Text="Mesure en attente"/>
+            </StackPanel>
+          </UniformGrid>
+        </Border>
+        <Border x:Name="AnchorRenfort" Style="{StaticResource Card}">
+          <StackPanel>
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Button x:Name="ARenfortReport" Style="{StaticResource BtnNu}" Content="Résultats" VerticalAlignment="Center" IsEnabled="False"/><CheckBox x:Name="ARenfortOn" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Activer" ToolTip="Relit les projets surveillés pendant tes discussions, en lecture seule. Le modèle reste en RAM, sans carte graphique. Désactiver libère la RAM."/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Text="Agent de fond" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock x:Name="ARenfortStatus" Foreground="#C6CED4" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="ARenfortInfo" Style="{StaticResource AHint}" Margin="0,3,0,0" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+            <DockPanel Margin="0,14,0,0">
+              <Button x:Name="ARenfortSend" Style="{StaticResource Btn}" Content="Confier" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"/>
+              <Grid>
+                <TextBox x:Name="ARenfortText" Style="{StaticResource APad}" MaxLength="6000" AutomationProperties.Name="Mission à confier" ToolTip="Mission à confier sur le projet actif. Entrée pour envoyer."/>
+                <TextBlock Text="Confier une mission : cherche pourquoi la sauvegarde échoue…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="#98A3AC" TextTrimming="CharacterEllipsis">
+                  <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=ARenfortText}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+              </Grid>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+        <Border x:Name="AnchorReview" Style="{StaticResource Card}">
+          <StackPanel>
+            <Border  Style="{StaticResource ALigne}" BorderThickness="0" Padding="0,0,0,13">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"><RadioButton x:Name="AautoMode" GroupName="budget" Style="{StaticResource Seg}" Content="Auto" Tag="auto" Margin="0,0,6,0" ToolTip="Le Hub adapte le travail de fond à la charge et à l’heure."/><RadioButton x:Name="AecoMode" GroupName="budget" Style="{StaticResource Seg}" Content="Éco" Tag="eco" Margin="0,0,6,0" ToolTip="Limite chaque mini-agent CPU à un thread."/><RadioButton x:Name="ApauseMode" GroupName="budget" Style="{StaticResource Seg}" Content="Pause" Tag="pause" Margin="0" ToolTip="Suspend la veille, la relecture et la carte. Les demandes directes restent possibles."/></StackPanel>
+                <StackPanel VerticalAlignment="Center"><TextBlock Text="Travail automatique" FontSize="16" FontWeight="SemiBold"/><TextBlock Style="{StaticResource AHint}" Margin="0,4,0,0"><Run x:Name="AProfile" Text="Mesures en cours"/><Run Text="  ·  "/><Run x:Name="AProfileInfo" Text="Priorité à Qwen"/></TextBlock></StackPanel>
+              </DockPanel>
+            </Border>
+            <Border  Style="{StaticResource ALigne}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"><Button x:Name="ARestReport" Style="{StaticResource BtnNu}" Content="Rapport" VerticalAlignment="Center" IsEnabled="False"/><Button x:Name="ARestTasks" Style="{StaticResource BtnNu}" Content="Tâches" VerticalAlignment="Center" /><CheckBox x:Name="ARestOn" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Activer" ToolTip="Relit ce projet quand le PC est au repos."/></StackPanel>
+                <StackPanel VerticalAlignment="Center"><TextBlock x:Name="ARestTitle" Text="Relecture du projet" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ARestStatus" Style="{StaticResource AHint}" Margin="0,3,0,0" TextWrapping="Wrap" /><TextBlock x:Name="ARestInfo" Style="{StaticResource AHint}" Margin="0,3,0,0" TextWrapping="Wrap" /></StackPanel>
+              </DockPanel>
+            </Border>
+            <Border  Style="{StaticResource ALigne}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"><Button x:Name="AFixLog" Style="{StaticResource BtnNu}" Content="Journal" VerticalAlignment="Center" /><CheckBox x:Name="AFixOn" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Activer" ToolTip="Pour tous les projets surveillés : sauvegarde, corrige et teste quand le PC est au repos."/></StackPanel>
+                <StackPanel VerticalAlignment="Center"><TextBlock  Text="Corrections testées" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="AFixStatus" Style="{StaticResource AHint}" Margin="0,3,0,0" TextWrapping="Wrap" ToolTip="Tâches des agents uniquement. Sauvegarde avant écriture, tests avant clôture."/></StackPanel>
+              </DockPanel>
+            </Border>
+            <Border  Style="{StaticResource ALigne}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"><CheckBox x:Name="AAuto" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Activer" ToolTip="Laisser Qwen choisir les mini-agents dans les prochaines sessions avec Code Mode"/></StackPanel>
+                <StackPanel VerticalAlignment="Center"><TextBlock  Text="Délégation par Qwen" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="AMode" Style="{StaticResource AHint}" Margin="0,3,0,0" TextWrapping="Wrap" /></StackPanel>
+              </DockPanel>
+            </Border>
+            <Border  Style="{StaticResource ALigne}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"><Button x:Name="AMapOpen" Style="{StaticResource BtnNu}" Content="Explorer" VerticalAlignment="Center" /><CheckBox x:Name="AMapOn" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Activer" ToolTip="Indexer ce projet au repos et fournir des repères pertinents à Qwen."/></StackPanel>
+                <StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" Text="Carte du projet"/><TextBlock Style="{StaticResource AHint}" Margin="0,3,0,0"><Run x:Name="AMapTitle" Text="En attente"/><Run Text="  ·  "/><Run x:Name="AMapSummary"/></TextBlock></StackPanel>
+              </DockPanel>
+            </Border>
+            <StackPanel x:Name="AMapPanel" Visibility="Collapsed" Margin="0,0,0,16">
+              <DockPanel><Button x:Name="AMapClose" Style="{StaticResource BtnNu}" Content="Fermer" DockPanel.Dock="Right" Margin="0"/><TextBlock x:Name="AMapStats" Style="{StaticResource AHint}" VerticalAlignment="Center"/></DockPanel>
+              <TextBox x:Name="AMapQuery" Style="{StaticResource APad}" Margin="0,8,0,7" MaxLength="120" ToolTip="Rechercher un fichier, un symbole ou une dépendance"/>
+              <TextBox x:Name="AMapHits" Style="{StaticResource APad}" FontFamily="Cascadia Mono, Consolas" IsReadOnly="True" Height="188" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+              <TextBlock x:Name="AMapHelp" Style="{StaticResource AHint}" Margin="0,9,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Border  Style="{StaticResource ALigne}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"><Button x:Name="AMemoryOpen" Style="{StaticResource BtnNu}" Content="Modifier" VerticalAlignment="Center" /></StackPanel>
+                <StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" Text="Mémoire du projet"/><TextBlock Style="{StaticResource AHint}" Margin="0,3,0,0"><Run x:Name="AMemoryTitle"/><Run Text="  ·  "/><Run x:Name="AMemorySummary"/></TextBlock></StackPanel>
+              </DockPanel>
+            </Border>
+            <StackPanel x:Name="AMemoryPanel" Visibility="Collapsed" Margin="0,0,0,16">
+              <DockPanel><Button x:Name="AMemoryClose" Style="{StaticResource BtnNu}" Content="Fermer" DockPanel.Dock="Right" Margin="0"/><TextBlock x:Name="AMemoryHeading" Style="{StaticResource AHint}" VerticalAlignment="Center"/></DockPanel>
+              <TextBlock Style="{StaticResource AHint}" TextWrapping="Wrap" Margin="0,4,0,8" Text="Architecture, conventions, décisions, problèmes connus. Évite les secrets."/>
+              <TextBox x:Name="AMemoryEdit" Style="{StaticResource APad}" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" Height="138" VerticalScrollBarVisibility="Auto"/>
+              <DockPanel Margin="0,10,0,0">
+                <Button x:Name="AMemorySave" Style="{StaticResource BtnAccent}" Content="Enregistrer" DockPanel.Dock="Right" Margin="8,0,0,0"/>
+                <Button x:Name="AMemoryMap" Style="{StaticResource BtnNu}" Content="Depuis la carte" ToolTip="Ajouter au brouillon un résumé local des langages et dossiers du projet." DockPanel.Dock="Right"/>
+                <Button x:Name="AMemoryTemplate" Style="{StaticResource BtnNu}" Content="Modèle de texte" DockPanel.Dock="Right"/>
+                <CheckBox x:Name="AMemoryShare" Style="{StaticResource Switch}" Content="Partager avec Qwen" VerticalAlignment="Center" ToolTip="Partager les repères et le suivi avec Qwen"/>
+              </DockPanel>
+              <TextBlock x:Name="AMemoryStatus" Style="{StaticResource AHint}" Margin="0,9,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Border  Style="{StaticResource ALigne}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"><Button x:Name="AWatchOpen" Style="{StaticResource BtnNu}" Content="Gérer" VerticalAlignment="Center" /></StackPanel>
+                <StackPanel VerticalAlignment="Center"><TextBlock x:Name="AWatch" Text="" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="AWatchInfo" Style="{StaticResource AHint}" Margin="0,3,0,0" TextWrapping="Wrap" /></StackPanel>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+        <Expander x:Name="AnchorObserve" Style="{StaticResource Pli}" Header="Analyses du projet">
+          <StackPanel Margin="0,0,0,16">
+            <UniformGrid Columns="4" Margin="-12,0,0,0">
+              <Button x:Name="AObsMorning" Style="{StaticResource BtnMenu}" Tag="Morning" Padding="12,10" ToolTip="Bilan de 19 h à 7 h, préparé au premier créneau disponible">
+                <StackPanel><TextBlock  Text="Rapport du matin"/><TextBlock x:Name="AStatMorning" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="AObsRisks" Style="{StaticResource BtnMenu}" Tag="Risks" Padding="12,10" ToolTip="Comparer les contrôles et les symboles avec les passages précédents">
+                <StackPanel><TextBlock  Text="Régressions"/><TextBlock x:Name="AStatRisks" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="AObsHistory" Style="{StaticResource BtnMenu}" Tag="History" Padding="12,10" ToolTip="Comparer les versions et restaurer le fichier original">
+                <StackPanel><TextBlock  Text="Historique"/><TextBlock x:Name="AStatHistory" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="AObsLearn" Style="{StaticResource BtnMenu}" Tag="Learn" Padding="12,10" ToolTip="Consulter les solutions testées sur ce projet">
+                <StackPanel><TextBlock  Text="Solutions"/><TextBlock x:Name="AStatLearn" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="AObsGodot" Style="{StaticResource BtnMenu}" Tag="Godot" Padding="12,10" ToolTip="Repérer les ressources, nœuds et connexions à vérifier">
+                <StackPanel><TextBlock  Text="Contrôle Godot"/><TextBlock x:Name="AStatGodot" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="APerfGame" Style="{StaticResource BtnMenu}" Tag="Game" Padding="12,10" ToolTip="Repérer les opérations coûteuses et les ressources sans référence">
+                <StackPanel><TextBlock x:Name="PerfLibelleGodot" Text="Optimisation Godot"/><TextBlock x:Name="APerfGameStat" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="APerfImpact" Style="{StaticResource BtnMenu}" Tag="Impact" Padding="12,10" ToolTip="Explorer les effets possibles sur les fichiers liés">
+                <StackPanel><TextBlock  Text="Dépendances"/><TextBlock x:Name="APerfImpactStat" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="APerfSandbox" Style="{StaticResource BtnMenu}" Tag="Sandbox" Padding="12,10" ToolTip="Voir les validations sur copies temporaires">
+                <StackPanel><TextBlock  Text="Bac à sable"/><TextBlock x:Name="APerfSandboxStat" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel>
+              </Button>
+            </UniformGrid>
+            <TextBlock x:Name="AObsTime" Style="{StaticResource AHint}" Margin="0,8,0,0"/>
+            <StackPanel x:Name="AObsPanel" Visibility="Collapsed" Margin="0,14,0,0">
+              <DockPanel>
+                <Button x:Name="AObsClose" Style="{StaticResource BtnNu}" Content="Fermer" DockPanel.Dock="Right" Margin="4,0,0,0"/>
+                <StackPanel x:Name="AObsNav" DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button x:Name="AObsPrev" Style="{StaticResource BtnNu}" Content="‹" ToolTip="Version plus récente"/>
+                  <TextBlock x:Name="AObsCount" Style="{StaticResource AHint}" Margin="6,0" VerticalAlignment="Center"/>
+                  <Button x:Name="AObsNext" Style="{StaticResource BtnNu}" Content="›" ToolTip="Version plus ancienne"/>
+                  <Button x:Name="AObsRestore" Style="{StaticResource Btn}" Content="Restaurer l’original" Foreground="#E0B15A" Margin="6,0,4,0" IsEnabled="False"/>
+                </StackPanel>
+                <TextBlock x:Name="AObsTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock x:Name="AObsNote" Style="{StaticResource AHint}" Margin="0,8" TextWrapping="Wrap"/>
+              <TextBox x:Name="AObsText" Style="{StaticResource APad}" FontFamily="Cascadia Mono, Consolas" Height="204" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+            </StackPanel>
+            <StackPanel x:Name="APerfPanel" Visibility="Collapsed" Margin="0,14,0,0">
+              <DockPanel>
+                <Button x:Name="APerfClose" Style="{StaticResource BtnNu}" Content="Fermer" DockPanel.Dock="Right" Margin="4,0,0,0"/>
+                <TextBlock x:Name="APerfTitle" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock x:Name="APerfNote" Style="{StaticResource AHint}" Margin="0,8" TextWrapping="Wrap"/>
+              <TextBox x:Name="APerfQuery" Style="{StaticResource APad}" Visibility="Collapsed" Margin="0,0,0,8" MaxLength="240" ToolTip="Nom ou chemin du fichier à modifier"/>
+              <TextBox x:Name="APerfText" Style="{StaticResource APad}" FontFamily="Cascadia Mono, Consolas" Height="214" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+            </StackPanel>
+          </StackPanel>
+        </Expander>
+        <Expander x:Name="AnchorJobs" Style="{StaticResource Pli}" Header="Activité">
+          <StackPanel Margin="0,0,0,18">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" x:Name="AQueue" Style="{StaticResource AHint}"/>
+              <TextBlock Style="{StaticResource AHint}"><Run x:Name="ASessions"/></TextBlock>
+            </DockPanel>
+            <TextBlock x:Name="ANext" Style="{StaticResource AHint}" Margin="0,3,0,12" TextWrapping="Wrap"/>
+            <UniformGrid Columns="2" Margin="0,0,0,8">
+              <DockPanel Margin="0,0,14,0"><TextBlock x:Name="ASlotTime1" DockPanel.Dock="Right" Style="{StaticResource AHint}"/><StackPanel><TextBlock x:Name="ASlot1" Text="Disponible" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ASlotInfo1" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel></DockPanel>
+              <DockPanel Margin="14,0,0,0"><TextBlock x:Name="ASlotTime2" DockPanel.Dock="Right" Style="{StaticResource AHint}"/><StackPanel><TextBlock x:Name="ASlot2" Text="Disponible" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ASlotInfo2" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel></DockPanel>
+            </UniformGrid>
+            <Border x:Name="AColumns" Margin="0,6,5,4" BorderBrush="#262C31" BorderThickness="0,0,0,1" Padding="0,0,0,8">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="53"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Heure" Style="{StaticResource AHint}"/><TextBlock Grid.Column="1" Text="Rôle" Style="{StaticResource AHint}"/>
+                <TextBlock Grid.Column="2" Text="Source" Style="{StaticResource AHint}"/><TextBlock Grid.Column="3" Text="État" Style="{StaticResource AHint}"/>
+                <TextBlock Grid.Column="4" Text="Durée" Style="{StaticResource AHint}" TextAlignment="Right"/>
+              </Grid>
+            </Border>
+            <ScrollViewer MaxHeight="218" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="AEvents"/></ScrollViewer>
+            <TextBlock x:Name="AEmpty" Text="Aucune mission ces dernières 24 heures." Style="{StaticResource AHint}" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Expander>
+        <Expander x:Name="AnchorPerformance" Style="{StaticResource Pli}" Header="Vitesse de Qwen">
+          <StackPanel Margin="0,0,0,18">
+            <TextBlock x:Name="APerfPriority" Style="{StaticResource AHint}" Margin="0,0,0,12"/>
+            <UniformGrid Columns="3">
+              <StackPanel Margin="0,0,16,0" ToolTip="Dernière réponse terminée d’au moins 32 jetons, comparée à la médiane des réponses de contexte proche.">
+                <TextBlock Text="Débit" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfSpeed" Text="—" FontSize="20" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="APerfMedian" Style="{StaticResource AHint}" Text="Étalonnage"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,16,0" ToolTip="Taille des fichiers et symboles indexés. Limite de 12 Mo.">
+                <TextBlock Text="Index en RAM" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfRam" Text="—" FontSize="20" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="APerfTerms" Style="{StaticResource AHint}"/>
+              </StackPanel>
+              <StackPanel ToolTip="Les contrôles de fond attendent 2 minutes de plus si le débit chute de plus de 25 % sous la référence.">
+                <TextBlock Text="Agents CPU" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfJobs" Text="0 / 2" FontSize="20" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="APerfQueue" Style="{StaticResource AHint}"/>
+              </StackPanel>
+            </UniformGrid>
+            <Viewbox Height="42" Stretch="Fill" Margin="0,14,0,0" ToolTip="Débit des dix dernières réponses comparables, en jetons par seconde">
+              <Canvas Width="184" Height="42" ClipToBounds="True"><Polygon x:Name="APerfArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="APerfTrend" Stroke="#6FD6BB" StrokeThickness="0.9" StrokeLineJoin="Round"/></Canvas>
+            </Viewbox>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+    </ScrollViewer>

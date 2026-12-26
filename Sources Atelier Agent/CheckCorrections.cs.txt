@@ -1,0 +1,37 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+class CheckCorrections {
+ static int Main(string[] values) {
+  using(var clock=new CancellationTokenSource(TimeSpan.FromMinutes(10)))
+  using(var hub=new ModelHub())
+  using(var suite=new Campaign()) {
+   var token=clock.Token;
+   var work=values[0];
+   using(var lease=hub.PausePrimary(token).GetAwaiter().GetResult())
+   foreach (string key in values.Skip(1)) {
+    var model=hub.Inventory().Single(item=>item.Alias==key);
+    Console.WriteLine("Chargement "+model.Alias);
+    using(var process=ModelHub.Start(model,131072,Campaign.BenchmarkPort)) {
+     try {
+      hub.WaitForModel(model.Alias,Campaign.BenchmarkPort,process,token).GetAwaiter().GetResult();
+      using(var bench=new Benchmark(Path.Combine(work,"correction-temp.jsonl"),Campaign.BenchmarkPort)){
+       var info=bench.Describe(token).GetAwaiter().GetResult();
+       var hardware=new Machine().Read(work);
+       var row=new Campaign.Result {Batch="correction-128k",Date=DateTimeOffset.Now.ToString("o"),Context=info.Loaded,
+        Repo=model.Name.Split('\n')[0],Variant=Path.GetFileName(model.Path),Test="Correction Godot",Cpu=new Machine().CpuName,
+        Gpu=hardware.GpuName,Driver=hardware.Driver,Ram=hardware.RamCapacity,RamBase=hardware.RamUsed,
+        Vram=hardware.VramCapacity,VramBase=hardware.VramUsed};
+       try {suite.Probe(row.Test,row,bench,info,null,work,token).GetAwaiter().GetResult();}
+       catch(Exception error){row.Outcome="Erreur";row.Notes=error.Message;}
+       suite.Record(row,item=>Console.WriteLine(item.Repo+" | "+item.Outcome+" | "+item.Notes));
+       File.AppendAllText(Path.Combine(work,"compare-corrections.jsonl"),new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(row)+Environment.NewLine);
+      }
+     } finally { if(!process.HasExited){process.Kill();process.WaitForExit(7000);} }
+    }
+   }
+  }
+  return 0;
+ }
+}

@@ -1,0 +1,62 @@
+﻿HUB IA - une IA qui travaille sur votre PC
+==========================================
+
+Le HUB IA fait tourner un modèle d'IA (Qwen, Gemma...) sur ce PC et le branche sur Claude Code : un assistant
+qui lit, écrit et teste dans vos dossiers. Le modèle tourne chez vous, sans abonnement. Internet ne sert qu'aux
+téléchargements et aux pages web que vous lui demandez de lire.
+
+Installer
+  Windows peut afficher « Windows a protégé votre ordinateur » : l'installateur n'est pas signé. Cliquez sur
+  « Informations complémentaires », puis « Exécuter quand même », seulement si le fichier vient de quelqu'un
+  que vous connaissez.
+  L'assistant regarde votre PC, conseille un modèle, puis télécharge tout ce qui manque. Au début, Windows
+  peut demander votre accord pour un composant de Microsoft ou un logiciel que vous avez coché.
+
+Pour commencer
+  1. Ouvrir « HUB IA » (Bureau ou menu Démarrer).
+     Un tuto vidéo de moins de deux minutes est proposé sur l'accueil ; il reste ensuite dans les Réglages.
+  2. Sous la zone de message, choisir le dossier du projet.
+  3. Écrire la demande et valider avec Entrée. Le modèle démarre tout seul : une à deux minutes la première fois.
+  Par prudence, il demande votre accord avant chaque modification de fichier ou commande. Cela se change sous
+  la zone de message : Demander, Modifs auto, Auto, Plan (il propose sans rien toucher).
+
+Bien demander
+  Un petit modèle réussit mieux une demande courte et précise (« corrige le calcul du total dans panier.py »)
+  qu'un gros projet en une phrase. Une nouvelle discussion par sujet le garde rapide.
+
+Ajouter un modèle ou un logiciel
+  Réglages > Modèles et logiciels > Ajouter… : modèles conseillés pour ce PC, Python, Node.js, Blender, Godot,
+  Unity, Tailscale (téléphone), Docker. Rien n'est obligatoire, et ce qui n'est pas installé reste masqué.
+  Le menu Outils > Labo permet d'aller plus loin : catalogue Hugging Face, tests, comparaisons.
+
+Quel PC pour quel modèle (ordre de grandeur)
+  8 à 16 Go de RAM, sans carte graphique    Qwen3.5 4B : lent, pour de petites demandes
+  Carte de 4 à 6 Go                         Qwen3.5 4B
+  Carte de 8 Go                             Qwen3.5 9B
+  Carte de 12 Go                            Gemma 4 26B
+  Carte de 16 Go et 32 Go de RAM, ou plus   Qwen4 35B
+  Cartes NVIDIA, AMD et Intel. L'assistant fait ce choix à votre place. Sans carte graphique, compter quelques
+  minutes avant la première réponse d'une discussion ; les suivantes viennent plus vite.
+
+Le menu Outils
+  Projets, Suivi        fiches, notes et tâches de vos projets
+  Labo                  trouver, tester et comparer des modèles
+  Serveur Qwen          démarrer, arrêter, régler la mémoire ; libérer la carte graphique pour un jeu
+  Modèles & disque      fichiers installés, place occupée, mise à jour du moteur
+  Réglages              lancement avec Windows, notifications, téléphone, ajouts
+  Ctrl+K cherche n'importe quel réglage.
+
+Si quelque chose coince
+  - « Aucun modèle » : Réglages > Ajouter…
+  - Très lent : fermer les jeux et logiciels 3D (Outils > Serveur Qwen > Libérer la carte graphique), ou
+    prendre un modèle plus léger.
+  - Installation coupée : relancer l'installateur, il reprend où il en était.
+
+Où sont les choses
+  Qwen pour Claude\   le hub et ses scripts
+  Labo LLM\           le Labo
+  Données\            modèles, moteur llama.cpp, Python et Git du hub, résultats
+  %USERPROFILE%\.claude-qwen\   discussions et réglages (séparés de Claude Code « normal »)
+
+Désinstaller : Paramètres > Applications > HUB IA. Il demande s'il faut garder les modèles et les discussions.
+  Les logiciels ajoutés (Blender, Godot...) se désinstallent à part, comme n'importe quel programme.

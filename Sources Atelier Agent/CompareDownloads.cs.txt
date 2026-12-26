@@ -1,0 +1,21 @@
+using System;
+using System.Linq;
+using System.Threading;
+class CompareDownloads {
+ sealed class Progress : IProgress<ModelHub.Transfer> {
+   DateTime last;
+   public void Report(ModelHub.Transfer item) { if(DateTime.UtcNow-last < TimeSpan.FromSeconds(30) && item.Done!=item.Total)return;
+    last=DateTime.UtcNow; Console.WriteLine(item.State+" "+ModelHub.Gigabytes(item.Done)+"/"+ModelHub.Gigabytes(item.Total));
+   }
+ }
+ static int Main(string[] args) {
+  using(var hub=new ModelHub()) {
+   var models=hub.Files(args[0],CancellationToken.None).GetAwaiter().GetResult();
+   var selected=models.First(m=>m.Name.IndexOf("Q4_K_M",StringComparison.OrdinalIgnoreCase)>=0);
+   Console.WriteLine(selected.Repo+" | "+ selected+" | "+selected.Revision);
+   var ready=hub.Download(selected,new Progress(),CancellationToken.None).GetAwaiter().GetResult();
+   Console.WriteLine("READY "+ready.Alias+" "+ready.Path);
+  }
+  return 0;
+ }
+}

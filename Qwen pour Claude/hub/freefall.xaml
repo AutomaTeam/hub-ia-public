@@ -1,0 +1,115 @@
+﻿<ScrollViewer Grid.Row="2" x:Name="Page7" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <ScrollViewer.Resources>
+    <Style x:Key="FHint" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#98A3AC"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="FChip" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Padding" Value="12,7"/><Setter Property="FontSize" Value="13"/>
+      <Setter Property="Background" Value="#20252A"/><Setter Property="BorderBrush" Value="#262C31"/>
+    </Style>
+    <Style x:Key="FGroup" TargetType="TextBlock" BasedOn="{StaticResource ConsoleTag}">
+      <Setter Property="Margin" Value="0,9,0,9"/>
+    </Style>
+  </ScrollViewer.Resources>
+  <StackPanel Margin="0,2,0,6">
+    <StackPanel Margin="12,8,6,12">
+      <TextBlock Text="Freefall" Style="{StaticResource Titre}" HorizontalAlignment="Left"/>
+      <TextBlock Text="Pilote ton PC à la voix ou au clavier." Style="{StaticResource FHint}" Margin="1,3,0,0" ToolTip="Une phrase par écoute, sans capture d’écran. La saisie est limitée au Bloc-notes. Échap annule l’aperçu ou interrompt la dictée."/>
+    </StackPanel>
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <DockPanel>
+          <Button x:Name="FFMic" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="18,9" Margin="10,0,0,0" ToolTip="Écouter une phrase en français · Échap pour arrêter">
+            <StackPanel Orientation="Horizontal">
+              <Path Stroke="#6FD6BB" Data="M9 5 A3 3 0 0 1 15 5 V11 A3 3 0 0 1 9 11 Z M5 10 V11 A7 7 0 0 0 19 11 V10 M12 18 V22 M8 22 H16" StrokeThickness="1.7" Stretch="Uniform" Width="18" Height="19" Margin="0,0,9,0"/>
+              <TextBlock x:Name="FFMicLabel" Text="Dicter" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Grid>
+            <TextBox x:Name="FFText" Style="{StaticResource HubField}" Padding="13,12" FontSize="16" MaxLength="400" AutomationProperties.Name="Commande Freefall" VerticalContentAlignment="Center" HorizontalScrollBarVisibility="Hidden"/>
+            <TextBlock x:Name="FFGhost" IsHitTestVisible="False" Text="Essaie « Ouvre le Bloc-notes »" Foreground="#C6CED4" VerticalAlignment="Center" Margin="14,0" FontSize="15"/>
+          </Grid>
+        </DockPanel>
+        <DockPanel Margin="0,13,0,0">
+          <Button x:Name="FFPrepare" DockPanel.Dock="Left" Style="{StaticResource BtnAccent}" Content="Préparer   ↵" Margin="0,0,9,0"/>
+          <Button x:Name="FFAsk" DockPanel.Dock="Left" Style="{StaticResource Btn}" Content="Interpréter avec Qwen" Margin="0" ToolTip="Uniquement ta phrase, si la commande est inconnue. Indisponible pendant une discussion ou un test du Labo."/>
+          <CheckBox x:Name="FFGpu" Style="{StaticResource Switch}" Content="GPU max" IsChecked="False" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0" ToolTip="Comparer les variantes de commandes sur le GPU avec OpenCL. Retour au CPU si Qwen travaille, si la mesure manque ou sous 192 Mio de VRAM libre."/>
+        </DockPanel>
+        <DockPanel Margin="0,10,0,0">
+          <Button x:Name="FFSound" Style="{StaticResource FChip}" DockPanel.Dock="Right" Margin="10,0,0,0" Content="Paramètres du son" Visibility="Collapsed"/>
+          <TextBlock x:Name="FFMicState" DockPanel.Dock="Right" Text="Micro coupé" Style="{StaticResource ConsoleTag}" VerticalAlignment="Center"/>
+          <TextBlock x:Name="FFEngine" Style="{StaticResource FHint}" FontSize="12" VerticalAlignment="Center" Text="CPU direct   ·   Sans modèle"/>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+    <Border x:Name="FFReview" Style="{StaticResource Card}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+          <Button x:Name="FFCancel" Style="{StaticResource Btn}" Content="Annuler" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Échap"/>
+          <Button x:Name="FFApply" Style="{StaticResource BtnAccent}" Content="Exécuter" Padding="18,10" Margin="0" Visibility="Collapsed"/>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock x:Name="FFStep" Style="{StaticResource ConsoleTag}" Text="Aperçu"/>
+          <TextBlock x:Name="FFTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,3" Text="En attente d’une commande"/>
+          <TextBlock x:Name="FFDetail" Style="{StaticResource FHint}" Text="Prépare une action pour voir ici son effet et sa destination."/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Expander x:Name="FFExemples" Style="{StaticResource Pli}" Header="Exemples">
+          <StackPanel x:Name="FFSamples" Margin="0,0,0,12">
+            <TextBlock Style="{StaticResource FGroup}" Text="Applications"/>
+            <WrapPanel>
+              <Button Style="{StaticResource FChip}" Content="Ouvre le Bloc-notes"/>
+              <Button Style="{StaticResource FChip}" Content="Lance VS Code"/>
+              <Button Style="{StaticResource FChip}" Content="Calculatrice"/>
+              <Button Style="{StaticResource FChip}" Content="Ouvre Chrome"/>
+              <Button Style="{StaticResource FChip}" Content="Ouvre l’Explorateur"/>
+              <Button Style="{StaticResource FChip}" Content="Affiche le suivi"/>
+              <Button Style="{StaticResource FChip}" Content="Ouvre les agents"/>
+            </WrapPanel>
+            <TextBlock Style="{StaticResource FGroup}" Text="Son et lecture"/>
+            <WrapPanel>
+              <Button Style="{StaticResource FChip}" Content="Baisse le son"/>
+              <Button Style="{StaticResource FChip}" Content="Monte le son"/>
+              <Button Style="{StaticResource FChip}" Content="Lecture / pause"/>
+              <Button Style="{StaticResource FChip}" Content="Piste suivante"/>
+            </WrapPanel>
+            <TextBlock Style="{StaticResource FGroup}" Text="Fenêtre sélectionnée"/>
+            <WrapPanel>
+              <Button Style="{StaticResource FChip}" Content="Agrandis la fenêtre"/>
+              <Button Style="{StaticResource FChip}" Content="Réduis la fenêtre"/>
+              <Button Style="{StaticResource FChip}" Content="Onglet suivant"/>
+              <Button Style="{StaticResource FChip}" Content="Descends d’une page"/>
+              <Button Style="{StaticResource FChip}" Content="Recherche"/>
+              <Button Style="{StaticResource FChip}" Content="Écris Bonjour"/>
+            </WrapPanel>
+          </StackPanel>
+    </Expander>
+    <Expander x:Name="FFCible" Style="{StaticResource Pli}" Header="Fenêtre cible">
+        <StackPanel Margin="0,0,0,18">
+          <DockPanel Margin="0,0,0,10">
+            <Button DockPanel.Dock="Right" x:Name="FFRefresh" Style="{StaticResource FChip}" Margin="8,0,0,0" Content="Actualiser"/>
+            <TextBlock Style="{StaticResource FHint}" Text="Choisis une fenêtre, ou nomme-la : « Agrandis Chrome »." VerticalAlignment="Center"/>
+          </DockPanel>
+          <ListBox x:Name="FFWindows" Background="#101316" BorderBrush="#262C31" Padding="4" MaxHeight="174" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Fenêtres compatibles">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <Setter Property="Template">
+                  <Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="box" Background="Transparent" CornerRadius="5" Padding="10,8" Margin="0,1">
+                      <TextBlock x:Name="item" Text="{Binding label}" TextTrimming="CharacterEllipsis" Foreground="#C6CED4" ToolTip="{Binding label}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Background" Value="#262C31"/></Trigger>
+                      <Trigger Property="IsSelected" Value="True"><Setter TargetName="box" Property="Background" Value="#1D2B28"/><Setter TargetName="item" Property="Foreground" Value="#6FD6BB"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate></Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+          </ListBox>
+          <TextBlock x:Name="FFCount" Style="{StaticResource FHint}" Margin="0,7,0,0" FontSize="12"/>
+        </StackPanel>
+    </Expander>
+  </StackPanel>
+</ScrollViewer>

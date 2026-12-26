@@ -1,0 +1,57 @@
+{
+    "duree":  86,
+    "chapitres":  [
+                      {
+                          "t":  0,
+                          "titre":  "Bienvenue"
+                      },
+                      {
+                          "t":  9,
+                          "titre":  "L\u0027écran"
+                      },
+                      {
+                          "t":  13.5,
+                          "titre":  "Choisir un projet"
+                      },
+                      {
+                          "t":  18.5,
+                          "titre":  "Écrire sa demande"
+                      },
+                      {
+                          "t":  24,
+                          "titre":  "La suivre"
+                      },
+                      {
+                          "t":  30,
+                          "titre":  "Autoriser ou refuser"
+                      },
+                      {
+                          "t":  36.5,
+                          "titre":  "Le résultat"
+                      },
+                      {
+                          "t":  42,
+                          "titre":  "Régler sa liberté"
+                      },
+                      {
+                          "t":  53.5,
+                          "titre":  "Changer de modèle"
+                      },
+                      {
+                          "t":  61.5,
+                          "titre":  "Aller plus vite"
+                      },
+                      {
+                          "t":  64.5,
+                          "titre":  "Tout retrouver"
+                      },
+                      {
+                          "t":  70.5,
+                          "titre":  "Libérer la carte graphique"
+                      },
+                      {
+                          "t":  77,
+                          "titre":  "À toi"
+                      }
+                  ]
+}

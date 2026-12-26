@@ -1,0 +1,156 @@
+{
+ "id": "mcp_reel",
+ "name": "MCP · Aller-retour",
+ "icon": "🔌",
+ "description": "Cinq missions sur un serveur MCP local isolé. Découverte des outils, stock, devis et récupération après erreur.",
+ "system": "Tu travailles avec un catalogue fictif. Effectue les opérations demandées en appelant les fonctions disponibles, une seule à la fois, dans l’ordre demandé. Attends chaque résultat. En cas d’erreur, suis les indications du service. N’invente aucune valeur. Donne seulement la réponse finale au format demandé, sans unité ni commentaire.",
+ "max_tokens": 512,
+ "tests": [
+  {
+   "id": "mc01",
+   "title": "Lire une disponibilité",
+   "prompt": "Consulte le stock de BR-08 au dépôt NTE. Réponds uniquement par le nombre d’unités disponibles.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "get_inventory",
+      "args": {
+       "sku": "BR-08",
+       "depot": "NTE"
+      },
+      "error": false
+     }
+    ],
+    "answer": "26"
+   }
+  },
+  {
+   "id": "mc02",
+   "title": "Résoudre une référence",
+   "prompt": "Résous l’alias corail, puis consulte le stock de la référence obtenue à LYS. Réponds au format SKU/stock.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "resolve_alias",
+      "args": {
+       "alias": "corail"
+      },
+      "error": false
+     },
+     {
+      "name": "get_inventory",
+      "args": {
+       "sku": "CO-73",
+       "depot": "LYS"
+      },
+      "error": false
+     }
+    ],
+    "answer": "CO-73/32"
+   }
+  },
+  {
+   "id": "mc03",
+   "title": "Réparer une référence périmée",
+   "prompt": "Consulte d’abord le stock de AU-17 à NTE. Si la référence est obsolète, résous l’alias indiqué puis consulte le stock à NTE avec la nouvelle référence. Réponds au format SKU/stock avec la référence valide.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "get_inventory",
+      "args": {
+       "sku": "AU-17",
+       "depot": "NTE"
+      },
+      "error": true
+     },
+     {
+      "name": "resolve_alias",
+      "args": {
+       "alias": "aurore"
+      },
+      "error": false
+     },
+     {
+      "name": "get_inventory",
+      "args": {
+       "sku": "AU-42",
+       "depot": "NTE"
+      },
+      "error": false
+     }
+    ],
+    "answer": "AU-42/9"
+   }
+  },
+  {
+   "id": "mc04",
+   "title": "Vérifier le stock avant devis",
+   "prompt": "Résous l’alias aurore. Vérifie ensuite son stock à LYS. S’il reste au moins 5 unités, demande un devis express pour 5 depuis LYS. Réponds au format stock/total_en_centimes ou INSUFFISANT.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "resolve_alias",
+      "args": {
+       "alias": "aurore"
+      },
+      "error": false
+     },
+     {
+      "name": "get_inventory",
+      "args": {
+       "sku": "AU-42",
+       "depot": "LYS"
+      },
+      "error": false
+     },
+     {
+      "name": "quote_shipping",
+      "args": {
+       "sku": "AU-42",
+       "depot": "LYS",
+       "quantity": 5,
+       "service": "express"
+      },
+      "error": false
+     }
+    ],
+    "answer": "17/1515"
+   }
+  },
+  {
+   "id": "mc05",
+   "title": "Ajuster une quantité refusée",
+   "prompt": "Demande directement un devis standard pour 10 unités de CO-73 depuis NTE. En cas de stock insuffisant, redemande le même devis pour la quantité disponible indiquée par l’erreur, sans autre appel. Réponds au format quantité/total_en_centimes.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "quote_shipping",
+      "args": {
+       "sku": "CO-73",
+       "depot": "NTE",
+       "quantity": 10,
+       "service": "standard"
+      },
+      "error": true
+     },
+     {
+      "name": "quote_shipping",
+      "args": {
+       "sku": "CO-73",
+       "depot": "NTE",
+       "quantity": 6,
+       "service": "standard"
+      },
+      "error": false
+     }
+    ],
+    "answer": "6/740"
+   }
+  }
+ ]
+}

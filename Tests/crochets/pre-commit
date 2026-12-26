@@ -1,0 +1,15 @@
+#!/bin/sh
+# Lance les tests rapides (~30 s) avant chaque commit qui touche au programme. Active une fois par copie du depot :
+#   git config core.hooksPath Tests/crochets
+# Pour passer outre, exceptionnellement : git commit --no-verify
+git diff --cached --name-only | grep -qE '\.(ps1|py|js|mjs|xaml|html|css|cmd|json)$|^Tests/crochets/' || exit 0
+for p in python python3; do
+    if "$p" -c "" >/dev/null 2>&1; then
+        echo "Tests du HUB IA avant commit..."
+        "$p" -B Tests/lancer.py && exit 0
+        echo "Commit annule : un test echoue (detail ci-dessus)."
+        exit 1
+    fi
+done
+echo "Commit annule : Python introuvable, les tests n'ont pas pu tourner."
+exit 1

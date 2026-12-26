@@ -1,0 +1,189 @@
+HUB IA - tout ce qui concerne le serveur Qwen local et l'IA
+============================================================
+
+Pour tout gérer : double-clic sur "Hub IA" (ici ou sur le Bureau).
+  Ctrl+K ou la loupe ouvre la recherche rapide dans le Hub et dans le Labo.
+  Choisir un modèle prépare ses tests. Il faut ensuite les lancer explicitement.
+  Sur iPhone, la loupe se trouve dans Accueil et dans Plus.
+  Dans Mes modèles, Vision et Outils se règlent pour chaque modèle, sous « Options ». Après une modification de
+  Vision, utiliser « Appliquer les réglages » du serveur Qwen entre deux conversations.
+  Les outils prennent effet à la prochaine conversation, avec les permissions du projet.
+  Code Mode est actif par défaut pour Qwen4 et Muse Glimmer quand Outils est activé.
+  Dans Modèles & disque, le bouton Code Mode de chaque variante se trouve derrière « ••• ».
+  Le réglage prend effet au prochain lancement de la conversation, y compris depuis le téléphone.
+  Exemple à demander au modèle : « Avec Code Mode, compare les essais 41 et 42 du Labo.
+  Quels exercices ont des scores différents et quel modèle écrit le plus vite ? »
+  Le programme JavaScript peut effectuer des calculs et lire les statistiques du Labo.
+  Les fichiers du projet, les commandes et le Web restent gérés par les outils habituels.
+  Détails, limites et réinstallation dans « Qwen pour Claude\code-mode\LISEZ-MOI.txt ».
+  Si Blender est installé, ouvrir Réglages ou taper Blender dans Ctrl+K. Avec Outils
+  activé, Qwen connaît le chemin de Blender pour lancer des scripts de projet en arrière-plan.
+  « Agents » (Outils, en bas de la barre de gauche), ou dans le menu « ••• » d’une discussion, ouvre le tableau de bord.
+  Accès direct par le raccourci Mini-agents CPU du dossier HUB IA.
+  Avec Outils et Code Mode, Qwen choisit les mini-agents selon la tâche.
+  Quand Qwen consulte un mini-agent, c'est le gros modèle qui répond, en 5 s environ, puis la discussion reprend.
+  Un agent de fond plus gros (35B, RAM et CPU) relit le projet pendant les discussions.
+  Il propose des erreurs à vérifier et le travail à reprendre, sans modifier les fichiers.
+  Sur ce PC, les mini-agents répondent seulement si tu le demandes (Agents > « Délégation par Qwen » pour
+  les laisser intervenir seuls) ; l'agent de fond reste actif. Détails dans Qwen pour Claude\code-mode\MINI-AGENTS.txt.
+  Les pages du Hub
+  - Le hub s'ouvre sur une discussion prête : on écrit, on envoie. Qwen démarre tout seul à la première lettre
+    (environ 40 s avant la première réponse s'il était arrêté, 1 min si la carte graphique est encombrée). Ouvrir une ancienne discussion pour la lire ne démarre rien.
+  - À gauche : Nouvelle discussion, Rechercher, puis les discussions rangées par projet (le + à côté d'un projet en
+    commence une dedans). En bas : Outils (Projets, Suivi, Labo, Agents, Serveur Qwen, Modèles & disque) et Réglages.
+  - Sous le message, les choix : + (image, capture, accès web), projet, autorisations, modèle, Normal / Rapide.
+    Un choix changé en cours de discussion s'applique au message suivant, dans la même discussion.
+    Le pourcentage est la mémoire de la discussion ; processeur, RAM et carte graphique s'affichent au survol.
+  - Une seule discussion travaille à la fois : en ouvrir une autre arrête celle en cours, après confirmation.
+  - Freefall (piloter le PC à la voix) est masqué : interrupteur
+    « Fonctions à l'essai » dans Réglages.
+  - « ••• » contient les actions moins courantes. Les titres avec une flèche se déplient.
+  - Options du projet (bouton du projet sous le message > « Options du projet… ») : objectif, avancement, prochaine
+    tâche, consignes pour Qwen, réglages retenus.
+  - Projets (Ctrl+2) rassemble les dossiers récents, les discussions et les notes. Épingle un projet pour
+    le garder en tête de liste. Sur le PC, « Ajouter » associe un dossier existant ou crée un nouveau dossier.
+  - Suivi (Ctrl+3) affiche les tâches à faire, en cours et terminées. Fais glisser une carte ou change son
+    état dans la liste. Une tâche peut avoir une échéance et une priorité.
+    Utilise « Créer une tâche » (menu « ••• » d’une discussion) pour garder le lien avec elle. Sur la carte du suivi,
+    « Discussion liée » retrouve son titre dans la liste sans ouvrir de session ni envoyer de message.
+  - Labo (Ctrl+4) regroupe les modèles, les tests et les résultats, avec ses propres onglets en haut de la page.
+  - Réglages (Ctrl+5) regroupe les applications, les préférences et l’accès mobile.
+  - Agents (Ctrl+6) affiche les ressources, les missions et la veille. Le réglage Auto s’applique aux prochaines discussions.
+  Le suivi partagé est enregistré dans Données\LaboLLM\suivi-projets.json. Sur le téléphone, il utilise
+  la même autorisation que les discussions. Les fichiers de travail du projet restent intacts.
+
+  Dans Options du projet, « Retenir ces réglages pour ce projet » : modèle, contexte, réflexion,
+    permissions, web et sons reviennent quand on revient sur le projet (.claude-qwen\profils-projets.json).
+    Le CLAUDE.md du projet, s'il existe, est lu tout seul par Qwen.
+  - Rechercher (Ctrl+F, ou « Toutes les discussions… » en bas de la liste) : un mot cherché dans toutes les conversations de tous les
+    projets ; un clic choisit le projet et reprend la conversation.
+  - Les conversations s'ouvrent dans une fenêtre graphique (plus de terminal) : Claude Code tourne en
+    arrière-plan, la réponse s'affiche au fil de l'eau, chaque outil utilisé est une ligne (clic = détail),
+    les demandes de permission sont des boutons Autoriser / Refuser. Entrée envoie, Échap arrête Qwen.
+    Ctrl+V colle une capture d'écran (ou glisser une image) : Qwen la voit (projecteur de vision des Qwen4 35B).
+    Pendant la préparation, Échap ou Modifier permet de reprendre le brouillon et les images.
+    « Exporter » enregistre toute la conversation en Markdown (.md).
+  - Vitesse d'une discussion :
+    « Normal / Rapide », à côté d'Envoyer : en Rapide, Qwen réfléchit 12 s au plus par étape (100 s en Normal). Agit dès
+    le message suivant, sans redémarrer le serveur. Mesuré : environ 2 fois plus vite sur une question difficile (27 s au lieu
+    de 54), rien de gagné sur une question simple ni sur un gros travail (Qwen fait alors plus d'étapes), et une erreur de
+    calcul que Normal ne faisait pas. Garder Normal pour les calculs, les bugs difficiles et les gros travaux.
+    Le chat de llama.cpp dans le navigateur a toujours la réflexion courte.
+    Une commande de plus de 3 min passe en arrière-plan : Qwen rend la main (« Prêt · 1 tâche en fond ») et reprend tout
+    seul quand elle finit.
+    Une note prévient si Qwen écrit deux fois moins vite que d'habitude, et nomme le logiciel qui occupe la carte
+    graphique (Blender, Godot, navigateur...). Le bouton Démarrer devient alors « Redémarrer » (Ctrl+D).
+    « Libérer la carte » (Serveur Qwen, note de ralentissement, ou Ctrl+K) : montre les logiciels qui occupent la carte
+    graphique ; tu coches ceux à fermer. Ils se ferment comme avec leur croix et peuvent proposer d'enregistrer. Si l'un
+    reste ouvert, forcer son arrêt demande une 2e confirmation. Windows, Claude et le hub ne sont jamais proposés.
+    Contexte 64k (Serveur Qwen) : écriture ~15 % plus rapide que 128k, mais la conversation est résumée plus tôt.
+  - Relire les changements d'un projet, menu « ••• » d'une discussion :
+    « Relire les changements » : une 2e session Qwen, gratuite et locale.
+    « Faire relire par Claude » : Claude, avec ton compte Anthropic, en lecture seule. Plus sûr pour la sécurité et
+    les gros changements (sur VIDEOTHEQUE, Qwen se relisant lui-même laissait passer 4 failles sur 7). Les changements
+    sont envoyés à Anthropic et cela compte dans ton forfait ; jamais lancé tout seul. La première fois, le hub
+    propose de connecter Claude Code. Le rapport revient à Qwen, qui corrige. Copies : .claude-qwen\relectures.
+  - Serveur Qwen : état en direct, démarrer / arrêter, réglages du serveur (modèle, contexte 64k/128k/256k/512k,
+    réflexion, arrêt automatique), mémoire et carte graphique, vitesses des réponses, utilisation sur 7 jours
+    (jetons par jour, demandes, durée, projets ; stats-usage.ps1), outils (chat dans le navigateur, journal,
+    banc de vitesse). S'il plante (code de sortie anormal), le hub le relance, 3 fois au plus en 30 min
+    (interrupteur dans Réglages). Modèle : les deux Qwen4 35B réglés à la main, ou tout autre modèle
+    installé (Labo LLM). Ceux-là sont réglés automatiquement, ou mesurés par le Labo (« Régler pour le
+    serveur » dans Mes modèles) ; le Labo peut aussi choisir le modèle (« Utiliser pour Claude Code »).
+  - Labo LLM : catalogue Hugging Face, installation de modèles, tests automatiques et classement. L'onglet
+    affiche le Labo complet directement dans le Hub (Ctrl+4, WebView2). Le menu « ••• » contient « Vue rapide » pour
+    le suivi des campagnes et les dossiers. « Fenêtre séparée » ouvre la page en cours dans Edge.
+    « Ouvrir sur l’iPhone » mène au QR code. Depuis Safari, utilise Partager > Sur l’écran d’accueil,
+    puis ouvre HUB IA depuis son icône. Dans une conversation, le bouton à quatre coins masque ou
+    réaffiche la navigation. Le brouillon reste en mémoire pendant les changements d’onglet.
+    Le menu Plus donne accès aux résultats, aux comparaisons et aux autres outils.
+    Ses tests tournent sur le port 8091, pas sur Qwen (8080). Score « partiel » : moins
+    de 3 suites notées, peu comparable. Le Labo s'ouvre aussi dans Safari sur l'iPhone par Tailscale (à
+    activer dans Réglages, interrupteur « HUB IA dans Safari », qui montre l'adresse, le code et
+    un QR code : visé avec l'appareil photo de l'iPhone, il ouvre Safari et se connecte tout seul).
+    Sous cet interrupteur, « Conversations avec Qwen depuis le téléphone » ouvre la page « Conversations
+    Qwen » du Labo : parler à Qwen depuis l'iPhone (Claude Code tourne sur le PC, photos possibles).
+    Tests de nuit : case « Cette nuit » dans Lancer des tests ; bilan en notification au réveil.
+  - Modèles & disque : modèles sur le disque (Tester = Labo LLM, Utiliser = modèle du serveur, Régler pour le
+    serveur = le Labo mesure la meilleure répartition carte graphique / processeur au contexte choisi ; le
+    serveur Qwen est arrêté pendant le réglage s'il tourne, avec confirmation), version de
+    llama.cpp, place sur le disque, dossiers et archives, nettoyage (tout part à la corbeille).
+    Mise à jour de llama.cpp : le hub regarde une fois par jour s'il y a une nouvelle version (GitHub) ;
+    le bouton « Installer llama.cpp bNNNNN » la télécharge, vérifie l'empreinte SHA-256, mesure l'ancienne
+    et la nouvelle (serveur Qwen arrêté ~2 min) et ne l'adopte que si elle est au moins aussi rapide.
+    « Revenir à … » rebascule sur la version précédente (maj-llama.ps1). Les anciennes versions restent dans
+    Données\GodotLocalAI jusqu'au nettoyage.
+  - Réglages : Atelier Agent, Claude Desktop (brancher sur Qwen ou non), accès depuis le téléphone
+    (Tailscale, Bureau à distance), comportement du hub (lancer avec Windows, zone de notification,
+    notifications, relance du serveur s'il plante), raccourcis clavier. Les journaux des tests du Labo de
+    plus de 14 jours (au-delà des 20 derniers) partent seuls à la corbeille.
+  - Sauvegarde (Réglages) : « Sauvegarder » fait une archive .zip datée (~80 Mo, ~15 s) dans le dossier choisi :
+    programme et historique git, discussions Qwen, réglages, résultats du Labo, bilans, liste des modèles. Elle est
+    relue en entier avant d'être déclarée bonne. Sans les modèles (à retélécharger), le cache, ni les secrets (code
+    du téléphone, jetons). RESTAURER.txt, dans l'archive, explique quoi remettre où. À faire sur un AUTRE disque :
+    sur le même, elle protège d'une erreur, pas d'une panne. Rappel en jaune après 14 jours. Rien n'est supprimé.
+  - Icône Q dans la zone de notification (à côté de l'horloge, parfois sous la flèche ^) : sa pastille suit
+    l'état du serveur ; clic = ouvrir le hub, clic droit = menu (nouvelle discussion, serveur, Quitter).
+    La croix de la fenêtre garde le hub ici ; « Quitter » le ferme vraiment.
+  - Clavier : Ctrl+N nouvelle discussion, Ctrl+0 revenir à la discussion, Ctrl+R reprendre la dernière, Ctrl+F rechercher, Ctrl+D démarrer, Ctrl+1 à 6
+    onglets, Ctrl+W réduire, F5.
+  - Écran tactile : glisser le doigt fait défiler toutes les pages, les listes, les zones de texte et la
+    discussion (hub\tactile.cs). Une petite zone arrivée au bout laisse la page continuer. Essai :
+    Tests\test_tactile.ps1 dans le hub d'essai (-Test), avec un doigt simulé.
+
+Toute machine (détection du matériel)
+  Qwen pour Claude\machine.ps1 relève la carte graphique (NVIDIA, AMD, Intel : registre de Windows, nvidia-smi
+  si présent), la RAM et les cœurs, à chaque démarrage du hub (Données\machine.json). En découlent : la version
+  de llama.cpp (CUDA 12.4, Vulkan ou processeur seul), les cœurs et la mémoire de cache du serveur, la mesure
+  de la carte graphique dans le hub et le Labo, et le modèle conseillé. Les deux Qwen4 35B gardent leurs
+  réglages faits à la main sur une machine comme celle-ci (NVIDIA 8 à 12 Go, 64 Go de RAM ou plus) ; ailleurs
+  ils sont réglés automatiquement (--fit), comme les autres modèles. Contexte 64k ajouté pour les petites
+  machines. Les cartes Atelier Agent et Claude Desktop, et le banc de vitesse, n'apparaissent que s'ils servent.
+
+Installateur (pour un autre PC)
+  Installateur\construire.ps1 fabrique Installateur\sortie\Installer Hub IA.exe (IExpress de Windows,
+  sans droits administrateur) à partir des fichiers suivis par git : le programme seulement, jamais Données,
+  les réglages, les conversations ni l'Atelier ; il refuse de construire s'il trouve un nom ou un chemin
+  personnel. L'exe ouvre un assistant (install.ps1) : ce PC et son verdict, dossier (par défaut
+  %LOCALAPPDATA%\HUB IA), premier modèle conseillé selon la machine (Qwen3 4B à Qwen4 35B, ou aucun),
+  raccourcis, Claude Code. Puis travail.ps1 télécharge et vérifie (SHA-256) Python 3.12 embarqué
+  (Données\Python), llama.cpp pour la carte graphique (maj-llama.ps1 -Action Premiere), Claude Code (commande
+  officielle) et le modèle (reprise si la connexion coupe) ; réglages prudents (permissions « Demander »).
+  Désinstallation : Paramètres > Applications (desinstaller.ps1, demande s'il faut garder modèles et
+  conversations). Essai sans rien toucher : install.ps1 -Essai <dossier> [-Auto -Modele <clé>|aucun],
+  install.ps1 -Capture <dossier> (une image par page). L'exe n'est pas signé : SmartScreen avertit
+  (« Informations complémentaires » > « Exécuter quand même »).
+
+Contenu du dossier
+  Hub IA.lnk               le hub (glisser un dossier de projet dessus le choisit)
+  Qwen pour Claude\        scripts du serveur Qwen pour Claude Code (qwen-claude.ps1), le hub (qwen-lanceur.ps1, court,
+                           qui charge hub\*.ps1 : un fichier par thème, fenêtre en XAML), maj-llama.ps1, stats-usage.ps1
+                           Essai du hub sans toucher à rien : qwen-lanceur.ps1 -Test <dossier> (fenêtre hors écran,
+                           une image par onglet dans le dossier, puis fermeture).
+  Labo LLM\                le Labo LLM (Python, lancé par le hub ; mode d'emploi dans son LISEZ-MOI)
+  Tests\                   python Tests\lancer.py (rapide), --tout (avec l'interface, ~40 s)
+  Installateur\            l'installateur pour un autre PC (voir plus haut)
+  Atelier Agent\           le programme Atelier Agent
+  Sources Atelier Agent\   son code source (C#)
+  Données\GodotLocalAI\    modèles (HuggingFace), llama.cpp, journaux du serveur
+  Données\GodotMCP\        node.js + serveur MCP Godot (utilisés par l'Atelier)
+  Données\AtelierAgent\    données de l'Atelier (projets, historiques, rapports)
+  Données\Voix\            voix du tuto (Qwen3-TTS, licence Apache 2.0) : sert seulement à refaire la vidéo
+                           (Installateur\tuto\fabriquer.ps1) ; ~10 Go, supprimable
+  Données\LaboLLM\         résultats des tests du Labo (labo.db), réglages, journaux
+  Archives\                hors service : OpenCode et comparatif MoE (modèles supprimés), anciens lanceurs,
+                           installateurs llama.cpp, anciennes versions des scripts de Qwen pour Claude et
+                           journaux du banc de vitesse (Sauvegardes Qwen pour Claude)
+
+Historique des scripts : ce dossier est un dépôt git local. Données, Archives et Atelier Agent n'y sont pas.
+GitHub ne reçoit qu'une version publique, sans l'historique ni ce qui est propre à ce PC : python
+Installateur\publier.py, puis git push github. Pour voir les changements : git log dans HUB IA ; revenir en arrière sur un
+fichier : git checkout <version> -- <fichier>.
+Les tests rapides (~30 s) passent tout seuls avant chaque commit qui touche au programme, et l'annulent si l'un
+échoue (Tests\crochets\pre-commit ; activé par : git config core.hooksPath Tests/crochets).
+Banc agent : au moins 3 passages par réglage pour comparer (défaut de « Lancer le banc (nuit).ps1 », -Modele q4 pour
+Qwen4 officiel). Le rapport refuse de désigner un gagnant en dessous, ou si l'écart est dans le bruit.
+
+Important : Windows retrouve Données\GodotLocalAI, GodotMCP et AtelierAgent par des jonctions dans
+%LOCALAPPDATA% (Programs\GodotLocalAI, Programs\GodotMCP, AtelierAgent). Ne renommez pas et ne déplacez pas
+"HUB IA" ni "Données" sans refaire ces jonctions.

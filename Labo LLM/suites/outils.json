@@ -1,0 +1,248 @@
+{
+ "id": "outils",
+ "name": "Appels d'outils",
+ "icon": "🛠️",
+ "description": "Le modèle choisit-il le bon outil avec les bons arguments (format OpenAI tools) ?",
+ "max_tokens": 512,
+ "tools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "meteo",
+    "description": "Donne la météo actuelle d'une ville",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "ville": {
+       "type": "string"
+      },
+      "unite": {
+       "type": "string",
+       "enum": [
+        "celsius",
+        "fahrenheit"
+       ]
+      }
+     },
+     "required": [
+      "ville"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "calculer",
+    "description": "Évalue une expression mathématique",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "expression": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "expression"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "envoyer_email",
+    "description": "Envoie un e-mail",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "destinataire": {
+       "type": "string"
+      },
+      "sujet": {
+       "type": "string"
+      },
+      "corps": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "destinataire",
+      "sujet",
+      "corps"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "convertir_devise",
+    "description": "Convertit un montant d'une devise vers une autre (codes ISO comme EUR, USD)",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "montant": {
+       "type": "number"
+      },
+      "de": {
+       "type": "string"
+      },
+      "vers": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "montant",
+      "de",
+      "vers"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "rechercher_fichiers",
+    "description": "Recherche des fichiers sur l'ordinateur par motif",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "motif": {
+       "type": "string"
+      },
+      "dossier": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "motif"
+     ]
+    }
+   }
+  }
+ ],
+ "tests": [
+  {
+   "id": "t01",
+   "title": "Météo simple",
+   "prompt": "Quel temps fait-il à Lyon en ce moment ?",
+   "eval": {
+    "type": "tool",
+    "name": "meteo",
+    "args": {
+     "ville": {
+      "re": "lyon"
+     }
+    }
+   }
+  },
+  {
+   "id": "t02",
+   "title": "Calcul",
+   "prompt": "Combien font 1234 multiplié par 5678 ? Utilise l'outil de calcul.",
+   "eval": {
+    "type": "tool",
+    "name": "calculer",
+    "args": {
+     "expression": {
+      "re": "1234.*5678|5678.*1234"
+     }
+    }
+   }
+  },
+  {
+   "id": "t03",
+   "title": "Conversion",
+   "prompt": "Convertis 50 euros en dollars américains.",
+   "eval": {
+    "type": "tool",
+    "name": "convertir_devise",
+    "args": {
+     "montant": 50,
+     "de": {
+      "re": "eur"
+     },
+     "vers": {
+      "re": "usd|dollar"
+     }
+    }
+   }
+  },
+  {
+   "id": "t04",
+   "title": "E-mail",
+   "prompt": "Envoie un e-mail à paul@example.com avec pour sujet « Réunion » pour lui dire que la réunion est déplacée à 15 h.",
+   "eval": {
+    "type": "tool",
+    "name": "envoyer_email",
+    "args": {
+     "destinataire": "paul@example.com",
+     "sujet": {
+      "re": "r[ée]union"
+     },
+     "corps": {
+      "re": "15"
+     }
+    }
+   }
+  },
+  {
+   "id": "t05",
+   "title": "Pas d'outil",
+   "prompt": "Bonjour ! Comment vas-tu aujourd'hui ?",
+   "eval": {
+    "type": "no_tool"
+   }
+  },
+  {
+   "id": "t06",
+   "title": "Argument optionnel",
+   "prompt": "Quelle est la météo à Paris, en degrés Fahrenheit s'il te plaît ?",
+   "eval": {
+    "type": "tool",
+    "name": "meteo",
+    "args": {
+     "ville": {
+      "re": "paris"
+     },
+     "unite": "fahrenheit"
+    }
+   }
+  },
+  {
+   "id": "t07",
+   "title": "Recherche de fichiers",
+   "prompt": "Trouve tous les fichiers PDF dans mon dossier Documents.",
+   "eval": {
+    "type": "tool",
+    "name": "rechercher_fichiers",
+    "args": {
+     "motif": {
+      "re": "pdf"
+     },
+     "dossier": {
+      "re": "document"
+     }
+    }
+   }
+  },
+  {
+   "id": "t08",
+   "title": "Question générale",
+   "prompt": "Qui a écrit « Le Petit Prince » ?",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "no_tool"
+     },
+     {
+      "type": "contains",
+      "value": "saint-exupery"
+     }
+    ]
+   }
+  }
+ ]
+}

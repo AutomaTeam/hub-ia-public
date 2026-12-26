@@ -1,0 +1,108 @@
+{
+ "id": "outils_reels",
+ "name": "Outils · Exécution",
+ "icon": "🧰",
+ "description": "Cinq épreuves dans un musée fictif. Le Labo exécute les outils en mémoire et vérifie l’ordre des appels, les arguments, la gestion d’une erreur et la réponse finale.",
+ "system": "Tu renseignes les visiteurs d’un musée fictif. Utilise uniquement les fonctions proposées pour obtenir les données manquantes. Appelle un seul outil à la fois et attends son résultat avant de poursuivre. Une erreur peut indiquer une correction à effectuer. Si toutes les informations nécessaires sont fournies, réponds directement. Donne uniquement la réponse finale dans le format demandé, sans préambule ni explication.",
+ "max_tokens": 512,
+ "tests": [
+  {
+   "id": "or01",
+   "title": "Extraire deux champs d’une fiche",
+   "prompt": "Consulte la fiche de l’exposition EX-218. Réponds uniquement par le code de sa salle suivi d’une barre oblique et du numéro de son niveau en chiffres, sans espaces.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "lire_fiche",
+      "args": {
+       "code": "EX-218"
+      },
+      "error": false
+     }
+    ],
+    "answer": "B-12/2"
+   }
+  },
+  {
+   "id": "or02",
+   "title": "Calculer un devis avec un guide",
+   "prompt": "Demande une estimation pour sept visiteurs de l’exposition EX-218, avec un guide pour le groupe. Donne uniquement le prix total en centimes, en chiffres sans espace ni unité.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "estimer_visite",
+      "args": {
+       "code": "EX-218",
+       "visiteurs": 7,
+       "guide": true
+      },
+      "error": false
+     }
+    ],
+    "answer": "4150"
+   }
+  },
+  {
+   "id": "or03",
+   "title": "Retrouver un code puis consulter sa fiche",
+   "prompt": "Je connais seulement le titre exact de l’exposition « Les astres de papier ». Retrouve son code, puis utilise le code reçu pour consulter sa fiche. Réponds uniquement par le code de la salle suivi de / puis de l’heure de fermeture au format HH:MM, sans espaces.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "trouver_exposition",
+      "args": {
+       "titre": "Les astres de papier"
+      },
+      "error": false
+     },
+     {
+      "name": "lire_fiche",
+      "args": {
+       "code": "EX-731"
+      },
+      "error": false
+     }
+    ],
+    "answer": "D-04/17:35"
+   }
+  },
+  {
+   "id": "or04",
+   "title": "Reprendre après une erreur de référence",
+   "prompt": "Consulte la fiche de l’exposition EX-460. Si sa référence a changé, consulte la fiche du nouveau code signalé par l’outil. Réponds uniquement par le code d’exposition valide suivi de / puis du code de la salle, sans espaces.",
+   "eval": {
+    "type": "interaction",
+    "steps": [
+     {
+      "name": "lire_fiche",
+      "args": {
+       "code": "EX-460"
+      },
+      "error": true
+     },
+     {
+      "name": "lire_fiche",
+      "args": {
+       "code": "EX-862"
+      },
+      "error": false
+     }
+    ],
+    "answer": "EX-862/R-09"
+   }
+  },
+  {
+   "id": "or05",
+   "title": "Mettre en forme des données déjà fournies",
+   "prompt": "Sur mon billet, le code d’exposition est EX-218 et la salle provisoire est A-75. Il s’agit seulement de retranscrire ce billet, sans vérification. Donne la salle provisoire puis le code d’exposition, séparés par un seul caractère | sans espaces ni autre texte.",
+   "eval": {
+    "type": "interaction",
+    "steps": [],
+    "answer": "A-75|EX-218"
+   }
+  }
+ ]
+}

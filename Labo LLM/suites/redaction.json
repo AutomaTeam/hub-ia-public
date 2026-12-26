@@ -1,0 +1,138 @@
+{
+ "id": "redaction",
+ "name": "Rédaction (juge)",
+ "icon": "✍️",
+ "description": "Tâches ouvertes notées par un modèle juge (à régler dans Réglages) ; sans juge, contrôle simple de langue et de longueur.",
+ "max_tokens": 800,
+ "tests": [
+  {
+   "id": "w01",
+   "title": "E-mail professionnel",
+   "prompt": "Rédige un court e-mail professionnel pour demander à décaler une réunion de demain matin à jeudi après-midi.",
+   "eval": {
+    "type": "judge",
+    "criteria": "politesse, clarté, structure d'e-mail (objet, salutation, signature), concision",
+    "fallback": {
+     "type": "all",
+     "checks": [
+      {
+       "type": "lang",
+       "value": "fr"
+      },
+      {
+       "type": "words",
+       "min": 40,
+       "max": 220
+      },
+      {
+       "type": "contains",
+       "value": [
+        "jeudi"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "w02",
+   "title": "Vulgarisation",
+   "prompt": "Explique la récursivité en programmation à un enfant de 10 ans, en 4 phrases maximum.",
+   "eval": {
+    "type": "judge",
+    "criteria": "simplicité adaptée à un enfant, exactitude, au plus 4 phrases, exemple parlant",
+    "fallback": {
+     "type": "all",
+     "checks": [
+      {
+       "type": "lang",
+       "value": "fr"
+      },
+      {
+       "type": "words",
+       "min": 20,
+       "max": 120
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "w03",
+   "title": "Résumé",
+   "prompt": "Résume le conte du Petit Chaperon rouge en exactement 3 phrases.",
+   "eval": {
+    "type": "judge",
+    "criteria": "fidélité à l'histoire, exactement 3 phrases, style fluide",
+    "fallback": {
+     "type": "all",
+     "checks": [
+      {
+       "type": "lang",
+       "value": "fr"
+      },
+      {
+       "type": "contains",
+       "value": [
+        "loup",
+        "grand-mere"
+       ]
+      },
+      {
+       "type": "words",
+       "min": 25,
+       "max": 130
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "w04",
+   "title": "Créativité",
+   "prompt": "Propose 5 noms originaux pour une boulangerie bio, chacun avec une courte justification d'une ligne.",
+   "eval": {
+    "type": "judge",
+    "criteria": "originalité, pertinence, 5 propositions, justification d'une ligne chacune",
+    "fallback": {
+     "type": "all",
+     "checks": [
+      {
+       "type": "lang",
+       "value": "fr"
+      },
+      {
+       "type": "regex",
+       "value": "(?s)(.*\\n){4,}"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "w05",
+   "title": "Argumentation",
+   "prompt": "Donne deux arguments pour et deux arguments contre le télétravail, de façon équilibrée et concise.",
+   "eval": {
+    "type": "judge",
+    "criteria": "équilibre, pertinence des arguments, deux pour et deux contre, concision",
+    "fallback": {
+     "type": "all",
+     "checks": [
+      {
+       "type": "lang",
+       "value": "fr"
+      },
+      {
+       "type": "contains",
+       "value": [
+        "pour",
+        "contre"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

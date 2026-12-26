@@ -1,0 +1,19 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Web.Script.Serialization;
+class NotebookCheck {
+ static int Main(string[] args) {
+  var book=new TaskNotebook(args[0],"Créer un menu","Orchestration",Console.WriteLine,args[0]);
+  book.Record("Planification","Début de phase","");
+  book.Record("Réalisation","replace_text · menu.gd","Fragment remplacé.");
+  book.Record("Réalisation","run_command · test","Code de sortie : 1");
+  book.Record("Vérification","read_file · menu.gd","Lecture effectuée");
+  var evidence=book.Evidence();
+  if(!evidence.Contains("menu.gd") || !evidence.Contains("Code de sortie : 1") || evidence.Contains("read_file"))return 1;
+  book.Finish("Conclue","Vérification terminée.");
+  var saved=new JavaScriptSerializer().Deserialize<TaskNotebook.Summary>(File.ReadAllText(Directory.GetFiles(args[0],"*.json").Single()));
+  if(saved.State != "Conclue" || saved.Steps.Count != 4 || saved.Conclusion!="Vérification terminée.")return 2;
+  Console.WriteLine("Journal persistant et preuves transmises : OK");return 0;
+ }
+}

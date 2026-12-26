@@ -1,0 +1,37 @@
+/* Bac à sable. Le cadre et le clavier iOS restent gérés par hub.css. */
+.sandbox-vision { color:var(--muted); line-height:1.45 }
+.sandbox-vision.active { color:var(--accent2) }
+.sandbox-vision.active::before { content:""; display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:currentColor }
+.sandbox-input { display:flex; align-items:stretch; gap:8px; min-width:0 }
+.sandbox-compose { min-width:0 }
+#p-in { flex:1; min-width:0; width:0; min-height:52px; max-height:150px; max-height:max(52px,min(150px,25dvh)); padding:9px 10px }
+#p-photo { align-self:center; width:44px; height:44px; flex:none; padding:0; color:var(--accent); background:var(--panel2) }
+#p-image-note { margin:0 0 8px; line-height:1.35 }
+#p-images:not(:empty) { display:flex; gap:8px; overflow-x:auto; padding:3px 2px 6px }
+#p-images > div { position:relative; flex:none }
+#p-images button, .sandbox-history button { padding:0; border-radius:11px; vertical-align:top; overflow:hidden }
+#p-images img, .sandbox-history img { display:block; object-fit:cover; width:96px; height:64px }
+#p-images button + button { position:absolute; top:0; right:0; width:34px; min-height:34px; color:white; background:#101316db; border-color:#FFFFFF30 }
+#p-images .symbol { width:17px }
+.sandbox-history { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px }
+.sandbox-history img { width:96px; height:76px }
+.sandbox-preview { display:block; width:100%; max-height:65dvh; object-fit:contain; margin-inline:auto }
+@media (max-width:760px), (pointer:coarse) and (max-height:520px) {
+  .sandbox-input { gap:6px }
+  #p-images button + button { width:44px; min-height:44px }
+  #p-images img { width:96px; height:64px }
+  #p-send { padding:7px 10px }
+  #p-chat .empty { padding:20px 10px }
+  .typing #p-in { min-height:46px; height:46px }
+  .typing #p-image-note { margin-bottom:4px }
+  .typing #p-images img { height:44px }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .typing .sandbox-compose:has(#p-images:not(:empty)) {
+    display:grid; grid-template-columns:minmax(0,35%) minmax(0,1fr); align-items:center; column-gap:6px
+  }
+  .typing .sandbox-compose:has(#p-images:not(:empty)) #p-image-note { grid-column:1/-1; grid-row:2; margin:2px 0 0 }
+  .typing #p-images img { height:42px }
+  .typing #p-images:not(:empty) { padding-block:0 2px }
+  .typing #p-image-note { font-size:11px }
+}

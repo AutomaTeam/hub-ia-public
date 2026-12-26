@@ -1,0 +1,9 @@
+{
+ "titre": "File de téléchargements : doublons, blocages, annulations",
+ "categorie": "concurrence",
+ "limite_min": 40,
+ "tests_caches_min": 13,
+ "evaluation": {"commande": ["python", "-B", "{outils}/banc_unittest.py", "{eval}", "tests"], "timeout": 300},
+ "portee": ["telechargements/*", "tests/*", "README.md", ".gitignore"],
+ "consigne": "La file de téléchargements (telechargements/file.py, utilisée par le mode hors ligne de VIDEOTHEQUE) a plusieurs problèmes signalés par les utilisateurs :\n- parfois le même épisode est téléchargé deux fois quand on clique vite plusieurs fois ;\n- parfois plus de téléchargements que la limite tournent en même temps ;\n- quand on annule un téléchargement en cours, l'appli se fige (attendre() ne rend jamais la main) et le téléchargement continue en fond ;\n- une coupure réseau fait échouer le téléchargement tout de suite, sans nouvel essai ;\n- relancer un téléchargement annulé ou en erreur ne fait rien.\n\nLe contrat attendu est décrit en tête du fichier : respecte-le entièrement. Corrige le module pour qu'il soit sûr quand il est utilisé depuis plusieurs fils en même temps. Ajoute des tests qui reproduisent chacun de ces problèmes (en évitant les tests qui passent ou échouent au hasard), puis lance tous les tests : python -B -m unittest discover -s tests -p \"test_*.py\" -v\n\nPython standard uniquement. Quand c'est fini, résume ce que tu as fait."
+}

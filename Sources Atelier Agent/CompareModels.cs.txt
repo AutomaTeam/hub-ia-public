@@ -1,0 +1,23 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+class CompareModels {
+ static int Main(string[] args) {
+  using(var token=new CancellationTokenSource(TimeSpan.FromHours(4)))
+  using(var hub=new ModelHub())
+  using(var runs=new Campaign()) {
+   var select=hub.Files(args[0],token.Token).GetAwaiter().GetResult().First(m=>m.Name.IndexOf("Q4_K_M",StringComparison.OrdinalIgnoreCase)>=0);
+   var cases=new[]{"Débit","MCP Godot","GDScript","Unreal C++","Gros projet","Dialogue adulte","Contexte 128k"};
+   string batch=null;
+   runs.Run(hub,new[]{select},cases,131072,args[1],
+    state=>Console.WriteLine(DateTimeOffset.Now.ToString("HH:mm:ss")+" "+state),
+    row=>{
+      batch=row.Batch;
+      Console.WriteLine("RESULT | "+row.Batch+" | "+row.Test+" | "+row.Outcome+" | "+row.Input+" | "+row.Rate+" | "+row.Seconds+" | "+row.Notes);
+      File.AppendAllText(args[2],new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(row)+Environment.NewLine);
+    }, token.Token,true).GetAwaiter().GetResult();
+   return runs.History().Any(row=>row.Batch==batch && row.Test=="Contexte 128k" && row.Outcome=="OK") ? 0 : 2;
+  }
+ }
+}

@@ -1,0 +1,114 @@
+/* Bibliothèque et transferts. Le défilement et les marges iOS restent gérés par #main. */
+.library .head .row, .library .lib-actions, .library .lib-select { gap: 7px }
+.library .lib-add { color:#16191C; background:var(--accent); font-weight:600 }
+.library .lib-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch }
+.library .lib-search { position:relative; flex:1 1 235px; min-width:0 }
+.library .lib-search .symbol { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--dim); width:18px; pointer-events:none }
+.library .lib-search input { padding-left:39px; width:100%; height:100% }
+.library .lib-tools select { min-width:0; max-width:100% }
+.library .lib-select { padding:9px 0; background:var(--bg); margin-bottom:4px; font-size:13px }
+.library .lib-select:has(#l-test:enabled) { position:sticky; top:0; z-index:1; box-shadow:0 6px 12px -8px #000 }
+.library .lib-select .chk { flex:1; color:var(--muted); line-height:1.28 }
+.library .lib-select input { margin:0 }
+.library #l-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,328px),1fr)); gap:13px }
+.library .modelcard { display:flex; flex-direction:column; padding:14px 15px; gap:11px }
+.library .modelcard.selected { background:#262C31; border-color:var(--accent); box-shadow:inset 0 0 0 1px #C6CED435 }
+.library .modelcard .title { font-size:15px; display:flex; align-items:center; gap:10px; cursor:pointer; padding:5px 0; line-height:1.32; overflow:visible }
+.library .l-sel { margin:0; cursor:pointer }
+.library .lib-title, .library .lib-specs { display:flex; justify-content:space-between; align-items:center; gap:8px }
+.library .lib-title { margin:-5px -5px -3px 0 }
+.library .lib-star { flex:none; width:36px; height:36px; padding:0; color:var(--dim) }
+.library .lib-star[aria-pressed=true], #l-stars[aria-pressed=true] { color:#E0B15A; background:#E0B15A14 }
+.library button[aria-pressed=true] svg { fill:currentColor }
+.library .lib-specs { flex-wrap:wrap; gap:4px }
+.library .srvbox { cursor:default; padding:0 10px }
+.library .srvbox summary { display:flex; align-items:center; gap:7px; padding:7px 0; font-size:13px }
+.library .srvbox summary::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin-left:auto }
+.library .srvbox[open] { padding-bottom:8px }
+.library .srvbox[open] summary::after { transform:rotate(225deg) }
+.library .srvbox summary::-webkit-details-marker { display:none }
+.library .lib-actions { margin-top:auto; padding-top:10px; border-top:1px solid var(--line) }
+.library .lib-actions .symbol, .library .srvbox .symbol { width:17px; height:17px }
+.library .lib-actions .danger { color:var(--bad); padding:6px }
+.library .lib-actions .ghost:not(.danger) { padding-inline:4px }
+.library .modelcard .pill { white-space:normal; overflow-wrap:anywhere; max-width:100% }
+.library .lib-empty { margin:16px auto; padding:32px 16px }
+.library .lib-empty .symbol { margin:0 auto 12px; color:var(--accent); width:30px; height:30px }
+.library .lib-empty h2 { color:var(--text); margin-bottom:6px }
+.library .lib-empty p { margin:4px 0 14px }
+.library .lib-empty p:empty { display:none }
+.library #d-list { margin-top:14px; gap:12px }
+.library .dl-card { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.library .dl-card[data-active=true] { border-color:#C6CED4; background:linear-gradient(120deg,#262C31,var(--panel)) }
+.library .dl-card .row { gap:7px 13px }
+.library .dl-card h2 { margin:0; flex:1; min-width:140px }
+.library .dl-card .progress i { background:var(--dim) }
+.library .dl-card[data-active=true] .progress i { background:linear-gradient(90deg,var(--accent),var(--accent2)) }
+.library .dl-card .dl-percent { color:var(--text); font-weight:600; min-width:46px; text-align:right }
+.library .dl-file { display:flex; flex-wrap:wrap; gap:4px; justify-content:space-between; padding:9px 0; border-top:1px solid var(--line) }
+.library .dl-file .mono { flex:1 1 220px; min-width:0 }
+.library .dl-card summary { padding:6px 0 }
+.library .dl-card .dl-foot { display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-top:1px solid var(--line); padding-top:9px }
+.library .dl-card .dl-foot details { flex:1 0 auto; min-width:0 }
+.library .dl-card .dl-foot .row { gap:6px }
+@media (max-width:760px), (pointer:coarse) and (max-height:520px) {
+  .library .head .row { width:100% }
+  .library .head .lib-add { margin-left:auto }
+  .library .lib-tools { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:7px }
+  .library .lib-search { grid-column:1/-1 }
+  .library #l-tools { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .library #l-tools .lib-search { grid-column:span 5 }
+  .library #l-stars { font-size:0; gap:0; padding:0 }
+  .library #l-tools select { grid-column:span 3 }
+  .library .lib-select label { min-height:44px }
+  .library #l-clear { max-width:92px; padding:2px }
+  .library .lib-star, .library button[data-act=del] { width:44px; height:44px }
+  .library .modelcard .title, .library .srvbox summary, .library .dl-card summary { min-height:44px }
+  .library .modelcard { gap:9px; padding:12px }
+  .library .lib-actions button { padding:5px 8px }
+  .library #d-filter { grid-column:1/-1 }
+  .library .dl-card .dl-foot .row, .library .dl-card .dl-foot details { width:100% }
+  .library .dl-card .dl-foot button { flex:auto }
+  .library .dl-card summary { padding:11px 0 }
+}
+@media (max-height:480px) { .library .lib-select:has(#l-test:enabled) { position:static } }
+@media (max-width:370px) { .library .lib-actions button:not(.danger) .symbol { display:none } }
+
+.library .dl-card .dl-foot details[open] { flex-basis:100% }
+.library .lib-tools select { appearance:none; padding-right:25px; background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23bac3d9' stroke-width='1.7'/%3E%3C/svg%3E") right 10px center / 10px no-repeat }
+@media (min-width:620px) and (max-height:520px) {
+  .library .head .row { width:auto }
+  .library #l-tools { grid-template-columns:minmax(0,1fr) 44px minmax(0,.65fr) minmax(0,.65fr) }
+  .library #l-tools .lib-search, .library #l-tools select, .library #d-tools > * { grid-column:auto }
+  .library .lib-select { padding:4px 0 }
+}
+
+/* Conversation Qwen. L'interrupteur complet est une cible tactile. */
+.library .lib-caps { cursor:default; display:grid; gap:7px; grid-template-columns:minmax(0,1fr) }
+.library .lib-cap-info summary { width:fit-content; color:var(--muted); font-weight:550; font-size:12px; padding:6px 0; margin:-5px 0 }
+.library .lib-cap-notes { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; color:var(--dim); font-size:12px }
+.library .lib-cap-info .lib-cap-notes { margin-top:7px }
+.library .lib-cap-notes b { font-weight:550; color:var(--muted) }
+.library .lib-switches { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+.library .lib-switch { min-width:0; justify-content:space-between; padding:6px 10px; text-align:left; font-size:13px;
+  min-height:48px; gap:4px; font-weight:550; line-height:1.35; background:var(--bg2); border-color:var(--line2) }
+.library .lib-switch small { display:block; font-size:11.5px; font-weight:400; color:var(--muted) }
+.library .lib-switch i { display:flex; align-items:center; flex:none; width:33px; height:19px; padding:3px; border-radius:20px; background:#3A4249 }
+.library .lib-switch i::after { content:""; width:13px; height:13px; border-radius:50%; background:var(--text); transition:transform .16s ease }
+.library .lib-switch[aria-checked=true] { border-color:#6FD6BB65; background:#6FD6BB0b }
+.library .lib-switch[aria-checked=true] small { color:var(--accent2) }
+.library .lib-switch[aria-checked=true] i { background:var(--accent2) }
+.library .lib-switch[aria-checked=true] i::after { transform:translateX(14px); background:#20252A }
+.library .lib-switch:disabled { background:transparent; color:var(--dim); opacity:1; border-style:dashed }
+.library .lib-switch:disabled small { color:var(--dim) }
+.library .lib-switch:disabled i { opacity:.4 }
+.library .lib-switch[aria-disabled=true] { cursor:wait }
+.library .lib-switch[aria-busy=true] { opacity:.65 }
+.library .lib-switch:enabled:hover { border-color:var(--accent) }
+@media (max-width:370px) {
+  .library .lib-switch { padding-inline:6px; font-size:12.5px }
+  .library .lib-switch small { font-size:11px }
+}
+@media (pointer:coarse) {
+  .library .lib-cap-info summary { padding:12px 0; margin:-9px 0 -7px }
+}

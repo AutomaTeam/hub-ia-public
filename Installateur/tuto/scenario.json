@@ -1,0 +1,51 @@
+{
+  "note": "Tuto du Hub IA. « dit » est lu par la voix, « ecrit » s'affiche mot par mot (*mot* = en couleur). entree : vive = la fenêtre file sur le côté, avec le nom du chapitre en grand.",
+  "tempo": 0.5,
+  "voix": "homme",
+  "scenes": [
+    { "id": "accroche", "chapitre": "Bienvenue", "entree": "noir", "phrases": [
+      { "dit": "Ton PC.", "ecrit": "Ton PC." },
+      { "dit": "Tes dossiers.", "ecrit": "Tes dossiers." },
+      { "dit": "Et une IA, qui travaille avec toi.", "ecrit": "Une IA|qui travaille *avec toi*." },
+      { "dit": "Voici le Hub IA.", "ecrit": "Hub IA" } ] },
+    { "id": "accueil", "chapitre": "L'écran", "entree": "ouverture", "phrases": [
+      { "dit": "À gauche, tes discussions.", "ecrit": "À gauche, *tes discussions*." },
+      { "dit": "Au centre, ton travail.", "ecrit": "Au centre, *ton travail*." } ] },
+    { "id": "projet", "chapitre": "Choisir un projet", "entree": "", "phrases": [
+      { "dit": "D'abord, choisis un dossier.", "ecrit": "Choisis *un dossier*." },
+      { "dit": "Ce sera ton projet.", "ecrit": "Ce sera *ton projet*." } ] },
+    { "id": "ecrire", "chapitre": "Écrire sa demande", "entree": "", "phrases": [
+      { "dit": "Écris ce que tu veux, avec tes mots.", "ecrit": "Écris ce que tu veux, *avec tes mots*." },
+      { "dit": "Entrée. C'est parti !", "ecrit": "Entrée. *C'est parti !*" } ] },
+    { "id": "travail", "chapitre": "La suivre", "entree": "", "phrases": [
+      { "dit": "Elle lit tes fichiers, elle réfléchit.", "ecrit": "Elle lit tes fichiers, elle *réfléchit*." },
+      { "dit": "Et toi, tu vois tout, étape par étape.", "ecrit": "Tu vois tout, *étape par étape*." } ] },
+    { "id": "autoriser", "chapitre": "Autoriser ou refuser", "entree": "", "phrases": [
+      { "dit": "Elle veut modifier un fichier ?", "ecrit": "Elle veut modifier un fichier ?" },
+      { "dit": "Elle te demande d'abord.", "ecrit": "Elle te *demande d'abord*." },
+      { "dit": "Tu autorises, ou tu refuses.", "ecrit": "Tu *autorises*, ou tu refuses." } ] },
+    { "id": "resultat", "chapitre": "Le résultat", "entree": "", "phrases": [
+      { "dit": "Et voilà, c'est fait !", "ecrit": "Et voilà, *c'est fait !*" },
+      { "dit": "Elle t'explique tout. Toi, tu vérifies.", "ecrit": "Elle t'explique tout. Toi, *tu vérifies*." } ] },
+    { "id": "liberte", "chapitre": "Régler sa liberté", "titre": "Sa liberté", "entree": "vive", "phrases": [
+      { "dit": "C'est toi qui règles sa liberté.", "ecrit": "C'est *toi* qui règles sa liberté." },
+      { "dit": "Auto : elle avance seule.", "ecrit": "*Auto* : elle avance seule." },
+      { "dit": "Demander : elle attend ton accord.", "ecrit": "*Demander* : elle attend ton accord." },
+      { "dit": "Plan : elle propose, sans toucher à rien.", "ecrit": "*Plan* : elle propose, sans toucher à rien." } ] },
+    { "id": "modele", "chapitre": "Changer de modèle", "titre": "Son cerveau", "entree": "vive", "phrases": [
+      { "dit": "Envie d'un autre modèle ?", "ecrit": "Envie d'un *autre modèle* ?" },
+      { "dit": "Le Hub te propose ceux qui conviennent à ton PC, et il les télécharge.", "ecrit": "Le Hub propose ceux qui conviennent *à ton PC*." } ] },
+    { "id": "rapide", "chapitre": "Aller plus vite", "entree": "", "phrases": [
+      { "dit": "Une question simple ? Passe en Rapide.", "ecrit": "Une question simple ? Passe en *Rapide*." } ] },
+    { "id": "chercher", "chapitre": "Tout retrouver", "titre": "Tout retrouver", "entree": "vive", "phrases": [
+      { "dit": "Un réglage à retrouver ?", "ecrit": "Un réglage à retrouver ?" },
+      { "dit": "Contrôle K, un mot, et c'est là.", "ecrit": "*Ctrl + K*, un mot, et c'est là." } ] },
+    { "id": "carte", "chapitre": "Libérer la carte graphique", "titre": "Pleine puissance", "entree": "vive", "phrases": [
+      { "dit": "Un jeu ralentit tout ?", "ecrit": "Un jeu ralentit tout ?" },
+      { "dit": "Ferme-le d'ici, et libère ta carte graphique.", "ecrit": "Ferme-le d'ici, et *libère ta carte graphique*." } ] },
+    { "id": "fin", "chapitre": "À toi", "entree": "noir", "phrases": [
+      { "dit": "Commence petit.", "ecrit": "Commence *petit*." },
+      { "dit": "Vérifie toujours le résultat.", "ecrit": "Vérifie *toujours*." },
+      { "dit": "Et maintenant, à toi de jouer !", "ecrit": "À toi *de jouer*." } ] }
+  ]
+}

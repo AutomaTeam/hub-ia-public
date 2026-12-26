@@ -1,0 +1,99 @@
+{
+ "id": "expert_connaissances",
+ "name": "Expert · Connaissances",
+ "icon": "🔭",
+ "description": "Neuf problèmes qui croisent les disciplines, de la physique stellaire à la chronologie. Les données numériques nécessaires sont fournies.",
+ "max_tokens": 512,
+ "tests": [
+  {
+   "id": "ek01",
+   "title": "Deux exoplanètes, deux étoiles",
+   "prompt": "Deux planètes de masse négligeable suivent chacune une orbite circulaire autour de leur propre étoile. L’étoile B a deux fois la masse et deux fois le rayon de l’étoile A. Sa température effective vaut les trois quarts de celle de A. La période orbitale de la planète B vaut deux fois celle de la planète A. Les étoiles rayonnent comme des corps noirs. Quel est le rapport du flux énergétique total reçu par unité de surface perpendiculaire aux rayons sur l’orbite B à celui reçu sur l’orbite A ?\n\nDonne uniquement la fraction irréductible sous la forme a/b.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?81\\s*/\\s*256\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "ek02",
+   "title": "L’objet virtuel du second verre",
+   "prompt": "La lumière se propage de gauche à droite dans l’air. Une lentille mince convergente de focale 12 cm est en x = 0. Une lentille mince divergente de focale −18 cm est en x = 24 cm. Un objet vertical de hauteur 5 mm, pointant vers le haut, est en x = −18 cm. En optique paraxiale, quelle est l’abscisse de l’image finale en cm et sa hauteur algébrique en mm, positive si elle pointe vers le haut ?\n\nÉcris uniquement les deux entiers dans cet ordre, séparés par un espace, sans unités. Utilise le signe - pour une valeur négative.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?60\\s+-30\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "ek03",
+   "title": "Titrage à deux équivalences",
+   "prompt": "Un échantillon de 3,200 g contient du carbonate de sodium anhydre, de l’hydrogénocarbonate de sodium et un composé soluble inerte. On dissout le tout dans l’eau et on ajuste à 200,0 mL. Sur une prise de 20,0 mL, il faut 12,0 mL de HCl à 0,100 mol/L pour convertir tout le carbonate en hydrogénocarbonate. Il faut au total 31,0 mL du même acide depuis le début pour atteindre la seconde équivalence. Les masses molaires respectives des deux sels sont 106 et 84 g/mol. Quelle masse de composé inerte, en mg, contenait l’échantillon initial ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?1340\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "ek04",
+   "title": "Le cycle rectangulaire",
+   "prompt": "Un gaz parfait monoatomique parcourt le cycle A → B → C → D → A. Dans le plan (volume en litres, pression en kPa), les sommets sont A(2, 100), B(2, 300), C(6, 300), D(6, 100). Chaque étape est un segment quasi statique et seul le travail de pression intervient. Quel est le rendement thermique du cycle, défini par le travail net fourni divisé par la somme des chaleurs reçues lors des étapes où le gaz absorbe de la chaleur ?\n\nDonne uniquement la fraction irréductible sous la forme a/b.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?2\\s*/\\s*9\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "ek05",
+   "title": "Le capteur et les blocs mémoire",
+   "prompt": "Un capteur monochrome fournit 641 colonnes et 513 lignes de pixels. Chaque pixel est codé sur 10 bits. Les pixels d’une ligne sont empaquetés bit à bit sans espacement. Chaque ligne complète est ensuite prolongée jusqu’au plus petit multiple de 64 octets suffisant, et la suivante commence dans un nouveau bloc. Un en-tête unique de 192 octets précède les données. Un octet compte 8 bits. Combien d’octets le fichier occupe-t-il sans autre remplissage ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?427008\\.?$"
+   },
+   "max_tokens": 384
+  },
+  {
+   "id": "ek06",
+   "title": "Le calendrier des deux observatoires",
+   "prompt": "Deux observatoires utilisent chacun le temps solaire moyen local. Fixe l’origine au méridien de Greenwich, sans fuseaux ni heure d’été, avec un décalage positif vers l’est et négatif vers l’ouest. À la longitude 167°30′ est, il est 01 h 15 le 1er mars 2100. Quelles date et heure sont affichées au même instant à la longitude 162°45′ ouest ? Utilise le calendrier grégorien et une rotation solaire moyenne de 360° en 24 h.\n\nÉcris uniquement la date et l’heure au format AAAA-MM-JJ HH:MM, avec les zéros initiaux.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?2100-02-28\\s+03:14\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "ek07",
+   "title": "Sciences et empires",
+   "prompt": "Classe les événements suivants du plus ancien au plus récent. A = première publication des Principia de Newton. B = arrivée de Vasco de Gama à Calicut. C = publication par Einstein de sa théorie de la relativité restreinte. D = prise de Constantinople par les Ottomans. E = première publication du De revolutionibus de Copernic. F = parution du premier volume de l’Encyclopédie de Diderot et d’Alembert. G = signature des traités de Westphalie.\n\nDonne uniquement les sept lettres accolées dans l’ordre chronologique.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?DBEGAFC\\.?$"
+   },
+   "max_tokens": 384
+  },
+  {
+   "id": "ek08",
+   "title": "Signaux et interférences",
+   "prompt": "Dans une même résistance, trois tensions sinusoïdales de même fréquence se superposent. Leurs amplitudes crêtes sont respectivement 4, 3 et 2 volts et leurs phases fixes respectives sont 0°, 120° et 240°. Une quatrième tension sinusoïdale, d’amplitude crête 4 volts et de fréquence double, s’ajoute à la somme. On moyenne sur une période complète du signal fondamental. Par quel facteur la puissance moyenne dissipée dépasse-t-elle celle produite par une sinusoïde seule d’amplitude crête 1 volt dans la même résistance ?\n\nDonne uniquement l’entier, sans unité ni séparateur de milliers.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?19\\.?$"
+   },
+   "max_tokens": 512
+  },
+  {
+   "id": "ek09",
+   "title": "Un cristal et deux isotopes",
+   "prompt": "Un cristal ionique est formé uniquement de cations de charge +2 et d’anions de charge −1. Chaque ion possède autant d’électrons qu’un atome d’argon neutre, dont le numéro atomique est 18. Le nombre de masse de chaque cation est 44, celui de chaque anion est 37. Une maille conventionnelle contient exactement quatre fois la plus petite formule électriquement neutre de ce cristal. Combien de neutrons et combien d’électrons contient une telle maille ?\n\nDonne uniquement deux entiers séparés par un espace, d’abord le nombre de neutrons puis celui d’électrons.",
+   "eval": {
+    "type": "regex",
+    "value": "^(?:r[ée]ponse(?: finale)?\\s*[:=：]\\s*)?256\\s+216\\.?$"
+   },
+   "max_tokens": 384
+  }
+ ]
+}

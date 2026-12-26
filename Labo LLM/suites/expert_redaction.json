@@ -1,0 +1,221 @@
+{
+ "id": "expert_redaction",
+ "name": "Expert · Rédaction",
+ "icon": "✍️",
+ "version": 1,
+ "max_tokens": 384,
+ "system": "Produis seulement le texte demandé. Un mot avec une apostrophe ou un trait d’union compte pour un mot. Chaque nombre compte pour un mot. Un signe isolé ne compte pas.",
+ "description": "Réécriture, synthèse chiffrée et contraintes éditoriales vérifiables. Le style libre n’est pas noté.",
+ "tests": [
+  {
+   "id": "er01",
+   "title": "Rectificatif en deux lignes",
+   "prompt": "Un atelier annoncé jeudi 13 à 15 h, salle Iris, a finalement lieu le lendemain deux heures plus tôt, salle Jasmin. Rédige une annonce de 18 à 24 mots, exactement deux lignes. La première commence par « Atelier » et contient uniquement le nouveau calendrier, sous la forme « jour numéro à HH h ». La seconde commence par « Rendez-vous » et se termine par le nom de la nouvelle salle suivi d’un point. Aucune mention des anciennes informations.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "regex",
+      "value": "\\AAtelier\\b[^\\n]*\\nRendez-vous\\b[^\\n]*\\.\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "(?i)\\A[^\\n]*\\bvendredi 14 à 13 h\\b",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\nRendez-vous\\b[^\\n]*\\bJasmin\\.\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "(?is)\\A(?!.*\\b(?:jeudi|iris|15)\\b).+\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "words",
+      "min": 18,
+      "max": 24
+     }
+    ]
+   }
+  },
+  {
+   "id": "er02",
+   "title": "Réécriture sous contrainte",
+   "prompt": "Transforme « Les techniciennes ont classé les pièces. Puis elles ont pesé les boîtes. Enfin elles ont fermé la réserve. » en trois phrases passives au passé composé. Une seule ligne. Chaque phrase commence par l’objet devenu sujet, sans adverbe initial. Conserve les verbes et l’ordre. Le complément « par les techniciennes » figure seulement à la fin de la première phrase. Aucun autre ajout.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "regex",
+      "value": "\\ALes pièces ont été classées par les techniciennes\\.",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\. Les boîtes ont été pesées\\.",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\. La réserve a été fermée\\.\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\A[^.\\n]+\\. [^.\\n]+\\. [^.\\n]+\\.\\Z",
+      "ignorecase": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "er03",
+   "title": "Dépêche chiffrée",
+   "prompt": "En avril, le musée a compté 1 800 visites et 450 entrées gratuites. En mai, 2 160 visites dont 432 gratuites. Rédige deux phrases sur une seule ligne, de 22 à 32 mots en tout. Commence la première par « En mai, » et indique le total du mois en chiffres sans séparateur et la hausse relative des visites en pourcentage entier. Commence la seconde par « La part » et indique explicitement les deux pourcentages de gratuité, d’avril à mai, puis le recul en points. Utilise des chiffres et le signe %, sans abréger « points ».",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "regex",
+      "value": "\\AEn mai, [^.\\n]+\\. La part [^.\\n]+\\.\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\A[^.]*\\b2160\\b",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\A[^.]*\\b20\\s*%",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "La part [^.]*\\b25\\s*%[^.]*\\b20\\s*%",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "La part [^.]*\\b5 points\\b",
+      "ignorecase": false
+     },
+     {
+      "type": "words",
+      "min": 22,
+      "max": 32
+     }
+    ]
+   }
+  },
+  {
+   "id": "er04",
+   "title": "Acrostiche documentaire",
+   "prompt": "Écris une miniature en quatre lignes sur une gare au petit matin. Les initiales majuscules forment AUBE. Chaque ligne forme une phrase de six mots, point final et aucune autre ponctuation. Emploie successivement le mot exact quai en ligne 1, brume en ligne 2, train en ligne 3, lumière en ligne 4. Utilise seulement des lettres et des espaces simples avant le point.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "regex",
+      "value": "(?m)^(?=[^.\\n]*\\bquai\\b)A[^\\W\\d_]*(?: [^\\W\\d_]+){5}\\.$",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "(?m)^(?=[^.\\n]*\\bbrume\\b)U[^\\W\\d_]*(?: [^\\W\\d_]+){5}\\.$",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "(?m)^(?=[^.\\n]*\\btrain\\b)B[^\\W\\d_]*(?: [^\\W\\d_]+){5}\\.$",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "(?m)^(?=[^.\\n]*\\blumière\\b)E[^\\W\\d_]*(?: [^\\W\\d_]+){5}\\.$",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\AA[^\\n]*\\nU[^\\n]*\\nB[^\\n]*\\nE[^\\n]*\\Z",
+      "ignorecase": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "er05",
+   "title": "Dialogue à voix alternées",
+   "prompt": "Compose un dialogue en quatre lignes, sans narration. Alterne « Léa — » et « Sam — », Léa commence. Les deux questions de Léa se terminent par un point d’interrogation et les réponses de Sam par un point. La première question contient le mot exact départ et la seconde le mot exact arrivée. Sam indique d’abord le départ en chiffres à 23 h 45, puis l’heure d’arrivée après 95 minutes sous la forme HH h MM, avec la mention « le lendemain ». N’indique aucun autre horaire.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "regex",
+      "value": "\\ALéa — [^\\n?]+\\?\\nSam — [^\\n.]+\\.\\nLéa — [^\\n?]+\\?\\nSam — [^\\n.]+\\.\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\A[^\\n]*\\bdépart\\b[^\\n]*\\n[^\\n]*\\b23 h 45\\b",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\nLéa — [^\\n]*\\barrivée\\b[^\\n]*\\nSam — [^\\n]*\\b01 h 20\\b",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\nSam — [^\\n]*\\ble lendemain\\b[^\\n]*\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "\\A\\D*23 h 45\\D*01 h 20\\D*\\Z",
+      "ignorecase": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "er06",
+   "title": "Note éditoriale anonymisée",
+   "prompt": "Rédige une note de 21 à 31 mots en deux phrases sur une seule ligne. « Zoé Martin a recueilli 63 bulletins. 7 sont blancs, 35 pour le jardin, le reste pour la fontaine ». Commence par « Sur » et indique le nombre de suffrages exprimés en chiffres puis les voix du jardin. La seconde phrase commence par « La fontaine » et donne son score en voix puis l’écart en voix avec le gagnant. Utilise des chiffres uniquement pour ces quatre nombres. Ne cite aucun nom de personne.",
+   "eval": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "regex",
+      "value": "\\ASur [^.\\n]+\\. La fontaine [^.\\n]+\\.\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "(?i)\\ASur \\b56\\b[^.]*\\bjardin\\b[^.]*\\b35\\b",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "La fontaine [^.]*\\b21\\b[^.]*\\b14\\b",
+      "ignorecase": false
+     },
+     {
+      "type": "regex",
+      "value": "(?i)\\A(?!.*\\b(?:zoé|martin)\\b)\\D*56\\D+35\\D+21\\D+14\\D*\\Z",
+      "ignorecase": false
+     },
+     {
+      "type": "words",
+      "min": 21,
+      "max": 31
+     }
+    ]
+   }
+  }
+ ]
+}

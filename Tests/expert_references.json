@@ -1,0 +1,167 @@
+{
+  "expert_code": {
+    "ec01": "```python\ndef planning(creneaux, pause):\n    from bisect import bisect_right\n    ordered = sorted(creneaux, key=lambda x:x[1])\n    ends = [b for a,b,g in ordered]\n    dp = [(0,1)]\n    for i,(a,b,g) in enumerate(ordered):\n        k = bisect_right(ends,a-pause,0,i)\n        take = dp[k][0]+g\n        skip,n = dp[-1]\n        if take > skip:\n            dp.append((take,dp[k][1]))\n        elif take < skip:\n            dp.append((skip,n))\n        else:\n            dp.append((skip,(n+dp[k][1])%1000000007))\n    return dp[-1]\n```",
+    "ec02": "```python\ndef circuit(valeurs, seuil):\n    from collections import deque\n    n = len(valeurs)\n    starts = deque()\n    total = 0\n    best = None\n    for j in range(2*n):\n        while starts and j-starts[0][0]>n:\n            starts.popleft()\n        while starts and total-starts[0][1]>=seuil:\n            i,_=starts.popleft()\n            cand=(j-i,i)\n            best = min(cand,best) if best is not None else cand\n        if j<n:\n            while starts and starts[-1][1]>=total:\n                starts.pop()\n            starts.append((j,total))\n        total += valeurs[j%n]\n    return best\n```",
+    "ec03": "```python\ndef arrivee(n, trajets, source, cible):\n    import heapq\n    graph = [[] for _ in range(n)]\n    for u,v,p,h,d in trajets:\n        graph[u].append((v,p,h,d))\n    dist = [[float('inf'),float('inf')] for _ in range(n)]\n    heap = [(0,source,0)]\n    dist[source][0] = 0\n    while heap:\n        t,u,used = heapq.heappop(heap)\n        if dist[u][used] != t:\n            continue\n        if u == cible:\n            return t\n        for v,p,h,d in graph[u]:\n            choices = [(t + (h-t)%p + d,used)]\n            if not used:\n                choices.append((t+d,1))\n            for arrival,j in choices:\n                if arrival < dist[v][j]:\n                    dist[v][j] = arrival\n                    heapq.heappush(heap,(arrival,v,j))\n    return None\n```",
+    "ec04": "```python\ndef reparer(s):\n    from functools import lru_cache\n    @lru_cache(None)\n    def solve(i,balance):\n        if balance<0 or balance>len(s)-i: return None\n        if i==len(s): return (0,'')\n        choices = ('(',')','') if s[i]=='?' else (s[i],)\n        result = []\n        for c in choices:\n            tail = solve(i+1,balance+(c=='(')-(c==')'))\n            if tail is not None:\n                result.append((tail[0]+(c==''),c+tail[1]))\n        return min(result,default=None)\n    return solve(0,0)\n```",
+    "ec05": "```python\ndef equipes(n, operations):\n    parent = list(range(n))\n    size = [1]*n\n    diff = [0]*n\n    def find(u):\n        d = 0\n        while parent[u]!=u:\n            d ^= diff[u]\n            u = parent[u]\n        return u,d\n    result=[]\n    for u,v,t in operations:\n        a,x = find(u)\n        b,y = find(v)\n        if t==-1:\n            result.append(str(x^y) if a==b else '?')\n        elif a==b:\n            result.append('ok' if x^y==t else 'refus')\n        else:\n            if size[a]<size[b]:\n                a,b=b,a\n            parent[b]=a\n            diff[b]=t^x^y\n            size[a]+=size[b]\n            result.append('ok')\n    return result\n```",
+    "ec06": "```python\ndef echo(texte,k):\n    n=len(texte)\n    def feasible(length):\n        starts={}\n        for i in range(n-length+1):\n            word=texte[i:i+length]\n            ls=starts.setdefault(word,[])\n            if len(ls)<k and (not ls or i-ls[-1]>=length):\n                ls.append(i)\n        return min(((w,ls) for w,ls in starts.items() if len(ls)==k),default=None)\n    lo,hi=1,n//k\n    answer=('',[])\n    while lo<=hi:\n        mid=(lo+hi)//2\n        choice=feasible(mid)\n        if choice is None:\n            hi=mid-1\n        else:\n            answer=choice\n            lo=mid+1\n    return answer\n```",
+    "ec07": "```python\ndef bassins(grille):\n    if not grille: return []\n    n,m=len(grille),len(grille[0])\n    result=[[None]*m for _ in range(n)]\n    seen=set()\n    cells=sorted((grille[i][j],i,j) for i in range(n) for j in range(m))\n    for z,i,j in cells:\n        if (i,j) in seen: continue\n        block=[(i,j)]\n        seen.add((i,j))\n        dest=set()\n        for a,b in block:\n            for r,c in ((a-1,b),(a+1,b),(a,b-1),(a,b+1)):\n                if not (0<=r<n and 0<=c<m): continue\n                q=grille[r][c]\n                if q<z:\n                    dest.add(result[r][c])\n                elif q==z and (r,c) not in seen:\n                    seen.add((r,c))\n                    block.append((r,c))\n        if not dest:\n            label=min(block)\n        else:\n            label=next(iter(dest)) if len(dest)==1 else None\n        for a,b in block:\n            result[a][b]=label\n    return result\n```",
+    "ec08": "```python\ndef coincidences(horloges, debut, fin, fermetures):\n    from math import gcd\n    x,m=0,1\n    for p,r in horloges:\n        g=gcd(m,p)\n        if (r-x)%g: return None,0\n        q=p//g\n        k=((r-x)//g*pow(m//g,-1,q))%q if q>1 else 0\n        x+=m*k\n        m*=q\n    first=None\n    count=0\n    left=debut\n    for a,b in sorted(fermetures)+[(fin,fin)]:\n        if left>=fin: break\n        right=min(a,fin)\n        t=left+(x-left)%m\n        if t<right:\n            if first is None: first=t\n            count+=1+(right-1-t)//m\n        left=max(left,b)\n    return first,count\n```"
+  },
+  "expert_connaissances": {
+    "ek01": "81/256",
+    "ek02": "60 -30",
+    "ek03": "1340",
+    "ek04": "2/9",
+    "ek05": "427008",
+    "ek06": "2100-02-28 03:14",
+    "ek07": "DBEGAFC",
+    "ek08": "19",
+    "ek09": "256 216"
+  },
+  "expert_consignes": {
+    "ec01": "{\"lots\":[\"P5\",\"T1\",\"D2\",\"M6\",\"A1\"],\"total\":21}",
+    "ec02": "01=ETE|02=CAFÉ|03=Sel|04=ILE|05=BLÉ|06=thé",
+    "ec03": "ROUGE@04\nVERT@02\nBLANC@07\nVERT@05\nBLEU@01",
+    "ec04": "R@00:00/F@00:15/P@00:20/A@00:20/N@00:59",
+    "ec05": "3:VUE/4:TNOS/3:LEA/3:ITA/3:PIL",
+    "ec06": "002;\"A;B\";6\n004;\"Pluie\";6\n017;\"Café \"\"Bleu\"\"\";3",
+    "ec07": "ABEDA/BED",
+    "ec08": "Léa apprend vite.\nUgo écrira demain.\nNora vient ici.\nEmma dormira dehors."
+  },
+  "expert_contexte": {
+    "ecx1": "B467,B123,B802=997",
+    "ecx2": "B400,B897,B824=1058",
+    "ecx3": "B279,B298,B658=1433",
+    "ecx4": "P8543/6415",
+    "ecx5": "P5410/1508",
+    "ecx6": "P8984/2484"
+  },
+  "expert_francais": {
+    "ef01": "transmises / succédé / vues / vu / fait",
+    "ef02": "résolût / acquissions / vinssiez / tînt / mourussent",
+    "ef03": "Montre-le-lui.\nRapporte-leur-en trois.\nNe les lui confie pas.\nNe leur en parlez pas.",
+    "ef04": "tout / toutes / quelque / quelques / quelles que",
+    "ef05": "acception / conjecture / inclination / irruption / effraction / collusion / proscription",
+    "ef06": "desquelles / auquel / de laquelle / lesquels / auxquelles",
+    "ef07": "Inès m’a dit qu’elle avait retrouvé la veille les plans que je lui avais confiés et qu’elle me les rendrait le lendemain.",
+    "ef08": "convaincants / convainquant / fatigante / fatiguant / précédant / précédent"
+  },
+  "expert_outils": {
+    "eo01": {
+      "calls": [
+        {
+          "arguments": {
+            "debut": "22:35",
+            "jour": "2028-02-29",
+            "minutes": 95,
+            "places": 12,
+            "salle": "R-07"
+          },
+          "name": "disponibilite"
+        }
+      ],
+      "out": ""
+    },
+    "eo02": {
+      "calls": [
+        {
+          "arguments": {
+            "debut": "02:10",
+            "jour": "2028-01-01",
+            "minutes": 95,
+            "ref": "J-0049"
+          },
+          "name": "decaler"
+        }
+      ],
+      "out": ""
+    },
+    "eo03": {
+      "calls": [
+        {
+          "arguments": {
+            "debut": "14:25",
+            "equipe": "Lima",
+            "jour": "2028-06-17",
+            "minutes": 15,
+            "salle": "A-12"
+          },
+          "name": "reservation"
+        }
+      ],
+      "out": ""
+    },
+    "eo04": {
+      "calls": [
+        {
+          "arguments": {
+            "article": "P-020",
+            "destination": "D-2",
+            "lots": 6,
+            "source": "D-8"
+          },
+          "name": "transfert"
+        }
+      ],
+      "out": ""
+    },
+    "eo05": {
+      "calls": [
+        {
+          "arguments": {
+            "article": "X-71",
+            "depot": "B-07",
+            "seuil": 90
+          },
+          "name": "stock"
+        }
+      ],
+      "out": ""
+    },
+    "eo06": {
+      "calls": [
+        {
+          "arguments": {
+            "motif": "doublon",
+            "ref": "A-018"
+          },
+          "name": "annuler"
+        }
+      ],
+      "out": ""
+    },
+    "eo07": {
+      "calls": [],
+      "out": "minutes"
+    },
+    "eo08": {
+      "calls": [],
+      "out": "13"
+    },
+    "eo09": {
+      "calls": [],
+      "out": "ATTENTE"
+    }
+  },
+  "expert_raisonnement": {
+    "er01": "2909",
+    "er02": "47/78",
+    "er03": "95",
+    "er04": "CBDEFA",
+    "er05": "22",
+    "er06": "54",
+    "er07": "124/21",
+    "er08": "52",
+    "er09": "49"
+  },
+  "expert_redaction": {
+    "er01": "Atelier de peinture le vendredi 14 à 13 h\nRendez-vous pour la prochaine séance dans la salle Jasmin.",
+    "er02": "Les pièces ont été classées par les techniciennes. Les boîtes ont été pesées. La réserve a été fermée.",
+    "er03": "En mai, le musée accueille 2160 visiteurs, soit une hausse de 20 %. La part des entrées gratuites passe de 25 % à 20 %, en recul de 5 points.",
+    "er04": "Au quai dort une valise rouge.\nUne brume sèche enveloppe les voyageurs.\nBientôt le train réveille la ville.\nEnfin la lumière traverse les vitres.",
+    "er05": "Léa — Quelle est l’heure du départ ?\nSam — Nous partons à 23 h 45.\nLéa — Quelle est l’heure prévue pour notre arrivée ?\nSam — Nous arriverons à 01 h 20 le lendemain.",
+    "er06": "Sur 56 suffrages exprimés, le jardin obtient 35 voix. La fontaine obtient 21 voix et termine avec un retard de 14 voix."
+  }
+}

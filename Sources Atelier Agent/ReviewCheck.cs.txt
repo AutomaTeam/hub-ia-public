@@ -1,0 +1,30 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+class ReviewCheck {
+ static int Main(string[] args) {
+  var review=new ChangeReview(args[0]);
+  var modified=Path.Combine(args[0],"modified.gd");
+  var created=Path.Combine(args[0],"created.gd");
+  var external=Path.Combine(args[0],"external.gd");
+  var old=new byte[]{239,187,191,65,13,10};
+  var mid=Encoding.UTF8.GetBytes("B");
+  var after=Encoding.UTF8.GetBytes("C");
+  File.WriteAllBytes(modified,after);
+  review.Record(modified,old,mid);
+  review.Record(modified,mid,after);
+  review.Restore(review.Entries.Single(x=>x.Path==modified));
+  if(!File.ReadAllBytes(modified).SequenceEqual(old)) return 1;
+  File.WriteAllBytes(created,after);
+  review.Record(created,null,after);
+  review.Restore(review.Entries.Single(x=>x.Path==created));
+  if(File.Exists(created)) return 2;
+  File.WriteAllBytes(external,old);
+  review.Record(external,mid,after);
+  try {review.Restore(review.Entries.Single(x=>x.Path==external));return 3;}
+  catch(IOException) {if(!File.ReadAllBytes(external).SequenceEqual(old)) return 4;}
+  Console.WriteLine("Restauration octet pour octet, annulation d'une creation et protection d'une modification externe : OK");
+  return 0;
+ }
+}

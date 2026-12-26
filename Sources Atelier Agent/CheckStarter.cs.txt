@@ -1,0 +1,6 @@
+using System;
+class CheckStarter {
+ static void Main(string[] args) {
+  for (int i=0; i<ProjectStarter.Types.Length; i++) Console.WriteLine(ProjectStarter.Create(args[0],"Starter "+i,i));
+ }
+}

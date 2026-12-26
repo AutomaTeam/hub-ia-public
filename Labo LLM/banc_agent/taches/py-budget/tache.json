@@ -1,0 +1,8 @@
+{
+ "titre": "Budget : import de relevés bancaires",
+ "categorie": "donnees",
+ "limite_min": 40,
+ "tests_caches_min": 16,
+ "portee": ["budget/*", "tests/*", "README.md", ".gitignore"],
+ "consigne": "Mon petit outil de budget (budget/releves.py) importe mes relevés bancaires CSV et fait un rapport par mois. Plusieurs soucis :\n\n1. Sur certains relevés de la Banque A, les montants de plus de 1 000 € font planter l'import (les milliers sont séparés par des espaces insécables, ou parfois par des points comme 12.345,67).\n2. J'ai ouvert un compte à la Banque B : son export est différent (exemple réel : exemples/banque_b.csv, en Windows-1252, avec quelques lignes d'infos sur le compte avant le tableau, des colonnes Débit / Crédit séparées, et parfois un pied de page après le tableau). lire_releve doit reconnaître tout seul le format A ou B à partir de la ligne d'en-tête (et lever ValueError pour un format inconnu). La date à garder est la date d'opération.\n3. Quand je réimporte un relevé qui chevauche le précédent, fusionner() doit éviter les doublons. Attention : deux cafés au même prix le même jour sont deux vraies dépenses, il faut les garder toutes les deux.\n4. Les totaux du rapport affichent parfois des choses comme 0.30000000000000004 : je veux des montants exacts au centime (Decimal partout pour les montants).\n\nGarde les noms de fonctions et le format du rapport décrits en tête du fichier. Ajoute des tests, puis lance tous les tests : python -B -m unittest discover -s tests -p \"test_*.py\" -v\n\nPython standard uniquement. Quand c'est fini, résume ce que tu as fait."
+}

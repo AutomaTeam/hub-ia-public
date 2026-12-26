@@ -105,19 +105,3 @@ function Add-VisuelsOutil($outil, $images) {
         if ($im) { [void]$outil.el.Child.Children.Add((New-VisuelChat $im)) }
     }
 }
-
-function Select-ImagesChat {
-    if (-not (Test-ModeleImages)) { return }
-    $fd = New-Object Microsoft.Win32.OpenFileDialog
-    $fd.Filter = 'Images|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp'; $fd.Multiselect = $true
-    if ($fd.ShowDialog($script:Win)) {
-        foreach ($f in $fd.FileNames) {
-            if ($script:Chat.Images.Count -ge 6) { [void](Add-Note '6 images au plus par message.' '#E0B15A'); break }
-            try {
-                $b = New-Object Windows.Media.Imaging.BitmapImage
-                $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.UriSource = [uri]$f; $b.EndInit()
-                Add-ImageChat $b
-            } catch { Add-Erreur "Image illisible : $([IO.Path]::GetFileName($f))" }
-        }
-    }
-}

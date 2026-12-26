@@ -271,7 +271,7 @@ sealed class MobileAccess : IDisposable
                     (!DocumentInput.Formatted("file"+ext) && Array.IndexOf(new[]{".txt",".md",".csv",".tsv",".json",".xml",".html",".yaml",".yml",".py",".js",".cs",".gd"},ext)<0)){
                     response.StatusCode=415;return;
                 }
-                const int limit=32*1024*1024;
+                const int limit=256*1024*1024;
                 if(req.Request.ContentLength64<1 || req.Request.ContentLength64>limit){response.StatusCode=413;return;}
                 file=Path.Combine(Path.GetTempPath(),"Atelier-Joint-"+Guid.NewGuid().ToString("N")+ext);
                 using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
@@ -419,7 +419,7 @@ sealed class MobileAccess : IDisposable
  <div class='route-bar'><label for='chat-mode'>Mode Atelier</label><select id='chat-mode'><option value='chat'>Discussion</option><option value='agent' disabled>Agent projet</option></select>
  <div id='opencode-route'><label><input id='use-opencode' type='checkbox' disabled> Envoyer à OpenCode</label></div></div>
  <div class='entry'><textarea required id='question' rows='2' aria-label='Message' placeholder='Ton message…'></textarea><button id='send' disabled>Envoyer</button></div>
- <div class='attachments'><input id='file' type='file' aria-label='Joindre un document ou une image (OCR)'><label for='file'>＋ Joindre</label><span id='selected-file'></span></div>
+ <div class='attachments'><input id='file' type='file' aria-label='Joindre un document, une image, une archive, un son ou une vidéo'><label for='file'>＋ Joindre</label><span id='selected-file'></span></div>
 </form>
 <dialog id='pc-stats' aria-labelledby='stats-title'>
  <header class='sheet-head'><h2 id='stats-title'>Statistiques du PC</h2><button id='metrics-close' type='button'>Fermer</button></header>
@@ -666,7 +666,7 @@ const statusPath=atelierPath+'/status';
  };
  async function attachment(file){
   if(!file)return '';
-  if(file.size>32*1024*1024)throw Error('Limite par document : 32 Mio.');
+  if(file.size>256*1024*1024)throw Error('Limite par fichier : 256 Mio.');
   const ext=file.name.match(/\.[a-z0-9]+$/i);
   const response=await fetch(atelierPath+'/document',{method:'POST',headers:{'X-Atelier-Format':ext?ext[0].toLowerCase():''},body:file});
   if(!response.ok)throw Error('Lecture impossible ('+response.status+'). '+(await response.text()).slice(0,240));

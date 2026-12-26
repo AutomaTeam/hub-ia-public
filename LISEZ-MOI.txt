@@ -31,7 +31,7 @@ Pour tout gérer : double-clic sur "Hub IA" (ici ou sur le Bureau).
     (environ 40 s avant la première réponse s'il était arrêté, 1 min si la carte graphique est encombrée). Ouvrir une ancienne discussion pour la lire ne démarre rien.
   - À gauche : Nouvelle discussion, Rechercher, puis les discussions rangées par projet (le + à côté d'un projet en
     commence une dedans). En bas : Outils (Projets, Suivi, Labo, Agents, Serveur Qwen, Modèles & disque) et Réglages.
-  - Sous le message, les choix : + (image, capture, accès web), projet, autorisations, modèle, Normal / Rapide.
+  - Sous le message, les choix : + (fichiers, capture, accès web), projet, autorisations, modèle, Normal / Rapide.
     Un choix changé en cours de discussion s'applique au message suivant, dans la même discussion.
     Le pourcentage est la mémoire de la discussion ; processeur, RAM et carte graphique s'affichent au survol.
   - Une seule discussion travaille à la fois : en ouvrir une autre arrête celle en cours, après confirmation.
@@ -61,6 +61,12 @@ Pour tout gérer : double-clic sur "Hub IA" (ici ou sur le Bureau).
     arrière-plan, la réponse s'affiche au fil de l'eau, chaque outil utilisé est une ligne (clic = détail),
     les demandes de permission sont des boutons Autoriser / Refuser. Entrée envoie, Échap arrête Qwen.
     Ctrl+V colle une capture d'écran (ou glisser une image) : Qwen la voit (projecteur de vision des Qwen4 35B).
+  - Fichiers : le bouton +, Ctrl+V ou un glisser-déposer joint n'importe quel fichier (20 au plus). Qwen lit les PDF (même
+    scannés), Word, Excel, PowerPoint (anciens .doc .xls .ppt compris), OpenDocument, RTF, EPUB, courriels, images, ZIP, RAR, 7z,
+    TAR, sons et vidéos (images et paroles). S'il manque de quoi lire un fichier, un bouton « Installer » apparaît dessus ; la
+    liste est aussi dans Réglages > « Fichiers que Qwen sait lire ». Même chose dans l'Atelier Agent et depuis le téléphone (1 Go
+    au plus par envoi). Paroles : transcription faite sur le processeur, environ 5 fois plus vite que la durée du son ; quelques
+    mots peuvent être faux. Non lus : fichiers protégés par mot de passe, et formats propres à un logiciel (Photoshop, AutoCAD...).
     Pendant la préparation, Échap ou Modifier permet de reprendre le brouillon et les images.
     « Exporter » enregistre toute la conversation en Markdown (.md).
   - Vitesse d'une discussion :
@@ -176,6 +182,8 @@ Contenu du dossier
   Données\AtelierAgent\    données de l'Atelier (projets, historiques, rapports)
   Données\Voix\            voix du tuto (Qwen3-TTS, licence Apache 2.0) : sert seulement à refaire la vidéo
                            (Installateur\tuto\fabriquer.ps1) ; ~10 Go, supprimable
+  Données\Lecture\         lecture des fichiers : outils (documents, voix) et copies de travail effacées après 30 jours ; ~700 Mo,
+                           supprimable (le hub propose de réinstaller)
   Données\Suivi\           versions des fichiers pour le panneau « Modifications » : reste sur ce PC, 5 Go au plus, un dossier
                           inutilisé depuis 45 jours est oublié. Effaçable sans risque, Hub fermé (l'historique repart de zéro)
   Données\LaboLLM\         résultats des tests du Labo (labo.db), réglages, journaux

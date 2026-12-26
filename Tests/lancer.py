@@ -33,7 +33,7 @@ PS_SEULS = {"test_code_mode.ps1": [], "test_delegation.ps1": [], "test_relecture
 PS_VOIX = {"test_freefall_voix.ps1": ["-TempDir", "{tmp}"]}
 # Dans le hub d'essai (qwen-lanceur.ps1 -Test) ; plusieurs scripts = meme hub, dans cet ordre
 PS_HUB = [["test_interface.ps1"], ["test_navigation.ps1"], ["test_discussion_integree.ps1"], ["test_freefall.ps1"],
-          ["test_pilotage.ps1", "test_performance_hub.ps1"], ["test_tactile.ps1"], ["test_reglages.ps1", "test_fenetre_carte.ps1", "test_reactivite.ps1"], ["test_petit_pc.ps1"], ["test_tuto.ps1"], ["test_modifs.ps1"], ["test_rendu.ps1"]]
+          ["test_pilotage.ps1", "test_performance_hub.ps1"], ["test_tactile.ps1"], ["test_reglages.ps1", "test_fenetre_carte.ps1", "test_reactivite.ps1"], ["test_petit_pc.ps1"], ["test_tuto.ps1"], ["test_fichiers.ps1"], ["test_modifs.ps1"], ["test_rendu.ps1"]]
 # hub d'essai sur un autre PC : portable sans carte graphique, aucun modele installe
 PETIT_PC = {"arch": "x64", "gpu": {"nom": "Intel(R) Iris(R) Xe Graphics", "fabricant": "intel", "vram": 0.1, "pilote": "31.0", "smi": False},
             "ram": 16, "processeur": "13th Gen Intel(R) Core(TM) i5-1335U", "coeurs": 10, "logiques": 12, "backend": "cpu"}

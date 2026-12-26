@@ -31,6 +31,7 @@ $Ici           = $PSScriptRoot
 $Machine       = Read-Machine
 if ($ModeTest -and $env:HUB_FAUSSE_MACHINE) { $Machine = [IO.File]::ReadAllText($env:HUB_FAUSSE_MACHINE) | ConvertFrom-Json }   # essai : autre PC simulé
 . (Join-Path $Ici 'composants.ps1')                          # logiciels presents (Git, Python, Blender...)
+. (Join-Path $Ici 'lecture\lecture.ps1')                     # lecture des fichiers (PDF, Office, archives, video...)
 Update-Chemins (Join-Path (Split-Path $Ici -Parent) ('Donn{0}es' -f [char]0xE9))
 $Script        = Join-Path $Ici 'qwen-claude.ps1'
 $Banc          = Join-Path $Ici 'banc-contextes.ps1'
@@ -127,6 +128,7 @@ $HubDir = Join-Path $Ici 'hub'
 . (Join-Path $HubDir 'evenements.ps1')
 . (Join-Path $HubDir 'taches.ps1')
 . (Join-Path $HubDir 'conversation.ps1')   # discussion intégrée
+. (Join-Path $HubDir 'fichiers.ps1')       # fichiers joints, et installation de ce qui manque pour les lire
 . (Join-Path $HubDir 'modifications.ps1')  # fichiers changés par Qwen : carte et panneau, comme les artefacts
 . (Join-Path $HubDir 'liberer.ps1')        # fermer les logiciels qui occupent la carte graphique
 . (Join-Path $HubDir 'tuto.ps1')           # tuto vidéo

@@ -35,6 +35,7 @@ function Get-AccesHub {
     if ($script:BlenderHub) { New-AccesHub 'Ouvrir Blender' 'Création 3D' 'outils' 'ouvrir-blender' '3d animation rendu' }
     New-AccesHub 'Sauvegarder le Hub' 'Applis et réglages' 'outils' 'BtnSauvegarder' 'sauvegarde copie archive restaurer disque externe'
     if (Test-Path -LiteralPath $TutoVideo) { New-AccesHub 'Tuto vidéo' 'Applis et réglages' 'outils' 'tuto' 'aide débuter prise en main comment ça marche apprendre' }
+    New-AccesHub 'Fichiers lisibles' 'Applis et réglages' 'outils' 'CarteLecture' 'pdf word excel powerpoint doc docx xlsx pptx zip rar 7z image vidéo audio mp3 mp4 joindre lire installer'
     New-AccesHub 'Raccourcis clavier' 'Applis et réglages' 'outils' 'RaccourcisGrid' 'touches aide'
     New-AccesHub 'Catalogue Hugging Face' 'Labo LLM' 'labo' 'catalog' 'télécharger installer gguf'
     New-AccesHub 'Vision et outils' 'Labo LLM' 'labo' 'local' 'images capacités projecteur mmproj tools'

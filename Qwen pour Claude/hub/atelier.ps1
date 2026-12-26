@@ -63,7 +63,7 @@ function Receive-AtelierChat($src,$evt) {
             }
             'correct' {
                 if ($c.Occupe -or $c.EnAttente -or $c.Prep) { throw 'Attends la fin de la réponse avant de corriger.' }
-                if ($c.Ui.CSaisie.Text.Trim() -or $c.Images.Count) { throw 'Envoie ou retire le brouillon avant de corriger.' }
+                if ($c.Ui.CSaisie.Text.Trim() -or $c.Images.Count -or $c.Fichiers.Count) { throw 'Envoie ou retire le brouillon avant de corriger.' }
                 if (-not (Get-CapacitesChat).codeMode) { throw 'Active Outils et Code Mode puis rouvre la discussion.' }
                 $p = Get-ProjetChat
                 if (-not $p.preview -or $p.preview -cne $msg.url) { throw 'La page a changé. Rouvre son aperçu.' }

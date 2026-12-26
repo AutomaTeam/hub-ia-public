@@ -88,6 +88,7 @@ $AiDir     = Join-Path (Split-Path $PSScriptRoot -Parent) ('Donn{0}es\GodotLocal
 if (-not (Test-Path -LiteralPath $AiDir)) { $AiDir = Join-Path $env:LOCALAPPDATA 'Programs\GodotLocalAI' }
 # logiciels installes depuis l'ouverture du hub, et Git fourni avec lui : ajoutes au PATH de ce processus
 . (Join-Path $PSScriptRoot 'composants.ps1')
+. (Join-Path $PSScriptRoot 'lecture\lecture.ps1')
 $DonneesHub = Join-Path (Split-Path $PSScriptRoot -Parent) ('Donn{0}es' -f [char]0xE9)
 Update-Chemins $DonneesHub
 $Server    = Join-Path $AiDir 'llama.cpp\llama-server.exe'
@@ -1276,7 +1277,8 @@ function Start-ClaudeTerminal([string]$Mode = '', [string]$Permissions = 'manual
         $cfgObj['statusLine'] = [ordered]@{ type = 'command'; command = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$StatusLineScript`""; padding = 0 }
     }
     $cfgObj['permissions'] = [ordered]@{ deny = $FiletDeny }
-    if ($Permissions -eq 'autoLocal') { $cfgObj['permissions']['allow'] = $AutoLocalAllow }
+    # l'outil de lecture ne demande pas d'accord : il se limite au projet et aux fichiers joints (lecture\serveur.py)
+    $cfgObj['permissions']['allow'] = @('mcp__fichiers__lire') + $(if ($Permissions -eq 'autoLocal') { $AutoLocalAllow } else { @() })
     $h = [ordered]@{}
     if ($Sons) {
         if (Test-Path $SonFin) { $h['Stop'] = @([ordered]@{ hooks = @(Get-HookSon $SonFin) }) }
@@ -1328,8 +1330,14 @@ function Start-ClaudeTerminal([string]$Mode = '', [string]$Permissions = 'manual
     if ($suite.Count -eq 0) { $suite = @('--name', "Qwen $((Get-Date).ToString('dd/MM HH:mm'))") }
     $consigne = if ($capacites.tools) { (Get-EnvironnementQwen) + "`n`n" + $MethodeTests + "`n" + $MethodeAttente } else { 'Tools and web access are disabled for this session. Answer directly.' }
     if ($Action -eq 'Relire') { $capacites.codeMode = $false }
+    # lecture des PDF, Office, archives, audio et video : pour tous les modeles qui ont des outils
+    $cfgLecture = if ($capacites.tools -and $Action -ne 'Relire') { Write-ConfigLecture } else { '' }
+    if ($cfgLecture) { $consigne += Get-ConsigneLecture }
+    $vars['HUB_LECTURE_VISION'] = if ($cfgLecture -and $capacites.vision) { '1' } else { '0' }
+    $env:HUB_LECTURE_VISION = $vars['HUB_LECTURE_VISION']
+    $mcp = @(@($cfgLecture) + $(if ($capacites.codeMode) { @($capacites.codeConfig) } else { @() }) | Where-Object { $_ })
+    if ($mcp.Count) { $suite += @('--mcp-config') + $mcp }
     if ($capacites.codeMode) {
-        $suite += @('--mcp-config', $capacites.codeConfig)
         $consigne += "`nCode Mode: for local Hub models, benchmarks or calculations prefer mcp__codemode__execute with a synchronous JS body, e.g. return hub.runs().slice(0,2); Use mcp__codemode__search to discover functions. Return only useful results. No shell, file access or network in JS. Use normal project tools and permissions for files and commands."
     }
     . (Join-Path $PSScriptRoot 'hub\delegation.ps1')
@@ -1381,7 +1389,7 @@ function Start-ClaudeTerminal([string]$Mode = '', [string]$Permissions = 'manual
     if ($Decrire) {
         $env2 = [ordered]@{ CLAUDE_CONFIG_DIR = $QwenConfigDir }; foreach ($k in $vars.Keys) { $env2[$k] = [string]$vars[$k] }
         return [ordered]@{ exe = $exe; args = @(@('--tools', $outils, '--strict-mcp-config', '--settings', $cfg) + $suite); env = $env2
-                           vision = $capacites.vision; tools = $capacites.tools; codeMode = $capacites.codeMode; web = ($capacites.tools -and $Web)
+                           vision = $capacites.vision; tools = $capacites.tools; codeMode = $capacites.codeMode; fichiers = [bool]$cfgLecture; web = ($capacites.tools -and $Web)
                            dossier = (Get-Location).ProviderPath; modele = $ModelLabel; contexte = $Ctx; fenetre = (Get-FenetreCompaction $Ctx)
                            photo = $(if ($photo) { [ordered]@{ nom = $photo.nom; date = $photo.date; fichiers = $photo.fichiers } } else { $null }) }
     }

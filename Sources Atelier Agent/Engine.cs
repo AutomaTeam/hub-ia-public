@@ -467,7 +467,7 @@ sealed class AgentEngine : IDisposable
         if(tools.Length==0) lines.Add("Messages et pièces jointes transmis par le chat. Aucune lecture directe des fichiers, écriture, commande système ou recherche web dans cet échange.");
         else {
             lines.Add("Outils du mode : "+string.Join(", ",tools)+".");
-            if(tools.Contains("read_file")) lines.Add("Lecture des textes, PDF, documents Office/OpenDocument et texte OCR des images dans le projet."+
+            if(tools.Contains("read_file")) lines.Add("Lecture des textes, PDF, documents Office/OpenDocument, archives, sons, vidéos et texte OCR des images dans le projet."+
                 (tools.Contains("replace_text")?" Modification des fichiers texte.":""));
             if(tools.Contains("reference_read")) lines.Add("Références en lecture seule : "+string.Join(", ",references)+".");
             if(tools.Contains("run_command")) lines.Add("Commandes PowerShell après confirmation.");
@@ -827,7 +827,7 @@ sealed class AgentEngine : IDisposable
             if (index < 0 || index >= references.Length) return "Numéro de dossier invalide. Consulte reference_roots.";
             string referencePath = FolderAccess.Resolve(references[index], Text(args, "path"));
             if (name == "reference_read") return DocumentInput.Formatted(referencePath)
-                ? await Task.Run(()=>DocumentInput.Read(referencePath,Math.Max(1,Number(args,"start_line",1)),4200,80),token) : FolderAccess.Read(referencePath);
+                ? await Task.Run(()=>DocumentInput.Read(referencePath,Math.Max(1,Number(args,"start_line",1)),4200,80,Text(args,"inside")),token) : FolderAccess.Read(referencePath);
             return string.Join("\n", Directory.EnumerateFileSystemEntries(referencePath).Where(item => !Ignored(Path.GetFileName(item))).Take(80)
                 .Select(item => (Directory.Exists(item) ? "[d] " : "") + Path.GetFileName(item)));
         }
@@ -911,7 +911,7 @@ sealed class AgentEngine : IDisposable
             int limit = Math.Max(1, Math.Min(Number(args, "max_lines", 80), 120));
             if (start < 1) return "La première ligne est numérotée 1.";
             if (DocumentInput.Formatted(path))
-                return "Extrait en lecture seule :\n"+await Task.Run(()=>DocumentInput.Read(path,start,6000,limit),token);
+                return "Extrait en lecture seule :\n"+await Task.Run(()=>DocumentInput.Read(path,start,6000,limit,Text(args,"inside")),token);
             long length = new FileInfo(path).Length;
             if (length > MaxToolBytes) {
                 if (length > 16 * MaxToolBytes) return "Lecture par plage limitée à 16 Mio.";
@@ -1211,7 +1211,7 @@ sealed class AgentEngine : IDisposable
             if(command && gdunit)result.Add(Tool("gdunit_tests","Exécute GdUnit4 et vérifie le rapport JUnit de cette exécution."));
             result.Add(Tool("list_directory", "Liste le dossier par pages de 120 entrées triées. Utilise offset pour la suite.", "path", "offset"));
             result.Add(Tool("search_text", "Recherche du texte littéral dans le projet. Renvoie des chemins et numéros de ligne.", "path", "query"));
-            result.Add(Tool("read_file", "Lit texte, PDF, documents Office/OpenDocument et texte OCR des images par plage. start_line commence à 1. Les documents binaires sont en lecture seule.", "path", "start_line", "max_lines"));
+            result.Add(Tool("read_file", "Lit texte, PDF, documents Office/OpenDocument, texte OCR des images, paroles d’un son ou d’une vidéo, par plage. start_line commence à 1. Une archive (ZIP, RAR, 7z) donne sa liste : inside y choisit un fichier. Les documents binaires sont en lecture seule.", "path", "start_line", "max_lines", "inside"));
         }
         if (godotMcp) result.Add(Tool("godot_info", "Inspecte le projet Godot ouvert avec le serveur MCP local."));
         if (godotProject) result.Add(Tool("godot_map", "Interroge la carte locale des scènes, ressources, signaux et UID par nom.", "query"));
@@ -1234,7 +1234,7 @@ sealed class AgentEngine : IDisposable
         if (references.Length > 0) {
             result.Add(Tool("reference_roots", "Renvoie les numéros des dossiers de référence autorisés en lecture."));
             result.Add(Tool("reference_list", "Liste les entrées d’un dossier de référence. path est relatif, ou '.' pour la racine.", "root", "path"));
-            result.Add(Tool("reference_read", "Lit du texte, un document ou le texte OCR d’une image dans un dossier de référence. start_line pagine les documents.", "root", "path", "start_line"));
+            result.Add(Tool("reference_read", "Lit du texte, un document ou le texte OCR d’une image dans un dossier de référence. start_line pagine les documents, inside choisit un fichier dans une archive.", "root", "path", "start_line", "inside"));
         }
     }
 
@@ -1245,7 +1245,7 @@ sealed class AgentEngine : IDisposable
         foreach (string field in fields) {
             bool numeric = field == "start_line" || field == "max_lines" || field == "root" || field == "offset";
             properties[field] = new { type = numeric ? "integer" : "string" };
-            if (!numeric || field == "root") required.Add(field);
+            if ((!numeric || field == "root") && field != "inside") required.Add(field);
         }
         return new { type = "function", function = new {
             name = name, description = description,

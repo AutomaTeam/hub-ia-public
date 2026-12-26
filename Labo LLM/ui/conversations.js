@@ -138,7 +138,7 @@ PAGES.conv = async (el) => {
   if (!el.isConnected) return;
   if (st.etat === "arrete") { CV.draft = null; return PAGES.discussions(el, []); }
   if (!CV.draft || CV.draft.project !== st.dossier || (CV.draft.session && CV.draft.session !== st.session)) {
-    CV.draft = {project: st.dossier, session: st.session, text:"", images:[], sending:false};
+    CV.draft = {project: st.dossier, session: st.session, text:"", images:[], files:[], sending:false};
   }
   const draft = CV.draft;
   el.innerHTML = `<div class="conv">
@@ -177,7 +177,7 @@ PAGES.conv = async (el) => {
       <button id="cv-bottom" aria-label="Dernier message" hidden>${icon("down")}</button></div>
     <div class="conv-saisie"><div class="cv-status small" id="cv-status" role="status" hidden></div><div id="cv-imgs" class="row" style="gap:6px"></div>
       <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-end">
-        <button class="conv-photo" aria-label="Joindre une image">${icon("photo")}</button><input type="file" id="cv-file" accept="image/*" multiple hidden>
+        <button class="conv-photo" aria-label="Joindre des fichiers">${icon("clip")}</button><input type="file" id="cv-file" multiple hidden>
         <textarea id="cv-in" autocomplete="off" aria-label="Message pour Qwen" rows="1" placeholder="Écris à Qwen…"></textarea>
         <button class="primary" id="cv-send" aria-label="Envoyer">${icon("up")}</button></div>
       <div class="cv-keyboard-hint" aria-hidden="true">Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne</div>
@@ -262,16 +262,16 @@ PAGES.conv = async (el) => {
     const unavailable = closing || offline || st.etat === "erreur";
     close.disabled = closing || draft.sending || converting;
     const noImages = st.vision === false || st.etat === "preparation";
-    photo.disabled = closing || draft.sending || converting || noImages;
-    photo.title = st.vision === false ? "Vision indisponible. Voir Mes modèles." : "Joindre une image";
+    photo.disabled = closing || draft.sending || converting || st.etat !== "pret";
+    photo.title = "Joindre des images, documents, archives, sons ou vidéos";
     photo.setAttribute("aria-label", photo.title);
-    send.disabled = unavailable || (noImages && !!draft.images.length) || draft.sending || converting || (!input.value.trim() && !draft.images.length);
+    send.disabled = unavailable || (noImages && !!draft.images.length) || draft.sending || converting || (!input.value.trim() && !draft.images.length && !draft.files.length);
     const action = st.occupe ? "Mettre le message en file d’attente" : "Envoyer";
     send.title = action;
     send.setAttribute("aria-label", action);
     input.placeholder = st.occupe ? "Prépare le message suivant…" : "Écris à Qwen…";
     const message = offline ? "Connexion interrompue · nouvel essai automatique…" :
-      closing ? "Fermeture…" : draft.sending ? "Envoi…" : converting ? "Préparation des images…" :
+      closing ? "Fermeture…" : draft.sending ? "Envoi…" : converting ? (draft.progress || "Préparation des fichiers…") :
       st.etat === "erreur" ? "Qwen s’est arrêté. Rouvre la conversation depuis Projets." :
       noImages && draft.images.length ? "Vision indisponible pour le moment. Conserve ou retire les photos." :
       draft.error || "";
@@ -299,7 +299,7 @@ PAGES.conv = async (el) => {
   close.onclick = async () => {
     const warnings = [];
     if (st.occupe) warnings.push("Qwen travaille encore. Quitter arrêtera sa réponse.");
-    if (draft.text.trim() || draft.images.length) warnings.push("Ton brouillon et les images non envoyées seront effacés.");
+    if (draft.text.trim() || draft.images.length || draft.files.length) warnings.push("Ton brouillon et les fichiers non envoyés seront effacés.");
     if (warnings.length && !await confirmDlg("Revenir aux projets ?", warnings.join("<br>"), "Quitter", true)) return;
     if (!el.isConnected) return;
     closing = true; enableSend();
@@ -314,43 +314,64 @@ PAGES.conv = async (el) => {
   };
   photo.onclick = () => $("#cv-file",el).click();
   async function attach(files) {
-    if (st.vision === false || st.etat === "preparation") return toast("Attends un modèle prêt avec Vision activée.");
-    if (photo.disabled) return;
-    const free = 6 - draft.images.length;
-    if (files.length > free) toast("Maximum 6 images par message. Les images en trop n’ont pas été ajoutées.", "warn");
+    if (photo.disabled) return toast("Attends que Qwen soit prêt.");
     converting = true; enableSend();
     try {
-      for (const f of files.slice(0, free)) {
-        const image = await convImage(f);
+      for (const f of files) {
+        // une image va droit à un modèle qui voit ; tout le reste part comme fichier, lu sur le PC
+        const image = f.type.startsWith("image/") && st.vision && draft.images.length < 6 ? await convImage(f).catch(() => null) : null;
+        if (image) draft.images.push(image);
+        else if (draft.files.length >= 20) { toast("Maximum 20 fichiers par message.", "warn"); break; }
+        else draft.files.push(await convFile(f, p => { draft.progress = `Envoi de ${f.name} · ${p} %`; enableSend(); }));
         if (!el.isConnected) return;
-        draft.images.push(image);
       }
     } catch (x) { fail(x); }
-    finally { converting = false; drawImgs(); }
+    finally { converting = false; draft.progress = ""; drawImgs(); }
   }
   $("#cv-file").onchange = e => { attach([...e.target.files]); e.target.value = ""; };
   input.onpaste = e => {
-    const files = [...e.clipboardData.files].filter(f => f.type.startsWith("image/"));
+    const files = [...e.clipboardData.files];
     if (files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); attach(files); }
   };
   const drawImgs = () => {
     const follow = nearBottom() && !search.active();
-    photos.innerHTML = draft.images.map((im, i) => `<span class="conv-mini"><img alt="Pièce jointe ${i+1}" src="data:${im.media_type};base64,${im.data}"><button aria-label="Retirer la photo ${i+1}" data-i="${i}">✕</button></span>`).join("");
-    $$("button", photos).forEach(b => b.onclick = () => { draft.images.splice(+b.dataset.i, 1); drawImgs(); });
+    photos.innerHTML = draft.images.map((im, i) => `<span class="conv-mini"><img alt="Pièce jointe ${i+1}" src="data:${im.media_type};base64,${im.data}"><button aria-label="Retirer la photo ${i+1}" data-i="${i}">✕</button></span>`).join("")
+      + draft.files.map((f, i) => `<span class="conv-piece${f.manque ? " manque" : ""}"><span><b>${esc(f.nom)}</b><small>${f.manque ? "Lecture à installer (" + esc(f.manque.taille) + ")" : fileSize(f.taille)}</small></span>${f.manque ? `<button data-inst="${esc(f.manque.cle)}">Installer</button>` : ""}<button aria-label="Retirer ${esc(f.nom)}" data-f="${i}">✕</button></span>`).join("");
+    $$("[data-i]", photos).forEach(b => b.onclick = () => { draft.images.splice(+b.dataset.i, 1); drawImgs(); });
+    $$("[data-f]", photos).forEach(b => b.onclick = () => { draft.files.splice(+b.dataset.f, 1); drawImgs(); });
+    $$("[data-inst]", photos).forEach(b => b.onclick = () => installReader(b.dataset.inst));
     enableSend();
     if (follow) bottom();
   };
   drawImgs();
+  async function installReader(key) {
+    if (converting) return;
+    converting = true; draft.progress = "Installation…"; enableSend();
+    try {
+      await api.post("/lecture/installer", { cle:key });
+      let s;
+      do {
+        await new Promise(r => setTimeout(r, 1000));
+        s = await api.get("/lecture/etat").catch(() => ({}));       // réseau du téléphone coupé un instant : on continue de suivre
+        if (s.texte) { draft.progress = `${s.texte} · ${s.pourcent} %`; if (el.isConnected) enableSend(); }
+      } while (!s.fini);
+      if (!s.ok) throw Error(s.texte || "Installation impossible.");
+      draft.files.forEach(f => { if (f.manque?.cle === key || (key === "voix" && f.manque?.cle === "documents")) f.manque = null; });
+      toast("Installé. Qwen peut lire ce type de fichier.", "good");
+    } catch (x) { fail(x); }
+    finally { converting = false; draft.progress = ""; if (el.isConnected) drawImgs(); }
+  }
+  fil.addEventListener("click", e => { const b = e.target.closest("[data-inst]"); if (b) installReader(b.dataset.inst); });
   async function envoyer() {
     if (send.disabled) return;
-    const text = input.value, images = draft.images;
-    draft.sending = true; draft.images = [];
+    const text = input.value, images = draft.images, files = draft.files;
+    draft.sending = true; draft.images = []; draft.files = [];
     input.value = ""; input.oninput(); drawImgs(); bottom();
-    try { await api.post("/conv/send", { text:text.trim(), images }); tick(); }
+    try { await api.post("/conv/send", { text:text.trim(), images, files:files.map(f => f.id) }); tick(); }
     catch (e) {
       fail(e);
       draft.text = text + (draft.text ? "\n" + draft.text : "");
-      draft.images.unshift(...images);
+      draft.images.unshift(...images); draft.files.unshift(...files);
       if (el.isConnected) { input.value = draft.text; input.oninput(); drawImgs(); }
       draft.error = "Envoi non confirmé. Vérifie le fil avant de renvoyer le message.";
     } finally {
@@ -366,7 +387,7 @@ PAGES.conv = async (el) => {
       case "user": return `<div class="msg user">${it.images && !it.media?.length ? `<div class="small" style="color:#c4b5fd">🖼 ${it.images} image${it.images > 1 ? "s" : ""}</div>` : ""}${esc(it.text)}</div>`;
       case "text": return `<div class="msg assistant">${md(it.text || "")}${it.done ? "" : ` <span class="loader"></span>`}</div>`;
       case "thinking": return `<details class="conv-reflex"><summary>${it.done ? "Réflexion" : "Qwen réfléchit…"}</summary><div class="dim">${esc(it.text)}</div></details>`;
-      case "tool": return `<details class="conv-outil ${it.error ? "err" : ""}"><summary><b>${esc(it.name)}</b> <span class="dim">${esc(it.resume)}</span> ${it.result == null ? `<span class="loader"></span>` : it.error ? "✗" : "✓"}</summary>${it.result ? `<pre>${esc(it.result)}</pre>` : ""}</details>`;
+      case "tool": return `<details class="conv-outil ${it.error ? "err" : ""}"><summary><b>${esc(it.name)}</b> <span class="dim">${esc(it.resume)}</span> ${it.result == null ? `<span class="loader"></span>` : it.error ? "✗" : "✓"}</summary>${it.result ? `<pre>${esc(it.result)}</pre>` : ""}</details>${/^\[\[installer:(documents|voix|archives)\]\]/.test(it.result || "") ? `<div class="conv-piece manque"><span><b>Lecture à installer</b><small>Gratuit, installé sur le PC</small></span><button data-inst="${it.result.match(/:(\w+)/)[1]}">Installer</button></div>` : ""}`;
       case "perm": return `<div class="card conv-perm"><div>Qwen veut utiliser <b>${esc(it.tool)}</b></div><div class="dim small mono">${esc(it.resume)}</div>
         ${it.answered ? `<div class="small" style="margin-top:6px">→ ${esc({ oui: "autorisé", toujours: "autorisé (toujours)", non: "refusé" }[it.answered] || it.answered)}</div>`
           : `<div class="row" style="margin-top:8px"><button class="primary" data-r="oui">Autoriser</button><button data-r="toujours">Toujours</button><button class="danger" data-r="non">Refuser</button></div>`}</div>`;
@@ -568,6 +589,24 @@ async function convChoix(el) {
   };
   search.oninput = draw;
   draw();
+}
+const fileSize = n => n >= 1073741824 ? (n / 1073741824).toFixed(1).replace(".", ",") + " Go" : n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko";
+// envoi d'un fichier au PC (XMLHttpRequest : fetch ne donne pas l'avancement d'un envoi)
+function convFile(f, progress) {
+  return new Promise((ok, ko) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/conv/file");
+    x.setRequestHeader("X-Nom", encodeURIComponent(f.name));
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = e => { if (e.lengthComputable) progress(Math.floor(100 * e.loaded / e.total)); };
+    x.onerror = () => ko(Error("Envoi interrompu. Réessaie."));
+    x.onload = () => {
+      let d = null;
+      try { d = JSON.parse(x.responseText); } catch {}
+      if (x.status === 200 && d) ok(d); else ko(Error(d?.error || "Envoi impossible."));
+    };
+    x.send(f);
+  });
 }
 // photo du telephone : reduite a 1568 px (cote le plus long), en JPEG
 async function convImage(f) {

@@ -78,6 +78,13 @@
 .conv-it .msg.assistant pre { margin-top: 0; border-top-right-radius: 0; padding: 12px; background: #101316; overflow: auto; white-space: pre }
 .conv-it .msg.assistant pre code { padding: 0; background: none; font-size: 13px }
 .conv-mini img { width: 56px; object-fit: cover }
+.conv-piece { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 6px 6px 12px; border: 1px solid var(--line, #3a4249); border-radius: 10px; background: #20252a }
+.conv-piece > span { min-width: 0; display: grid }
+.conv-piece b { font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw }
+.conv-piece small { color: var(--dim); font-size: 12px }
+.conv-piece.manque { border-color: #4a3f28; background: #272117 }
+.conv-piece.manque small { color: #e0b15a }
+.conv-piece button { flex: none; min-height: 36px }
 @media (max-width:760px), (pointer:coarse) and (max-height:520px) {
   .conv-it .cv-copy.ghost { min-height: 44px; min-width: 44px }
   .conv-it .msg.assistant { padding: 2px 6px }

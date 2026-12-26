@@ -1,0 +1,11 @@
+{
+  "documents": {
+    "nom": "PDF, Word, Excel, PowerPoint et texte des images", "taille": "20 Mo",
+    "ext": ".pdf .xlsx .xlsm .xltx .pptx .pptm .ppsx .potx .doc .dot .xls .xlt .ppt .pps .msg .png .jpg .jpeg .jfif .bmp .gif .tif .tiff .webp .ico"
+  },
+  "voix": {
+    "nom": "Audio et vidéo : images et paroles", "taille": "575 Mo",
+    "ext": ".mp3 .wav .m4a .aac .flac .ogg .opus .wma .aiff .mp4 .mkv .mov .avi .webm .wmv .m4v .mpg .mpeg .flv .3gp .mts"
+  },
+  "archives": { "nom": "Archives RAR et 7z", "taille": "2 Mo", "ext": ".rar .7z .cab .iso" }
+}

@@ -197,13 +197,14 @@ __STYLES__
 
 # ---------- petites briques ----------
 $NomsOutils = @{ Bash = 'Commande'; Read = 'Lecture'; Write = 'Écriture'; Edit = 'Modification'; MultiEdit = 'Modifications'
-                 mcp__codemode__mini_agents = 'Mini-agents CPU'; mcp__codemode__agent_fond = 'Agent de fond'
+                 mcp__fichiers__lire = 'Lecture de fichier'; mcp__codemode__mini_agents = 'Mini-agents CPU'; mcp__codemode__agent_fond = 'Agent de fond'
                  mcp__codemode__audit = 'Contrôle visuel'; mcp__codemode__capture = 'Capture de page'; mcp__codemode__search = 'Code Mode · Recherche'; mcp__codemode__execute = 'Code Mode · JavaScript'
                  Glob = 'Fichiers'; Grep = 'Recherche'; WebFetch = 'Page web'; WebSearch = 'Recherche web'; TodoWrite = 'Tâches'
                  Task = 'Sous-agent'; Agent = 'Sous-agent'; NotebookEdit = 'Notebook' }
 function Get-ResumeOutil([string]$nom, $in) {
     if (-not $in) { return '…' }
     $x = switch -Regex ($nom) {
+        '^mcp__fichiers__lire$'          { [string]$in.path + $(if ($in.inside) { "  ›  $($in.inside)" }) + $(if ($in.start_line -gt 1) { "  ·  suite" }) }
         '^mcp__codemode__mini_agents$'   { ($in.roles -join ' + ') + ' · ' + [string]$in.mission }
         '^mcp__codemode__agent_fond$'    { if ($in.mission) { [string]$in.mission } else { 'Lecture des résultats' } }
         '^mcp__codemode__(capture|audit)$'      { [string]$in.url }
@@ -260,9 +261,9 @@ function Add-AuFil($el) { [void]$script:Chat.Ui.CFil.Children.Add($el) }
 # Discussion ouverte mais vide : rien d'écrit, rien de lancé. Le hub en montre toujours une au moins.
 function Test-FilVierge {
     $c = $script:Chat
-    return [bool](-not $c -or (-not $c.Commence -and -not $c.Occupe -and -not $c.Prep -and -not $c.Proc -and -not @($c.Images).Count -and -not ($c.Ui -and $c.Ui.CSaisie.Text.Length)))
+    return [bool](-not $c -or (-not $c.Commence -and -not $c.Occupe -and -not $c.Prep -and -not $c.Proc -and -not @($c.Images).Count -and -not @($c.Fichiers).Count -and -not ($c.Ui -and $c.Ui.CSaisie.Text.Length)))
 }
-function Add-BulleUtilisateur([string]$t, $images = @(), [int]$nbImages = 0) {
+function Add-BulleUtilisateur([string]$t, $images = @(), [int]$nbImages = 0, [string[]]$fichiers = @()) {
     $script:Chat.DernierMessage = $t
     $b = New-Object Windows.Controls.Border
     $b.HorizontalAlignment = 'Right'; $b.MaxWidth = 660; $b.Margin = '70,10,0,10'; $b.Padding = '15,10'; $b.CornerRadius = 14
@@ -275,9 +276,12 @@ function Add-BulleUtilisateur([string]$t, $images = @(), [int]$nbImages = 0) {
     } elseif ($nbImages) {
         $n = New-Object Windows.Controls.TextBlock; $n.Text = "🖼  $nbImages image$(if ($nbImages -gt 1) { 's' }) jointe$(if ($nbImages -gt 1) { 's' })"; $n.Foreground = Get-Brosse '#6FD6BB'; $n.Margin = '0,0,0,4'; [void]$sp.Children.Add($n)
     }
+    foreach ($n in @($fichiers | Where-Object { $_ })) {
+        $tb = New-Object Windows.Controls.TextBlock; $tb.Text = "📎  $n"; $tb.Foreground = Get-Brosse '#6FD6BB'; $tb.TextTrimming = 'CharacterEllipsis'; $tb.Margin = '0,0,0,4'; [void]$sp.Children.Add($tb)
+    }
     if ($t) { [void]$sp.Children.Add((New-TexteSelectionnable $t '#FFFFFF')) }
     $b.Child = $sp
-    $b.Tag = @{ Recherche=$t }
+    $b.Tag = @{ Recherche=((@($t) + @($fichiers | Where-Object { $_ })) -join "`n") }
     $script:Chat.Ui.CStarter.Visibility='Collapsed'
     $script:Chat.Commence = $true
     Add-AuFil $b
@@ -447,7 +451,7 @@ function Update-RailChat {
     $encre = $c.Ui.CDot.Fill
     if ($c.Attente.Count) { $etat = 'Accord demandé'; $encre = Get-Brosse '#E0B15A' }
     elseif ($c.NonLu -and !$c.Occupe -and $etat -eq 'Prêt') { $etat = 'Nouvelle réponse'; $encre = Get-Brosse '#6FD6BB' }
-    elseif (!$c.Occupe -and !$c.Prep -and $etat -eq 'Prêt' -and ($c.Ui.CSaisie.Text.Length -or $c.Images.Count)) { $etat = 'Brouillon' }
+    elseif (!$c.Occupe -and !$c.Prep -and $etat -eq 'Prêt' -and ($c.Ui.CSaisie.Text.Length -or $c.Images.Count -or $c.Fichiers.Count)) { $etat = 'Brouillon' }
     $active = $script:Ui.ChatHost.Visibility -eq 'Visible'
     $signature = "$titre|$etat|$encre|$active|$($c.Dossier)"
     if ($c.RailSignature -eq $signature) { return }
@@ -573,7 +577,7 @@ function Get-LignesModele {
     @{ texte = 'Mémoire et réglages de Qwen…'; detail = "Contexte $($Contextes[[string]$script:P.contexte].court), réflexion, arrêt automatique"; action = { Select-PageHub 'serveur' } }
 }
 function Get-LignesAjout {
-    @{ texte = 'Joindre une image…'; detail = 'Tu peux aussi la glisser ici ou la coller avec Ctrl+V'; action = { Select-ImagesChat } }
+    @{ texte = 'Joindre des fichiers…'; detail = 'Image, PDF, Word, Excel, PowerPoint, ZIP, RAR, vidéo, audio… Tu peux aussi les glisser ici ou les coller'; action = { Select-FichiersChat } }
     @{ texte = 'Capturer une zone de l''écran'; action = { Start-CaptureChat } }
     @{ trait = $true }
     @{ texte = 'Accès web'; detail = $(if ($Ui.CbWeb.IsEnabled) { 'Qwen peut lire des pages web' } else { 'Les outils de ce modèle sont coupés (Labo)' }); coche = [bool]$Ui.CbWeb.IsChecked; inactif = -not $Ui.CbWeb.IsEnabled
@@ -624,9 +628,10 @@ function Set-ProjetChat([string]$d) {
 function Sync-ProjetChat {
     $c = $script:Chat
     if (-not $c -or -not $c.Vue -or $c.Commence -or $c.EnAttente -or $c.Dossier -eq $script:P.dossiers[0]) { return }
-    $texte = $c.Ui.CSaisie.Text; $images = @($c.Images)
+    $texte = $c.Ui.CSaisie.Text; $images = @($c.Images); $fichiers = @($c.Fichiers | ForEach-Object { $_.chemin })
     Reset-Chat 'new' ''
     foreach ($i in $images) { if ($i.bmp) { Add-ImageChat $i.bmp $i.chemin } }
+    foreach ($f in $fichiers) { Add-FichierChat $f }
     $c.Ui.CSaisie.Text = $texte; $c.Ui.CSaisie.CaretIndex = $texte.Length
 }
 function Start-CaptureChat {
@@ -922,6 +927,7 @@ function Read-EvenementChat($o) {
                     $texteRes = Get-TexteResultat $x.content
                     Set-ResultatOutil $c.Outils[[string]$x.tool_use_id] $texteRes ([bool]$x.is_error)
                     Add-VisuelsOutil $c.Outils[[string]$x.tool_use_id] @(Get-SourcesChat $x.content)
+                    if ([string]$texteRes -match '^\[\[installer:([a-z]+)\]\]') { Add-CarteLecture $Matches[1] }
                     # refus du surveillant anti-boucle (garde-boucle.ps1) : visible dans le fil, pas seulement dans le détail de l'outil
                     if ([string]$texteRes -match '\[garde-boucle\] Commande refusee \(arret par nom\)') {
                         [void](Add-Note "⛔ Surveillant : Qwen voulait arrêter des programmes par leur nom (ex. tous les python.exe). Commande refusée : il ne peut arrêter que ses propres processus, par PID." '#E0B15A')
@@ -1149,7 +1155,8 @@ function Get-ElementsHistorique($o) {
         if ($contenu -is [string]) { if ($contenu -and -not $contenu.TrimStart().StartsWith('<')) { , @('user', $contenu, 0, @{}) }; return }
         $nbIm = @($contenu | Where-Object { $_.type -eq 'image' }).Count
         $txt = @($contenu | Where-Object { $_.type -eq 'text' -and $_.text -and -not ([string]$_.text).TrimStart().StartsWith('<') } | ForEach-Object { [string]$_.text }) -join "`n"
-        if ($txt -or $nbIm) { , @('user', $txt, $nbIm, @{ images = @(Get-SourcesChat $contenu) }) }
+        $fic = @(Get-NomsFichiers $contenu)
+        if ($txt -or $nbIm -or $fic.Count) { , @('user', $txt, $nbIm, @{ images = @(Get-SourcesChat $contenu); fichiers = $fic }) }
         foreach ($x in @($contenu)) {
             if ($x.type -eq 'tool_result') { , @('result', [string]$x.tool_use_id, (Get-TexteResultat $x.content), [bool]$x.is_error, @{ images = @(Get-SourcesChat $x.content) }) }
         }
@@ -1183,7 +1190,7 @@ function Show-HistoriqueChat([string]$id) {
     for ($i = $debut; $i -lt $elements.Count; $i++) {
         $x = $elements[$i]
         switch ($x[0]) {
-            'user'   { Add-BulleUtilisateur $x[1] @($x[3].images | Where-Object { $_ }) ([int]$x[2]) }
+            'user'   { Add-BulleUtilisateur $x[1] @($x[3].images | Where-Object { $_ }) ([int]$x[2]) @($x[3].fichiers | Where-Object { $_ }) }
             'image'  { foreach ($im in $x[1].images) { Add-AuFil (New-VisuelChat $im) } }
             'text'   { $b = New-BlocTexte $x[1]; $b.rtb.Document = ConvertTo-Document $x[1]; $b.copie.Visibility = 'Visible'; $b.sale = $false }
             'tool'   { [void](New-BlocOutil $x[1] $x[2] $x[3]) }
@@ -1230,21 +1237,19 @@ function Add-ImageChat($src, [string]$chemin = '') {
     if ($chemin) { $b.ToolTip = [IO.Path]::GetFileName($chemin) }
     $x = New-Object Windows.Controls.Button; $x.Style = $c.Vue.FindResource('BtnDanger'); $x.Content = '✕'; $x.Padding = '5,0'; $x.Margin = '0'; $x.FontSize = 10
     $x.HorizontalAlignment = 'Right'; $x.VerticalAlignment = 'Top'; $x.ToolTip = 'Retirer cette image'; $x.Tag = @($im, $g)
-    $x.Add_Click({ param($s) $script:Chat.Images = @($script:Chat.Images | Where-Object { $_ -ne $s.Tag[0] }); $script:Chat.Ui.CImages.Children.Remove($s.Tag[1]); Update-RailChat; if (-not @($script:Chat.Images).Count) { $script:Chat.Ui.CImages.Visibility = 'Collapsed' } })
+    $x.Add_Click({ param($s) $script:Chat.Images = @($script:Chat.Images | Where-Object { $_ -ne $s.Tag[0] }); $script:Chat.Ui.CImages.Children.Remove($s.Tag[1]); Update-RailChat; Update-BandeJointe })
     [void]$g.Children.Add($b); [void]$g.Children.Add($x)
     [void]$c.Ui.CImages.Children.Add($g); $c.Ui.CImages.Visibility = 'Visible'
 }
-# Ctrl+V : une image (capture d'ecran) ou des fichiers image copies ; $false = collage normal du texte
+# Ctrl+V : une image (capture d'ecran) ou des fichiers copies ; $false = collage normal du texte
 function Add-ImagePressePapiers {
     try {
         if ([Windows.Clipboard]::ContainsImage()) { Add-ImageChat ([Windows.Clipboard]::GetImage()); return $true }
         if ([Windows.Clipboard]::ContainsFileDropList()) {
-            $f = @([Windows.Clipboard]::GetFileDropList() | Where-Object { $_ -match '\.(png|jpe?g|gif|bmp|webp)$' })
-            if (-not $f.Count) { return $false }
-            foreach ($x in $f) { $b = New-Object Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.UriSource = New-Object Uri($x); $b.EndInit(); Add-ImageChat $b }
+            Add-FichiersChat @([Windows.Clipboard]::GetFileDropList())
             return $true
         }
-    } catch { Add-Erreur "Collage de l'image impossible : $($_.Exception.Message)" ; return $true }
+    } catch { Add-Erreur "Collage impossible : $($_.Exception.Message)" ; return $true }
     return $false
 }
 function Get-BlocImages($images) {
@@ -1252,7 +1257,7 @@ function Get-BlocImages($images) {
     $n = 0
     return "<hub-images>The attached images are, in order:`n" + (($images | ForEach-Object { $n++; "$n. $(if ($_.chemin) { $_.chemin } else { '(pasted screenshot, no file name)' })" }) -join "`n") + "`n</hub-images>"
 }
-function Clear-ImagesChat { $c = $script:Chat; $c.Images = @(); $c.Ui.CImages.Children.Clear(); $c.Ui.CImages.Visibility = 'Collapsed' }
+function Clear-ImagesChat { $c = $script:Chat; $c.Images = @(); $c.Fichiers = @(); $c.Ui.CImages.Children.Clear(); $c.Ui.CImages.Visibility = 'Collapsed' }
 
 # ---------- export de la conversation en Markdown (fichier .jsonl de Claude Code, du debut a la fin) ----------
 function ConvertTo-MarkdownConversation([string]$fic, [string]$titre) {
@@ -1274,6 +1279,7 @@ function ConvertTo-MarkdownConversation([string]$fic, [string]$titre) {
             else {
                 foreach ($x in @($contenu)) {
                     if ($x.type -eq 'text' -and $x.text -and -not ([string]$x.text).TrimStart().StartsWith('<')) { $morceaux += [string]$x.text }
+                    elseif ($x.type -eq 'text') { foreach ($n in @(Get-NomsFichiers $x)) { $morceaux += "*[fichier joint : $n]*" } }
                     elseif ($x.type -eq 'image') { $morceaux += '*[image jointe]*' }
                 }
             }
@@ -1334,8 +1340,8 @@ function Set-EchecPreparationChat([string]$message) {
 function Send-MessageChat([switch]$ApresPreparation) {
     $c = $script:Chat
     $t = $c.Ui.CSaisie.Text.Trim()
-    $images = @($c.Images)
-    if ($c.EnAttente -or (-not $t -and -not $images.Count)) { return }
+    $images = @($c.Images); $fichiers = @($c.Fichiers)
+    if ($c.EnAttente -or (-not $t -and -not $images.Count -and -not $fichiers.Count)) { return }
     if ($images.Count -and -not (Test-ModeleImages)) { return }
     if (-not $ApresPreparation -and -not $c.Occupe -and (Test-ReglagesPerimes)) {
         if ($c.Fond -gt 0 -or $c.Relecture) { [void](Add-Note 'Les nouveaux réglages attendent la fin du travail en arrière-plan.' '#E0B15A') }
@@ -1348,6 +1354,15 @@ function Send-MessageChat([switch]$ApresPreparation) {
     }
     $tEnvoi = if ($c.NoteRestauration) { $c.NoteRestauration + "`n`n" + $t } else { $t }
     $contenu = if ($images.Count) { , @(@($images | ForEach-Object { @{ type = 'image'; source = @{ type = 'base64'; media_type = 'image/png'; data = $_.b64 } } }) + @(@{ type = 'text'; text = $(if ($tEnvoi) { $tEnvoi } else { 'Voici une image.' }) })) } else { $tEnvoi }
+    if ($fichiers.Count) {
+        $bloc = Get-BlocFichiers
+        if (-not $bloc) {
+            if ($ApresPreparation) { Set-AttenteChat $false }
+            [void](Add-Note 'Lecture des fichiers en cours : envoie de nouveau dans un instant.' '#E0B15A'); return
+        }
+        if ($contenu -is [string]) { $contenu = @(@{ type = 'text'; text = $(if ($contenu) { $contenu } else { 'Voici des fichiers.' }) }) }
+        $contenu = @($contenu) + @(@{ type = 'text'; text = $bloc })
+    }
     $noms = Get-BlocImages $images
     if ($noms) { $contenu = @($contenu) + @(@{ type = 'text'; text = $noms }) }
     $ctxProjet = $null
@@ -1376,9 +1391,9 @@ function Send-MessageChat([switch]$ApresPreparation) {
     $c.NonLu = $false
     $c.Ui.CSaisie.Clear()
     Clear-ImagesChat
-    Add-BulleUtilisateur $t $images
+    Add-BulleUtilisateur $t $images 0 @($fichiers | ForEach-Object { $_.nom })
     $c.ABas = $true; $c.Ui.CDefil.ScrollToEnd()
-    if ($c.Ui.CTitre.Text -eq 'Nouvelle discussion') { $tt = $(if ($t) { $t } else { 'Image' }); $c.Ui.CTitre.Text = $(if ($tt.Length -gt 70) { $tt.Substring(0, 67) + '…' } else { $tt }); Update-RailChat }
+    if ($c.Ui.CTitre.Text -eq 'Nouvelle discussion') { $tt = $(if ($t) { $t } elseif ($fichiers.Count) { $fichiers[0].nom } else { 'Image' }); $c.Ui.CTitre.Text = $(if ($tt.Length -gt 70) { $tt.Substring(0, 67) + '…' } else { $tt }); Update-RailChat }
     if ($c.Occupe) {
         $c.EnFile++
         [void](Add-Note 'Message en file. Qwen le lira après sa réponse en cours.')
@@ -1404,7 +1419,7 @@ function Confirm-FinChat([string]$action) {
     if (-not $c) { return $true }
     $avis = @()
     if ($c.Relecture) { $avis += 'La relecture en cours sera interrompue.' }
-    if ($c.Ui.CSaisie.Text.Trim() -or $c.Images.Count) { $avis += 'Le brouillon et les éventuelles pièces jointes seront perdus.' }
+    if ($c.Ui.CSaisie.Text.Trim() -or $c.Images.Count -or $c.Fichiers.Count) { $avis += 'Le brouillon et les éventuelles pièces jointes seront perdus.' }
     if ($c.Occupe -and -not $c.EnAttente) { $avis += 'Le travail de Qwen sera interrompu.' }
     if (-not $avis.Count) { return $true }
     return [Windows.MessageBox]::Show($script:Win, (($avis -join "`n") + "`n`n$action ?"), 'Conversation Qwen', 'YesNo', 'Question', 'No') -eq 'Yes'
@@ -1477,7 +1492,7 @@ function New-FilChat {
     $w = [Windows.Markup.XamlReader]::Parse($ChatXamlTexte.Replace('__STYLES__', $StylesXaml))
     $ui = @{}
     foreach ($n in 'CDot', 'CEtat', 'CExporter', 'CRevenir', 'CRelire', 'CRelireClaude', 'CRelireAuto', 'CTitre', 'CSous', 'CContexte', 'CJaugeContexte', 'CMesure', 'CAjouter', 'CProjet', 'CProjetNom', 'CPerm', 'CPermNom', 'CModele', 'CModeleNom', 'CMenuChoix', 'CChoix', 'CDefil', 'CFil', 'CStop', 'CEnvoyer', 'CRapide', 'CSaisie', 'CAide', 'CImages') { $ui[$n] = $w.FindName($n) }
-    $script:Chat = @{ Vue = $w; Ui = $ui; Outils = @{}; Blocs = @{}; Attente = @(); Aide = $ui.CAide.Text; EnAttente = $false; Pulse = $false; ABas = $true; Images = @() }
+    $script:Chat = @{ Vue = $w; Ui = $ui; Outils = @{}; Blocs = @{}; Attente = @(); Aide = $ui.CAide.Text; EnAttente = $false; Pulse = $false; ABas = $true; Images = @(); Fichiers = @() }
     Initialize-LectureChat $w $ui
     Initialize-SuiviChat $w
     Register-MenuHub $w.FindName('CPlus') $w.FindName('CMenu')
@@ -1534,21 +1549,13 @@ function New-FilChat {
         if ($ev.Key -eq 'End' -and [Windows.Input.Keyboard]::Modifiers -eq 'Control' -and -not $script:Chat.Ui.CSaisie.IsKeyboardFocusWithin) { $ev.Handled=$true; $script:Chat.ABas=$true; $script:Chat.Ui.CDefil.ScrollToEnd() }
         elseif ($ev.Key -eq 'Escape' -and $script:Chat.Ui.CFindBox.Visibility -eq 'Visible') { $ev.Handled=$true; Set-RechercheFil $false }
         elseif ($ev.Key -eq 'Escape') { $ev.Handled = $true; Stop-ReponseChat } })
-    # glisser des fichiers : leurs chemins dans la saisie
+    # glisser des fichiers : joints au message (un dossier : son chemin dans la saisie)
     $w.Add_DragOver({ param($s, $ev) $ev.Effects = $(if ($ev.Data.GetDataPresent([Windows.DataFormats]::FileDrop)) { 'Copy' } else { 'None' }); $ev.Handled = $true })
     $w.Add_Drop({ param($s, $ev)
         if ($script:Chat.EnAttente) { $ev.Handled = $true; return }
         $f = @($ev.Data.GetData([Windows.DataFormats]::FileDrop)); if (-not $f.Count) { return }
-        $im = @($f | Where-Object { $_ -match '\.(png|jpe?g|gif|bmp|webp)$' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
-        foreach ($x in $im) { try { $b = New-Object Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.UriSource = New-Object Uri($x); $b.EndInit(); Add-ImageChat $b } catch { Add-Erreur "Image illisible : $x" } }
-        $autres = @($f | Where-Object { $im -notcontains $_ })
-        $sa = $script:Chat.Ui.CSaisie
-        if ($autres.Count -and -not (Get-CapacitesChat).tools) {
-            [void](Add-Note 'Les outils sont inactifs. Colle directement le contenu du fichier dans le message.' '#E0B15A')
-            return
-        }
-        if ($autres.Count) { $sa.Text = ($sa.Text.TrimEnd() + ' ' + (($autres | ForEach-Object { "`"$_`"" }) -join ' ')).TrimStart() }
-        $sa.CaretIndex = $sa.Text.Length; [void]$sa.Focus() })
+        Add-FichiersChat $f
+        [void]$script:Chat.Ui.CSaisie.Focus() })
     $script:Ui.ChatHost.Content = $w
     $t = New-Object Windows.Threading.DispatcherTimer; $t.Interval = [TimeSpan]::FromMilliseconds(80)
     $t.Add_Tick({ try { Step-Chat } catch { Add-Content $JournalErreurs "$(Get-Date -Format s) chat : $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" } })

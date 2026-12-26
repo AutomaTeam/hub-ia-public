@@ -11,6 +11,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
+from urllib.parse import quote
 
 
 class LaboIntegre(unittest.TestCase):
@@ -56,6 +57,60 @@ class LaboIntegre(unittest.TestCase):
             return res.status, res.headers, res.read()
         finally:
             conn.close()
+
+    def test_fichiers_du_telephone(self):
+        """Envoi d'un fichier depuis le téléphone, puis d'un message qui le cite ; rien d'autre du PC n'est ouvert à Qwen."""
+        pieces, conv = self.api.pieces, self.api.conversations
+        base = pieces.DOSSIER
+        self.assertTrue(base.is_relative_to(Path(tempfile.gettempdir())))
+        lecteur = Path(__file__).resolve().parents[1] / "Qwen pour Claude" / "lecture"
+        self.enterContext(patch.object(pieces, "LECTEUR", lecteur))
+        etat = {c: {"present": c != "voix"} for c in ("documents", "voix", "archives")}
+        self.enterContext(patch.object(pieces, "composants", return_value=etat))
+        fil = conv.Conversation(Mock())
+        fil.etat, fil.dossier, fil.titre, fil.proc, fil.fichiers = "pret", str(base), "Nouvelle conversation", Mock(), True
+        ecrits = []
+        fil._ecrire = ecrits.append
+        fil._avec_memoire = lambda c: c
+        self.enterContext(patch.object(self.api, "CONV", fil))
+        self.enterContext(patch.object(self.api.config, "load_settings", return_value={"remote_chat": True, "remote_code": self.code}))
+        cookie = self.request("/api/login", {"code": self.code})[1]["Set-Cookie"].split(";")[0]
+
+        def envoyer(nom, octets, cookie=cookie, origine=None):
+            c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=4)
+            try:
+                c.request("POST", "/api/conv/file", octets, {"Cookie": cookie, "X-Nom": quote(nom), **({"Origin": origine} if origine else {})})
+                r = c.getresponse()
+                return r.status, json.loads(r.read())
+            finally:
+                c.close()
+        self.assertEqual(envoyer("a.txt", b"x", cookie="")[0], 401)
+        self.assertEqual(envoyer("a.txt", b"x", origine="http://ailleurs.example")[0], 403)
+        self.assertEqual(envoyer("a.txt", b"")[0], 400)
+        code, f = envoyer("../..\\été 1.txt", b"bonjour" * 300000)
+        self.assertEqual((code, f["taille"], f["manque"]), (200, 2100000, None))
+        chemin = pieces.chemins([f["id"]])[0]
+        self.assertTrue(chemin.resolve().is_relative_to((base / "telephone").resolve()))
+        self.assertEqual(chemin.stat().st_size, 2100000)
+        film = envoyer("film.MP4", b"x")[1]
+        self.assertEqual(film["manque"]["cle"], "voix")
+        self.assertEqual([pieces.nom_sur(n) for n in ("", "con.txt", "a:b?.pdf")], ["fichier", "_con.txt", "a_b_.pdf"])
+
+        self.assertEqual(self.request("/api/conv/send", {"text": "Lis", "files": [str(Path.home() / "secret.txt")]}, cookie)[0], 400)
+        self.assertEqual(ecrits, [])
+        self.assertEqual(self.request("/api/conv/send", {"text": "Lis", "files": [f["id"]]}, cookie)[0], 200)
+        contenu = ecrits[0]["message"]["content"]
+        self.assertEqual(contenu[0]["text"], "Lis")
+        self.assertIn(str(chemin), contenu[1]["text"])
+        self.assertEqual((base / "joints.txt").read_text(encoding="utf-8").splitlines(), [str(chemin)])
+        self.assertEqual((fil.items[-1]["text"], fil.titre), (f"📎 {chemin.name}\nLis", "Lis"))
+        ligne = json.dumps({"type": "user", "message": {"content": contenu}}, separators=(",", ":")).encode()
+        self.assertEqual(conv.elements_ligne(ligne)[0][1], f"📎 {chemin.name}\nLis")
+        # sans l'outil : le texte part avec le message
+        fil.fichiers = False
+        petit = envoyer("note.txt", "code 4812".encode())[1]
+        fil.send("", None, [petit["id"]])
+        self.assertIn("code 4812", ecrits[1]["message"]["content"][1]["text"])
 
     def test_notification_fil_local(self):
         conv = self.api.conversations.Conversation(Mock())

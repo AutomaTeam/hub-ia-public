@@ -52,6 +52,7 @@ sealed class AgentWindow : Form
 
     AgentWindow()
     {
+        DocumentInput.Missing += OfferReader;
         Text = "Atelier Agent";
         BackColor = Background;
         ForeColor = Ink;
@@ -1018,14 +1019,29 @@ sealed class AgentWindow : Form
     {
         if (operation != null) { Log("Attends la fin de la réponse avant de joindre un fichier."); return; }
         try {
-            using (var picker = new OpenFileDialog { Title = "Joindre un document ou extraire le texte d’une image", CheckFileExists = true, Multiselect = true,
-                Filter = "Documents et images|" + DocumentInput.Formats + ";*.txt;*.md;*.csv;*.json;*.html|Tous les fichiers|*.*" }) {
+            using (var picker = new OpenFileDialog { Title = "Joindre un document, une image, une archive, un son ou une vidéo", CheckFileExists = true, Multiselect = true,
+                Filter = "Documents, images, archives, sons et vidéos|" + DocumentInput.Formats + ";*.txt;*.md;*.csv;*.json;*.html|Tous les fichiers|*.*" }) {
                 if (Directory.Exists(workspace)) picker.InitialDirectory = workspace;
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
                 foreach (string file in picker.FileNames) await AttachDocument(file);
                 input.Focus();
             }
         } catch (Exception error) { Log(error.Message); }
+    }
+
+    // Un fichier demande un composant absent : installation proposée une fois, d’où que vienne la lecture (chat, agent, téléphone).
+    readonly System.Collections.Generic.HashSet<string> offered = new System.Collections.Generic.HashSet<string>();
+    void OfferReader(string part, string message)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        BeginInvoke((Action)(async () => {
+            if (!offered.Add(part)) return;
+            if (MessageBox.Show(this, message + "\n\nL’installer maintenant ? Il est rangé dans le dossier du Hub IA.", "Atelier Agent", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            Log("Installation du lecteur en cours…");
+            string error = await Task.Run(() => DocumentInput.Install(part));
+            if (error != null) offered.Remove(part);
+            Log(error ?? "Lecteur installé. Joins de nouveau le fichier, ou redemande à l’agent de le lire.");
+        }));
     }
 
     async Task AttachDocument(string file)
@@ -1073,7 +1089,7 @@ sealed class AgentWindow : Form
                     } catch(System.Net.Http.HttpRequestException) {} catch(TaskCanceledException) {}
                     if(!vision){ await AttachDocument(picker.FileName); Log("Image jointe par reconnaissance de texte Windows."); return; }
                 }
-                imageData = await Task.Run(()=>DocumentInput.Read(picker.FileName,0,0,0));
+                imageData = await Task.Run(()=>DocumentInput.Picture(picker.FileName));
                 imageName = Path.GetFileName(picker.FileName);
                 ShowContextBadges("▣ Image en attente · " + imageName);
                 UpdateModeControls();

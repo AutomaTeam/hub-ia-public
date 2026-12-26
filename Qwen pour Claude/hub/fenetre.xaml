@@ -549,6 +549,13 @@ __STYLES__
               </StackPanel>
             </DockPanel>
           </Border>
+          <Border x:Name="CarteLecture" Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource H}" Text="Fichiers que Qwen sait lire"/>
+              <TextBlock Style="{StaticResource Aide}" Margin="0,0,0,8" Text="Textes, Word, OpenDocument et ZIP sont toujours lus. Le reste s’installe ici, gratuitement et sans rien changer à Windows."/>
+              <StackPanel x:Name="LectureLignes"/>
+            </StackPanel>
+          </Border>
           <Expander x:Name="PliApplis" Style="{StaticResource Pli}" Header="Applications">
             <StackPanel Margin="0,0,0,10">
               <DockPanel x:Name="CarteBlender" Visibility="Collapsed" Margin="0,0,0,18">

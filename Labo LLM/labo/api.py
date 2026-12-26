@@ -16,7 +16,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import VERSION, capabilities, config, conversations, db, distant, downloads, engine as eng, gguf, hf, runner as R, serveur, suites as S, sysinfo, qr
+from . import VERSION, capabilities, config, conversations, db, distant, downloads, engine as eng, gguf, hf, pieces, runner as R, serveur, suites as S, sysinfo, qr
 
 NO_WINDOW = 0x08000000
 
@@ -238,7 +238,9 @@ class Handler(BaseHTTPRequestHandler):
         ok = super().parse_request()
         self._commencee = False
         self._raw = b""
-        if ok and self.command in ("POST", "PUT", "DELETE", "PATCH"):
+        if ok and self.command == "POST" and self.path.split("?")[0] == "/api/conv/file":
+            self.close_connection = True         # gros fichier : lu par sa route seulement, apres les controles d'acces
+        elif ok and self.command in ("POST", "PUT", "DELETE", "PATCH"):
             n = int(self.headers.get("Content-Length") or 0)
             self._raw = self.rfile.read(n) if n > 0 else b""
         return ok
@@ -912,8 +914,28 @@ def _conv_send(h, qs):
         from . import suivi
         if b["project"] != suivi.key(chat.dossier) or chat.occupe or not chat.code_mode:
             raise ValueError("Le projet actif a changé ou la conversation est occupée.")
-    chat.send(b.get("text"), b.get("images"))
+    chat.send(b.get("text"), b.get("images"), b.get("files"))
     return {"ok": True}
+
+
+@route("POST", "/conv/file")
+def _conv_file(h, qs):
+    if _conv(h).etat != "pret":
+        raise ValueError("Attends que Qwen soit prêt pour joindre un fichier.")
+    return pieces.recevoir(h.rfile, int(h.headers.get("Content-Length") or 0), urllib.parse.unquote(h.headers.get("X-Nom") or ""))
+
+
+@route("POST", "/lecture/installer")
+def _lecture_installer(h, qs):
+    _conv(h)
+    pieces.installer(h.body().get("cle"))
+    return {"ok": True}
+
+
+@route("GET", "/lecture/etat")
+def _lecture_etat(h, qs):
+    _conv(h)
+    return pieces.avancement()
 
 
 @route("POST", "/conv/permission")

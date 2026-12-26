@@ -15,14 +15,14 @@ import time
 import uuid
 from pathlib import Path
 
-from . import config
+from . import config, pieces
 from .visuels import Visuels, decode
 
 NO_WINDOW = 0x08000000
 QWEN_DIR = Path.home() / ".claude-qwen"
 PREFS = QWEN_DIR / "lanceur.json"
 NOMS_OUTILS = {"Bash": "Commande", "Read": "Lecture", "Write": "Écriture", "Edit": "Modification", "MultiEdit": "Modification",
-               "mcp__codemode__mini_agents": "Mini-agents CPU",
+               "mcp__fichiers__lire": "Lecture de fichier", "mcp__codemode__mini_agents": "Mini-agents CPU",
                "mcp__codemode__audit": "Contrôle visuel", "mcp__codemode__capture": "Capture de page", "mcp__codemode__search": "Code Mode · Recherche", "mcp__codemode__execute": "Code Mode · JavaScript",
                "Grep": "Recherche", "Glob": "Fichiers", "WebFetch": "Page web", "WebSearch": "Recherche web",
                "TodoWrite": "Tâches", "Task": "Sous-agent", "Agent": "Sous-agent", "NotebookEdit": "Carnet"}
@@ -34,7 +34,7 @@ def dossier_projet(d):
 
 def resume_outil(nom, entree):
     e = entree if isinstance(entree, dict) else {}
-    for k in ("command", "file_path", "notebook_path", "pattern", "url", "query", "code", "mission", "description", "prompt"):
+    for k in ("command", "file_path", "notebook_path", "pattern", "path", "url", "query", "code", "mission", "description", "prompt"):
         if e.get(k):
             s = str(e[k]).strip().splitlines()[0] if str(e[k]).strip() else ""
             return s[:160] + ("…" if len(s) > 160 else "")
@@ -72,7 +72,7 @@ def lire_titre(f):
                         continue
                     c = (o.get("message") or {}).get("content")
                     if isinstance(c, list):
-                        c = " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text" and not x.get("text", "").startswith("<hub-project>"))
+                        c = " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text" and not x.get("text", "").startswith("<hub-"))
                     c = re.sub(r"\s+", " ", str(c or "")).strip()
                     if c and not c.startswith("<"):
                         return c[:80] + ("…" if len(c) > 80 else "")
@@ -139,6 +139,7 @@ def elements_ligne(l):
             return [("user", c, 0, None)] if c.strip() and not c.lstrip().startswith("<") else []
         c = c or []
         t = "\n".join(x.get("text", "") for x in c if x.get("type") == "text" and not str(x.get("text", "")).lstrip().startswith("<"))
+        t = "\n".join([f"📎 {f}" for x in c if x.get("type") == "text" and str(x.get("text", "")).startswith("<hub-files>") for f in pieces.noms(x["text"])] + ([t] if t.strip() else []))
         n = sum(1 for x in c if x.get("type") == "image")
         return ([("user", t, n, c)] if t.strip() or n else []) + [
             ("result", x.get("tool_use_id"), texte_resultat(x.get("content")), bool(x.get("is_error")), x.get("content"))
@@ -202,6 +203,7 @@ class Conversation:
         self.outils = {}              # id outil -> item
         self.blocs = {}               # index de bloc -> item (message en cours)
         self.vision = self.tools = self.code_mode = None
+        self.fichiers = False         # Qwen a l'outil de lecture des fichiers
         self.project_memory = ""
         self.memoire = None
         self.entree_appel = None
@@ -271,6 +273,7 @@ class Conversation:
             self.items, self.outils, self.blocs, self.attente = [], {}, {}, []
             self.dossier, self.session_id, self.occupe, self.en_file = dossier, sid or "", False, 0
             self.vision = self.tools = self.code_mode = None
+            self.fichiers = False
             self.project_memory = ""
             self.project_model = ""
             self.memoire = self.vitesse = None
@@ -331,6 +334,7 @@ class Conversation:
                 self.project_model = d.get("modele") or ""
                 self.vision, self.tools = d.get("vision"), d.get("tools")
                 self.code_mode = d.get("codeMode", False)
+                self.fichiers = bool(d.get("fichiers"))
                 self.etat = "pret"
                 self._meta()
                 attente, self.attente = self.attente, []
@@ -375,15 +379,18 @@ class Conversation:
             self.project_memory = current
         return contenu
 
-    def send(self, text, images=None):
+    def send(self, text, images=None, files=None):
         text = (text or "").strip()
         images = [i for i in (images or []) if i.get("data")][:6]
-        if not text and not images:
+        fichiers = pieces.chemins(files or [])
+        if not text and not images and not fichiers:
             raise ValueError("message vide")
         if self.etat in ("arrete", "erreur"):
             raise RuntimeError("aucune conversation ouverte")
         if images and (self.etat != "pret" or not self.vision):
             raise ValueError("Attendez un modèle prêt avec Vision activée pour envoyer vos photos")
+        if fichiers and self.etat != "pret":
+            raise ValueError("Attends que Qwen soit prêt pour envoyer tes fichiers")
         if images:
             if any(not decode(i) for i in images):
                 raise ValueError("Image illisible ou trop volumineuse (6 Mo maximum par image)")
@@ -391,12 +398,18 @@ class Conversation:
             contenu.append({"type": "text", "text": text or "Voici une image."})
         else:
             contenu = text
+        montre = text
+        if fichiers:
+            if isinstance(contenu, str):
+                contenu = [{"type": "text", "text": text or "Voici des fichiers."}]
+            contenu.append({"type": "text", "text": pieces.bloc(fichiers, self.fichiers)})
+            montre = "\n".join([f"📎 {f.name}" for f in fichiers] + ([text] if text else []))
         with self.lock:
             if self.proc or self.etat != "preparation":
                 contenu = self._avec_memoire(contenu)
-            self._add("user", text=text, images=len(images), media=self.visuels.add(contenu))
+            self._add("user", text=montre, images=len(images), media=self.visuels.add(contenu))
             if self.titre == "Nouvelle conversation":
-                t = text or "Image"
+                t = text or (fichiers[0].name if fichiers else "Image")
                 self.titre = t[:67] + ("…" if len(t) > 70 else "")
             if self.proc:
                 if self.occupe:

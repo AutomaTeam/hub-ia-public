@@ -1,15 +1,21 @@
 # Hub IA
 
+**[Télécharger Hub IA pour Windows x64 (.exe)](https://github.com/AutomaTeam/hub-ia-public/releases/download/v2026.12.28/Installer.Hub.IA.exe)**
+
+Téléchargement direct sans compte GitHub · [Notes de version](https://github.com/AutomaTeam/hub-ia-public/releases/latest) · [Empreinte SHA-256](https://github.com/AutomaTeam/hub-ia-public/releases/download/v2026.12.28/SHA256.txt)
+
 Une IA qui travaille sur ton PC, dans tes dossiers. Le Hub fait tourner un modèle local (Qwen, Gemma…) avec
 [llama.cpp](https://github.com/ggml-org/llama.cpp) et le branche sur Claude Code : il lit, modifie et teste tes fichiers, avec ton accord.
 Le modèle tourne chez toi, sans abonnement. Interface en français, pour Windows 10 et 11.
 
 ## Installer
 
-1. Télécharge l'installateur dans la [dernière version](../../releases/latest).
-2. Windows peut afficher « Windows a protégé votre ordinateur », car l'installateur n'est pas signé : « Informations complémentaires »,
-   puis « Exécuter quand même ».
-3. L'assistant regarde ton PC, conseille un modèle adapté et télécharge ce qui manque (compte 4 Go ou plus selon le modèle).
+1. Télécharge **Installer.Hub.IA.exe** avec le lien ci-dessus. L’exécutable n’est pas signé. Tu peux comparer son empreinte avec le fichier SHA256.txt de la même version.
+2. Lance l’installateur avec une connexion Internet et choisis un modèle de conversation adapté à ton PC.
+3. Laisse l’installateur préparer Whisper et les dix timbres de Supertonic 3. Prévois environ 4 Go libres pour la voix en plus du Hub et du modèle choisi.
+4. Ouvre **Assistant vocal**, puis clique sur **Parler** et autorise le microphone. La conversation vocale fonctionne ensuite en local.
+
+Pour mettre à jour le Hub sans compte GitHub, relance le dernier installateur dans le même dossier. Les archives de code source de ce dépôt ne remplacent pas l’installateur.
 
 Blender, Godot, Unity, Node.js, Docker et Tailscale sont au choix. Une carte graphique NVIDIA de 8 Go ou plus est conseillée. Les cartes AMD et Intel
 sont prises en charge mais n'ont pas encore été essayées. Sans carte graphique, cela marche aussi, lentement.

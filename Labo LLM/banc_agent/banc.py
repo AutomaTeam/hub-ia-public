@@ -270,6 +270,7 @@ def env_claude(prep):
         if k.startswith(("CLAUDE_CODE_", "ANTHROPIC_")) or k in ("CLAUDE_CONFIG_DIR", "CLAUDECODE"):
             del env[k]
     env.update({k: str(v) for k, v in prep["env"].items()})
+    env["HUB_GIT_AUTO"] = "0"   # le banc compare les fichiers lui-même : ni dépôt ni version automatiques
     return env
 
 

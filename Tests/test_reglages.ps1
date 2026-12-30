@@ -44,7 +44,21 @@ Start-Sauvegarde
 if (-not $script:SauvEnCours -or $Ui.BtnSauvegarder.IsEnabled) { throw 'Sauvegarde : lancement' }
 $limite = (Get-Date).AddSeconds(30)
 while ($script:SauvEnCours -and (Get-Date) -lt $limite) { Start-Sleep -Milliseconds 200; Step-Taches }
-if ($HP.sauvegardeLe -ne '2026-12-26T10:00:00' -or $Ui.Toast.Text -notmatch 'vérifiée.*3 discussions' -or -not $Ui.BtnSauvegarder.IsEnabled) { throw "Sauvegarde : fin ($($Ui.Toast.Text))" }
+if ($HP.sauvegardeLe -ne '2026-12-26T10:00:00' -or $Ui.Toast.Text -notmatch 'restaurée.*3 discussions' -or -not $Ui.BtnSauvegarder.IsEnabled) { throw "Sauvegarde : fin ($($Ui.Toast.Text))" }
+
+# Chaque semaine, toute seule : au bout de 7 jours, disque branché, Qwen au repos ; un essai toutes les 6 h au plus
+$lances = 0; $vraie = ${function:Start-Sauvegarde}; function Start-Sauvegarde([switch]$Auto) { if (-not $Auto) { throw 'Sauvegarde automatique lancée comme une manuelle' }; $script:lances++ }
+$script:lances = 0; $t0 = [datetime]'2026-12-26T10:00:00'
+foreach ($x in @(3, 0), @(6.9, 0), @(7.1, 1), @(7.2, 1), @(7.5, 2)) { Step-SauvegardeAuto $t0.AddDays($x[0]); if ($script:lances -ne $x[1]) { throw "Sauvegarde automatique au jour $($x[0]) : $($script:lances) lancement(s)" } }
+$HP.sauvegardeAuto = $false; Step-SauvegardeAuto $t0.AddDays(30); $HP.sauvegardeAuto = $true
+$HP.sauvegarde = 'Q:\Copies'; Step-SauvegardeAuto $t0.AddDays(30)
+if ($script:lances -ne 2) { throw 'Sauvegarde automatique : coupée ou disque absent' }
+$HP.sauvegardeLe = (Get-Date).AddDays(-20).ToString('s'); Update-Sauvegarde
+if ($Ui.SauvEtat.Text -notmatch 'Branche le disque Q:') { throw "Sauvegarde : disque à brancher ($($Ui.SauvEtat.Text))" }
+$HP.sauvegarde = Join-Path $Test "copies d'essai"; $avantAuto = $Sync.Etat.Busy; $Sync.Etat.Busy = $true; $script:SauvEssaiA = [datetime]::MinValue
+Step-SauvegardeAuto $t0.AddDays(60); $Sync.Etat.Busy = $avantAuto
+if ($script:lances -ne 2) { throw 'Sauvegarde pendant que Qwen travaille' }
+${function:Start-Sauvegarde} = $vraie
 
 # Relecture par Claude : bouton présent, refusé pendant que Qwen écrit, sans rien lancer
 New-FilChat

@@ -207,6 +207,40 @@ class ModifsTelephone(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.modifs.page(self.d, "../secret.png")
 
+    def test_changements_avant_l_accord(self):
+        fil = self.fil("essai-telephone-4")
+        self.calme(fil)
+
+        def demander(ident, nom, entree):
+            evenement(fil, type="control_request", request_id=ident, request={"subtype": "can_use_tool", "tool_name": nom, "input": entree})
+            it = [x for x in fil.items if x["kind"] == "perm"][-1]
+            v = it["v"]
+            self.calme(fil)
+            return it, it.get("apercu"), v
+        (self.d / "prix.txt").write_bytes("Pain 2\r\nBrioche 3\r\nTarte 4\r\n".encode())
+        it, p, v = demander("r1", "Edit", {"file_path": str(self.d / "prix.txt"), "old_string": "Brioche 3\nTarte 4", "new_string": "Brioche 5\nTarte 4"})
+        self.assertEqual((p["plus"], p["moins"], p["nouveau"], p["message"], p["total"]), (1, 1, False, "", 4))
+        self.assertEqual([l[0] for l in p["lignes"]], [" ", "-", "+", " "])
+        self.assertGreater(it["v"], v)          # le téléphone, qui demande ce qui a changé, reçoit l'aperçu
+        self.assertEqual((self.d / "prix.txt").read_bytes(), "Pain 2\r\nBrioche 3\r\nTarte 4\r\n".encode())      # rien n'est écrit
+        # l'accord part tel quel, et l'aperçu n'y change rien
+        fil.permission(it["id"], "oui")
+        self.assertEqual(fil.ecrits[-1]["response"]["response"]["updatedInput"]["new_string"], "Brioche 5\nTarte 4")
+        # nouveau fichier, chemin relatif ; plusieurs passages dont un partout ; passage introuvable ; trop de lignes
+        p = demander("r2", "Write", {"file_path": "notes/a.md", "content": "# A\n\nb\n"})[1]
+        self.assertEqual((p["nouveau"], p["plus"], p["moins"]), (True, 3, 0))
+        p = demander("r3", "MultiEdit", {"file_path": str(self.d / "prix.txt"), "edits": [{"old_string": "Pain", "new_string": "Baguette"}, {"old_string": "e ", "new_string": "e : ", "replace_all": True}]})[1]
+        self.assertEqual((p["plus"], p["moins"]), (3, 3))
+        self.assertIn("introuvable", demander("r4", "Edit", {"file_path": str(self.d / "prix.txt"), "old_string": "Flan", "new_string": "Far"})[1]["message"])
+        p = demander("r5", "Write", {"file_path": str(self.d / "long.txt"), "content": "ligne\n" * 2000})[1]
+        self.assertEqual((len(p["lignes"]), p["total"]), (1500, 2000))
+        self.assertIn("réseau", demander("r6", "Write", {"file_path": "\\\\serveur\\partage\\x.txt", "content": "a"})[1]["message"])
+        # une commande n'a pas d'aperçu ; une demande abîmée n'arrête rien
+        self.assertIsNone(demander("r7", "Bash", {"command": "dir"})[1])
+        self.assertIsNone(demander("r8", "Write", None)[1])
+        self.assertEqual(demander("r9", "Edit", {"file_path": "x\0y", "old_string": "a", "new_string": "b"})[1]["total"] >= 0, True)
+        self.assertEqual(demander("r10", "Write", {"file_path": "fin.txt", "content": "ok"})[1]["plus"], 1)
+
     def test_sans_git(self):
         with patch.object(self.modifs, "git", return_value=None):
             fil = self.fil("essai-telephone-3")

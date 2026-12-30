@@ -69,6 +69,7 @@ class LaboIntegre(unittest.TestCase):
         self.enterContext(patch.object(pieces, "composants", return_value=etat))
         fil = conv.Conversation(Mock())
         fil.etat, fil.dossier, fil.titre, fil.proc, fil.fichiers = "pret", str(base), "Nouvelle conversation", Mock(), True
+        fil.distant = True          # ouverte depuis le téléphone (celle du PC est rouverte : test_telephone.py)
         ecrits = []
         fil._ecrire = ecrits.append
         fil._avec_memoire = lambda c: c

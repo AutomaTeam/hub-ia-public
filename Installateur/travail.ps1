@@ -167,6 +167,15 @@ function New-Raccourci([string]$lnk, [string]$cible, [string]$arguments, [string
 }
 
 try {
+    if ($P.programmeSeul) {
+        Set-Etape 'programme' 'Mise à jour du programme uniquement'
+        $outil = Join-Path $P.source 'Qwen pour Claude\maj-hub.ps1'
+        $resultat = Invoke-Natif 'powershell.exe' @('-NoProfile','-ExecutionPolicy','Bypass','-File',$outil,'-Action','Migration','-Destination',$Dossier)
+        if ($LASTEXITCODE -ne 0 -or $resultat -notlike 'Hub *') { throw "Échec de la mise à jour : $resultat" }
+        Add-Journal 'Programme mis à jour. Modèles et réglages conservés.'
+        $A.etape = 'fini'; $A.libelle = 'Terminé'; $A.statut = 'termine'; Save-Avance
+        exit 0
+    }
     # ---------- 1. programme ----------
     Set-Etape 'programme' $(if ($P.ajout) { 'Vérification' } else { 'Copie du programme' })
     if (-not (Test-Path -LiteralPath $Dossier)) { [void](New-Item -ItemType Directory -Path $Dossier -Force) }
@@ -264,6 +273,48 @@ try {
         if ($dev -notmatch '(CUDA|Vulkan)\d+\s*:') { Add-Avertissement 'llama.cpp ne voit pas la carte graphique : les modèles tourneront sur le processeur (plus lent). Mettre à jour le pilote de la carte graphique peut corriger cela.' }
         else { Add-Journal "Carte graphique reconnue : $((($dev -split "`n") | Where-Object { $_ -match '(CUDA|Vulkan)\d+\s*:' } | Select-Object -First 1).Trim())" }
     }
+
+    # La voix dispose de son propre Python x64, y compris sous émulation Windows 11 ARM.
+    if (-not $P.ajout) {
+        $mode = if ($M.backend -eq 'cuda' -and $M.arch -eq 'x64') { 'cuda' } else { 'cpu' }
+        $voix = Join-Path $Donnees 'AssistantVocal'
+        $runtime = Join-Path $voix 'runtime'
+        $pret = Join-Path $runtime 'pret.txt'
+        $scriptVoix = Join-Path $Qwen 'voix\installer.py'
+        $revision = "$mode-" + (Get-FileHash -LiteralPath (Join-Path $Qwen 'voix\versions.json')).Hash.ToLowerInvariant()
+        $pythonVoix = Join-Path $runtime 'python.exe'
+        Set-Etape 'voix' "Assistant vocal local ($mode)"
+        if ((Test-Path -LiteralPath $pret) -and [IO.File]::ReadAllText($pret) -eq $revision -and
+            (Test-Path -LiteralPath $pythonVoix) -and (Test-Path -LiteralPath (Join-Path $runtime 'whisper\engine\Release\whisper-server.exe')) -and
+            (Test-Path -LiteralPath (Join-Path $runtime 'whisper\models\ggml-large-v3-turbo-q5_0.bin')) -and
+            (Test-Path -LiteralPath (Join-Path $runtime 'supertonic3\onnx\vocoder.onnx'))) {
+            Add-Journal 'Voix locale déjà installée.'
+        } else {
+            [void](New-Item -ItemType Directory -Path $voix -Force)
+            $zipVoix = Join-Path $voix 'python-3.13.12.zip'
+            Get-Fichier 'https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip' $zipVoix '76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0' 'Python pour la voix'
+            [void](New-Item -ItemType Directory -Path $runtime -Force)
+            Expand-Archive -LiteralPath $zipVoix -DestinationPath $runtime -Force
+            $journalVoix = Join-Path $voix 'installation.log'
+            $erreurVoix = Join-Path $voix 'installation-erreur.log'
+            Set-Etape 'voix' 'Téléchargement de Whisper, Supertonic et des bibliothèques'
+            $processVoix = Start-Process -FilePath $pythonVoix -ArgumentList @('-X','utf8',('"'+$scriptVoix+'"'),$mode) -WorkingDirectory $runtime -WindowStyle Hidden -PassThru -RedirectStandardOutput $journalVoix -RedirectStandardError $erreurVoix
+            # PowerShell 5.1 perd ExitCode si le handle est ouvert après la fin du processus.
+            $handleVoix = $processVoix.Handle
+            while (-not $processVoix.WaitForExit(1000)) {
+                $ligne = Get-Content -LiteralPath $journalVoix -Tail 1 -ErrorAction SilentlyContinue
+                if ($ligne -match '^(\d+)/(\d+) ') {
+                    $A.libelle = if ($Matches[1] -eq $Matches[2]) { 'Installation et test de la voix française' } else { "Voix locale · $($Matches[1])/$($Matches[2]) fichiers vérifiés" }
+                    Save-Avance
+                }
+            }
+            if ($processVoix.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $pret) -or [IO.File]::ReadAllText($pret) -ne $revision) {
+                throw "Installation vocale incomplète. Relancez pour reprendre. Voir $erreurVoix"
+            }
+            Add-Journal "Voix locale installée et testée : Supertonic 3, dix timbres et Whisper ($mode)."
+        }
+    }
+
 
     # ---------- 5. Claude Code ----------
     Set-Etape 'claude' 'Claude Code (l''agent qui travaille dans vos dossiers)'

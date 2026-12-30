@@ -1,7 +1,7 @@
 /* Petits graphiques SVG sans dependance : courbes, barres, radar, nuage de points. */
 const Charts = (() => {
   const NS = "http://www.w3.org/2000/svg";
-  const PALETTE = ["#8FB4E3", "#6FD6BB", "#E0B15A", "#F08A84", "#B9A6E0", "#98A3AC", "#A8C686", "#D99A6C"];
+  const PALETTE = ["var(--c-glace)", "var(--c-menthe)", "var(--c-ambre)", "var(--c-corail)", "var(--c-lilas)", "var(--c-gris)", "var(--c-mousse)", "var(--c-cuivre)"];
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let tipEl, tipOwner = null, tipEvent;
   function tip(html, ev, owner = null) {

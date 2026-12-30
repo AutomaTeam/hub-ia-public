@@ -27,6 +27,7 @@ MAGASINS = config.HUB_DIR / "Données" / "Suivi"
 NO_WINDOW = 0x08000000
 ECRITURES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 MAX_PAGE = 12 * 1024 ** 2
+MAX_APERCU = 1500             # lignes envoyées au téléphone avec une demande d'accord
 
 
 def git():
@@ -68,6 +69,10 @@ def placer(elements, tours):
             el.insert(suivant, ("modifs", i))
             fin = k
     return el
+
+
+def en_lignes(lignes):
+    return [[l["Genre"], l["NumAvant"], l["NumApres"], l["Debut"], l["Milieu"] or "", l["Fin"] or ""] for l in lignes or []]
 
 
 def carte(tour, i):
@@ -197,6 +202,28 @@ class Suivi:
                 p.wait(5)
             except subprocess.TimeoutExpired:
                 p.kill()
+
+    # ---------- avant l'accord ----------
+    def proposer(self, outil, entree, montrer):
+        """Ce que Qwen veut changer, calculé en fond d'après le fichier actuel : rien n'est écrit. False : rien à montrer pour cet outil."""
+        e = entree if isinstance(entree, dict) else {}
+        chemin = str(e.get("file_path") or "")
+        if self.refus or not chemin or outil not in ("Write", "Edit", "MultiEdit"):
+            return False
+        m = [x for x in (e.get("edits") or [] if outil == "MultiEdit" else [e] if outil == "Edit" else []) if isinstance(x, dict)]
+
+        def calculer():
+            try:
+                p = self._demander("proposer", chemin=os.path.join(self.dossier, chemin), ecrire="1" if outil == "Write" else "0", contenu=str(e.get("content") or ""),
+                                   avants=json.dumps([str(x.get("old_string") or "") for x in m]), apres=json.dumps([str(x.get("new_string") or "") for x in m]),
+                                   tout=json.dumps([bool(x.get("replace_all")) for x in m]))["proposition"]
+                lignes = en_lignes(p["Lignes"])
+                montrer({"nouveau": p["Nouveau"], "plus": p["Plus"], "moins": p["Moins"], "message": p["Message"] or "", "total": len(lignes), "lignes": lignes[:MAX_APERCU]})
+            except Exception as x:
+                self.log(f"Aperçu avant accord impossible : {x}")
+                montrer({"message": "Aperçu impossible : regarde la demande sur le PC avant d'autoriser.", "total": 0, "lignes": []})
+        self.fil.submit(calculer)
+        return True
 
     # ---------- demandes du panneau ----------
     def _photos(self, i):

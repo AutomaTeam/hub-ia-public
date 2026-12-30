@@ -1,14 +1,14 @@
 """Sauvegarde du HUB IA dans une archive .zip datee (bouton « Sauvegarder » du hub, page Reglages).
 
-  python sauvegarde.py --destination E:/Sauvegardes [--sortie resultat.json]
+  python sauvegarde.py --destination E:/Sauvegardes [--sortie resultat.json] [--auto]
 
 Dedans : le programme (fichiers actuels et historique git complet), les discussions Qwen et leurs reglages, la base du Labo
 (copie coherente, meme si le Labo tourne), ses reglages et suites, les bilans des agents et du banc, ceux de l'Atelier,
 et la liste des modeles installes pour les retelecharger.
 Pas dedans : les modeles, le cache des conversations, les journaux, les discussions d'essai du dossier temporaire, et les
 secrets (code du telephone, jetons Hugging Face et du juge).
-L'archive est relue en entier avant d'etre declaree bonne ; un echec ne laisse pas de fichier a moitie ecrit. Aucune
-ancienne sauvegarde n'est supprimee.
+L'archive est restauree pour de vrai dans un dossier temporaire avant d'etre declaree bonne ; un echec ne laisse pas de fichier
+a moitie ecrit. --auto (sauvegarde de la semaine) : garde les 8 dernieres automatiques. Les autres ne sont jamais supprimees.
 """
 import argparse
 import contextlib
@@ -34,7 +34,7 @@ Discussions Qwen\\       copier dans %USERPROFILE%\\.claude-qwen
 Données\\                copier dans « HUB IA\\Données »
 modeles.json            modeles qui etaient installes (a retelecharger depuis le Labo, « Catalogue Hugging Face »)
 
-Fermer le hub avant de copier (clic droit sur l'icone Q > Quitter). Ensuite, dans Reglages : generer un nouveau code pour
+Fermer le hub avant de copier (clic droit sur l'icone >_ pres de l'horloge > Quitter le hub). Ensuite, dans Reglages : generer un nouveau code pour
 le telephone et ressaisir le jeton Hugging Face s'il y en avait un. Ils ne sont pas dans la sauvegarde.
 Llama.cpp se reinstalle depuis Modeles & disque. Sur un PC neuf, commencer par « Installer Hub IA.exe ».
 """
@@ -86,11 +86,48 @@ def modeles(dossier):
     return liste
 
 
-def sauvegarder(racine, config, destination):
+def essayer(archive, attendus):
+    """Restauration d'essai : tout est extrait dans un dossier temporaire, puis la base, l'historique et les JSON sont ouverts."""
+    with tempfile.TemporaryDirectory(prefix="hub-restauration-", ignore_cleanup_errors=True) as tmp:
+        long = "\\\\?\\" if os.name == "nt" else ""        # chemins de plus de 260 caracteres
+        t = Path(long + os.path.realpath(tmp))
+        with zipfile.ZipFile(archive) as z:
+            taille = sum(i.file_size for i in z.infolist())
+            if shutil.disk_usage(tmp).free < taille * 1.2 + 1e9:
+                if z.testzip() or len(z.namelist()) != attendus:
+                    raise RuntimeError("archive illisible après écriture")
+                return "archive relue, mais pas assez de place pour un essai de restauration"
+            z.extractall(t)                 # verifie aussi le CRC de chaque fichier
+            for i in z.infolist():
+                f = t / i.filename
+                if not f.is_file() or f.stat().st_size != i.file_size:
+                    raise RuntimeError(f"restauration incomplète : {i.filename}")
+            if len(z.namelist()) != attendus:
+                raise RuntimeError("fichiers manquants dans l'archive")
+        base = t / "Données" / "LaboLLM" / "labo.db"
+        if base.exists():
+            with contextlib.closing(sqlite3.connect(str(base))) as c:
+                if c.execute("pragma integrity_check").fetchone()[0] != "ok":
+                    raise RuntimeError("la base du Labo restaurée est abîmée")
+        for f in (t / "modeles.json", t / "Données" / "LaboLLM" / "reglages.json"):
+            if f.exists():
+                json.loads(f.read_text(encoding="utf-8-sig"))
+        paquet = Path(tmp) / "historique.bundle"
+        if paquet.exists():
+            r = subprocess.run(["git", "clone", "-q", "--bare", str(paquet), str(Path(tmp) / "historique.git")], capture_output=True, creationflags=SANS_FENETRE)
+            if r.returncode:
+                raise RuntimeError("l'historique git restauré est illisible")
+    return ""
+
+
+AUTO = re.compile(r"^Hub IA \d{4}-\d\d-\d\d \d\dh\d\dm\d\d \(auto\)\.zip$")
+
+
+def sauvegarder(racine, config, destination, auto=False, garder=8):
     racine, config, destination = Path(racine), Path(config), Path(destination)
     donnees, avis, conversations = racine / "Données", [], 0
     destination.mkdir(parents=True, exist_ok=True)
-    cible = destination / f"Hub IA {datetime.datetime.now():%Y-%m-%d %Hh%Mm%S}.zip"
+    cible = destination / f"Hub IA {datetime.datetime.now():%Y-%m-%d %Hh%Mm%S}{' (auto)' if auto else ''}.zip"
     partiel = cible.with_suffix(".partiel")
     try:
         with tempfile.TemporaryDirectory(prefix="hub-sauvegarde-") as tmp, \
@@ -160,16 +197,19 @@ def sauvegarder(racine, config, destination):
             liste = modeles(donnees / "GodotLocalAI" / "HuggingFace")
             z.writestr("modeles.json", json.dumps(liste, ensure_ascii=False, indent=1))
             n = len(z.namelist())
-        with zipfile.ZipFile(partiel) as z:       # relecture complete (CRC de chaque fichier)
-            mauvais = z.testzip()
-            if mauvais or len(z.namelist()) != n:
-                raise RuntimeError(f"archive illisible après écriture ({mauvais or 'fichiers manquants'})")
+        essai = essayer(partiel, n)
+        if essai:
+            avis.append(essai)
         os.replace(partiel, cible)
     except BaseException:
         with contextlib.suppress(OSError):
             partiel.unlink()
         raise
-    return {"ok": True, "fichier": str(cible), "octets": cible.stat().st_size, "fichiers": n, "conversations": conversations,
+    if auto:
+        for f in sorted(p for p in destination.iterdir() if AUTO.match(p.name))[:-garder]:
+            with contextlib.suppress(OSError):
+                f.unlink()
+    return {"ok": True, "restauree": not essai, "fichier": str(cible), "octets": cible.stat().st_size, "fichiers": n, "conversations": conversations,
             "modeles": len(liste), "avis": avis, "date": datetime.datetime.now().isoformat(timespec="seconds"),
             "meme_disque": os.path.splitdrive(cible.resolve())[0].lower() == os.path.splitdrive(racine.resolve())[0].lower(),
             "libre": shutil.disk_usage(destination).free}
@@ -181,9 +221,10 @@ def main():
     a.add_argument("--racine", default=str(Path(__file__).resolve().parent.parent))
     a.add_argument("--config", default=str(Path.home() / ".claude-qwen"))
     a.add_argument("--sortie", default="", help="resultat en JSON (lu par le hub)")
+    a.add_argument("--auto", action="store_true", help="sauvegarde de la semaine : les 8 dernieres sont gardees")
     a = a.parse_args()
     try:
-        r = sauvegarder(a.racine, a.config, a.destination)
+        r = sauvegarder(a.racine, a.config, a.destination, a.auto)
     except Exception as e:
         r = {"ok": False, "erreur": str(e) or type(e).__name__}
     if a.sortie:

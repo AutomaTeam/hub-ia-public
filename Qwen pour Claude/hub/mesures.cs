@@ -70,6 +70,52 @@ public static string Programmes(string[] noms) {
     } finally { CloseHandle(h); }
 }
 
+// Lecture de la derniere demande, d'apres le journal de llama-server (deja en memoire, tout est en ASCII). null : aucune.
+// 0 tache, 1 debut, 2 dernier point (secondes depuis le demarrage du moteur), 3 jetons de la demande, 4 a lire (le reste etait en
+// memoire ; -1 pas encore dit), 5 lus, 6 lecture finie
+private static readonly System.Text.RegularExpressions.Regex ReLigneMoteur = new System.Text.RegularExpressions.Regex(@"^(\d+)\.(\d\d)\.(\d{3})\.\d{3} .*?\| task (\d+) \| (.*)$");
+private static readonly System.Text.RegularExpressions.Regex ReNombre = new System.Text.RegularExpressions.Regex(@"n_tokens = +(\d+)");
+public static double[] LectureMoteur(string journal) {
+    int k = journal.LastIndexOf("| new prompt,", StringComparison.Ordinal);
+    if (k < 0) return null;
+    int debut = journal.LastIndexOf('\n', k) + 1; double[] r = null; double depart = 0;
+    foreach (string l in journal.Substring(debut).Split('\n')) {
+        var m = ReLigneMoteur.Match(l.TrimEnd('\r'));
+        if (!m.Success) continue;
+        double t = int.Parse(m.Groups[1].Value) * 60.0 + int.Parse(m.Groups[2].Value) + int.Parse(m.Groups[3].Value) / 1000.0, id = double.Parse(m.Groups[4].Value);
+        string s = m.Groups[5].Value; var n = ReNombre.Match(s); double v = n.Success ? double.Parse(n.Groups[1].Value) : 0;
+        if (r == null) { if (!n.Success) return null; r = new double[] { id, t, t, v, -1, 0, 0 }; continue; }
+        if (id != r[0]) continue;
+        if (s.StartsWith("cached n_tokens")) {
+            if (r[4] < 0) { depart = v; r[4] = Math.Max(0, r[3] - v); }
+            else if (v - depart > r[5]) r[5] = v - depart;
+            r[2] = t;
+        } else if (s.StartsWith("prompt processing")) { if (v > r[5]) r[5] = v; r[2] = t; }
+        else if (s.StartsWith("init sampler") || s.StartsWith("n_gen") || s.StartsWith("prompt eval") || s.StartsWith("stop processing")) { r[6] = 1; break; }
+    }
+    return r;
+}
+
+// Dernieres reponses ecrites dans ce morceau de journal : { tache, jetons lus, ms, jetons ecrits, ms, jetons en memoire }, au plus max.
+private static readonly System.Text.RegularExpressions.Regex ReTache = new System.Text.RegularExpressions.Regex(@"\| task (\d+) \|"),
+    ReDebit = new System.Text.RegularExpressions.Regex(@"(prompt eval|\|\s+eval) time =\s+([\d.]+) ms /\s+(\d+) tokens"), ReFinTache = new System.Text.RegularExpressions.Regex(@"stop processing: n_tokens = (\d+)");
+public static double[][] ReponsesMoteur(string journal, int max) {
+    var par = new System.Collections.Generic.Dictionary<string, double[]>(); var ordre = new System.Collections.Generic.List<double[]>();
+    var fr = System.Globalization.CultureInfo.InvariantCulture;
+    foreach (string l in journal.Split('\n')) {
+        if (l.IndexOf("| task ", StringComparison.Ordinal) < 0) continue;
+        var m = ReTache.Match(l); if (!m.Success) continue;
+        double[] x;
+        if (!par.TryGetValue(m.Groups[1].Value, out x)) { x = new double[] { double.Parse(m.Groups[1].Value, fr), 0, 0, 0, 0, 0 }; par[m.Groups[1].Value] = x; ordre.Add(x); }
+        var d = ReDebit.Match(l);
+        if (d.Success) { int i = d.Groups[1].Value[0] == 'p' ? 1 : 3; x[i] = double.Parse(d.Groups[3].Value, fr); x[i + 1] = double.Parse(d.Groups[2].Value, fr); }
+        else if ((d = ReFinTache.Match(l)).Success) x[5] = double.Parse(d.Groups[1].Value, fr);
+    }
+    ordre.RemoveAll(x => !(x[3] > 1 || x[1] > 0));
+    if (ordre.Count > max) ordre.RemoveRange(0, ordre.Count - max);
+    return ordre.ToArray();
+}
+
 // NVIDIA : bibliotheque du pilote, celle que nvidia-smi utilise lui-meme.
 [StructLayout(LayoutKind.Sequential)] private struct MemoireNvml { public uint version; public ulong total, reserve, libre, utilise; }
 [StructLayout(LayoutKind.Sequential)] private struct ChargeNvml { public uint calcul, memoire; }

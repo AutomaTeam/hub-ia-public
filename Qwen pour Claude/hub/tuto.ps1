@@ -37,7 +37,7 @@ function Update-Tuto([double]$vise = -1) {
     $n = 0; for ($i = 0; $i -lt $t.Debuts.Count; $i++) { if ($t.Debuts[$i] -le $s + 0.3) { $n = $i } }
     if ($n -ne $t.Chapitre) {
         $t.Chapitre = $n
-        for ($i = 0; $i -lt $t.Boutons.Count; $i++) { $t.Boutons[$i].Foreground = Get-Brosse $(if ($i -eq $n) { '#6FD6BB' } else { '#C6CED4' }) }
+        for ($i = 0; $i -lt $t.Boutons.Count; $i++) { $t.Boutons[$i].Foreground = Get-Brosse $(if ($i -eq $n) { '#Menthe' } else { '#Doux' }) }
         if ($t.Boutons.Count) { $t.Boutons[$n].BringIntoView() }
     }
 }
@@ -59,13 +59,13 @@ function Show-Tuto {
     if ($script:Tuto) { [void]$script:Tuto.Win.Activate(); return }
     if (-not (Test-Path -LiteralPath $TutoVideo)) { Show-Toast 'Le tuto vidéo est absent de cette installation.' 'Jaune'; return }
     $infos = Read-Tuto
-    $d = [Windows.Markup.XamlReader]::Parse(@"
+    $d = [Windows.Markup.XamlReader]::Parse([QwenUi.Natif]::EnCouleurs(@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Tuto vidéo · HUB IA"
-        Width="1280" Height="700" MinWidth="640" MinHeight="420" Background="#0F1214" Foreground="#E9EDF0" FontFamily="Segoe UI" FontSize="14">
+        Width="1280" Height="700" MinWidth="640" MinHeight="420" Background="#Fond" Foreground="#Texte" FontFamily="Segoe UI" FontSize="14">
   <Window.Resources>$StylesXaml</Window.Resources>
   <DockPanel>
-    <ScrollViewer x:Name="Liste" DockPanel.Dock="Right" Width="230" VerticalScrollBarVisibility="Auto" Background="#0C0F11">
+    <ScrollViewer x:Name="Liste" DockPanel.Dock="Right" Width="230" VerticalScrollBarVisibility="Auto" Background="#Rail">
       <StackPanel Margin="10,14,10,10">
         <TextBlock Text="Chapitres" FontWeight="SemiBold" Margin="10,0,0,8"/>
         <StackPanel x:Name="Chapitres"/>
@@ -75,7 +75,7 @@ function Show-Tuto {
       <Button x:Name="Pause" DockPanel.Dock="Left" Style="{StaticResource Btn}" Content="Pause" MinWidth="82" Margin="0" VerticalAlignment="Center" ToolTip="Espace"/>
       <Button x:Name="Ecran" DockPanel.Dock="Right" Style="{StaticResource BtnNu}" Content="Plein écran" Margin="0" VerticalAlignment="Center" ToolTip="F"/>
       <Button x:Name="Son" DockPanel.Dock="Right" Style="{StaticResource BtnNu}" Content="Couper le son" Margin="0" VerticalAlignment="Center" ToolTip="M. Tout ce qui est dit est aussi écrit."/>
-      <TextBlock x:Name="Temps" DockPanel.Dock="Right" Text="0:00" Foreground="#98A3AC" VerticalAlignment="Center" Margin="14,0,8,0"/>
+      <TextBlock x:Name="Temps" DockPanel.Dock="Right" Text="0:00" Foreground="#Gris" VerticalAlignment="Center" Margin="14,0,8,0"/>
       <Border x:Name="Zone" Background="Transparent" Cursor="Hand" Margin="14,0,0,0" ToolTip="Cliquer pour avancer ou reculer">
         <ProgressBar x:Name="Barre" Style="{StaticResource Bar}" VerticalAlignment="Center" AutomationProperties.Name="Avancement du tuto"/>
       </Border>
@@ -89,7 +89,7 @@ function Show-Tuto {
     </Grid>
   </DockPanel>
 </Window>
-"@)
+"@))
     if ($grand) { $d.Icon = $grand }
     if ($Win.IsVisible) { $d.Owner = $Win; $d.WindowStartupLocation = 'CenterOwner' } else { $d.WindowStartupLocation = 'CenterScreen' }
     $t = @{ Win = $d; Pret = $false; Joue = $false; Fini = $false; Plein = $false; Duree = 0.0; Chapitre = -1; Debuts = @(); Boutons = @() }

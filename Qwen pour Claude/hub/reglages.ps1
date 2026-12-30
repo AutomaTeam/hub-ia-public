@@ -94,9 +94,9 @@ function Update-Reglages {
     $Ui.CtxDesc.Text = $Contextes[[string]$P.contexte].desc + $(if ($P.modele -eq 'q4' -and $P.contexte -gt 131072) { ' Le MTP du modèle Q4 est coupé au-delà de 128k (pas de place sur la carte).' } else { '' }) + $note
     $pe = $Permissions[[string]$P.permissions]
     $Ui.PermDesc.Text = $pe.desc
-    $Ui.PermInfo.BorderBrush = Get-Brosse $(if ($pe.rouge) { '#4A2E2F' } else { '#262C31' })
-    $Ui.PermInfo.Background = Get-Brosse $(if ($pe.rouge) { '#2A1B1C' } else { '#20252A' })
-    $Ui.PermDesc.Foreground = Get-Brosse $(if ($pe.rouge) { '#F08A84' } else { '#C6CED4' })
+    $Ui.PermInfo.BorderBrush = Get-Brosse $(if ($pe.rouge) { '#CorailBord' } else { '#Trait' })
+    $Ui.PermInfo.Background = Get-Brosse $(if ($pe.rouge) { '#CorailFond' } else { '#Relief' })
+    $Ui.PermDesc.Foreground = Get-Brosse $(if ($pe.rouge) { '#Corail' } else { '#Doux' })
     Update-Avis
     Update-ChoixChat
 }

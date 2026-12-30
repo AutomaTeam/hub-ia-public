@@ -36,7 +36,7 @@ function Use-ProfilProjet {
         if ($pr.permissions -and $RbPerm.ContainsKey([string]$pr.permissions) -and $P.permissions -ne $pr.permissions) { $RbPerm[[string]$pr.permissions].IsChecked = $true; $change += $Permissions[[string]$pr.permissions].court }
         if ($null -ne $pr.web) { $script:P.web = [bool]$pr.web; $Ui.CbWeb.IsChecked = $P.web }
         if ($null -ne $pr.sons) { $script:P.sons = [bool]$pr.sons; $Ui.CbSons.IsChecked = $P.sons }
-        if ($change.Count) { Show-Toast "Réglages du projet repris : $($change -join ', ')." 'Cyan' }
+        if ($change.Count) { Show-Toast "Réglages du projet repris : $($change -join ', ')." 'Bleu' }
     } finally { $script:ApplicationProfil = $false }
 }
 $Ui.CbProfil.Add_Click({

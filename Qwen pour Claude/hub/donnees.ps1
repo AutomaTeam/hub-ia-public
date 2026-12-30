@@ -80,8 +80,9 @@ $Reflexions = [ordered]@{ '4096' = 'Normale'; '1024' = 'Courte'; '0' = 'Désacti
 function Get-Fenetre([int]$c) { if ($c -le 131072) { return [Math]::Min(120000, $c - 8192) } else { return $c - 12288 } }
 function Format-K([double]$n) { if ($n -ge 1000) { return ('{0:N0}k' -f ($n / 1000)) } return ('{0:N0}' -f $n) }
 
+. (Join-Path $Ici 'niveaux.ps1')   # niveau d'autorisation de chaque projet
 function Read-Prefs {
-    $p = [ordered]@{ modele = $(if ($Modeles.Count) { @($Modeles.Keys)[0] } else { '' }); permissions = 'manual'; web = $false; reflexion = 4096; sons = $true; contexte = 65536; dossiers = @() }
+    $p = [ordered]@{ modele = $(if ($Modeles.Count) { @($Modeles.Keys)[0] } else { '' }); permissions = 'manual'; web = $false; reflexion = 4096; sons = $true; contexte = 65536; dossiers = @(); niveaux = $null }
     if (Test-Path $PrefsFile) {
         try {
             $o = [IO.File]::ReadAllText($PrefsFile) | ConvertFrom-Json
@@ -94,10 +95,14 @@ function Read-Prefs {
     if (-not $Permissions.Contains([string]$p.permissions)) { $p.permissions = 'manual' }
     if (-not $Contextes.Contains([string]$p.contexte)) { $p.contexte = 65536 }
     if (-not $Reflexions.Contains([string]$p.reflexion)) { $p.reflexion = 4096 }
+    $p.niveaux = ConvertTo-Niveaux $p.niveaux
+    if ($null -eq $p.niveaux) { $p.niveaux = @{}; foreach ($d in $p.dossiers) { $p.niveaux[(Get-CleNiveau $d)] = [string]$p.permissions } }   # 1re fois : les projets connus gardent leur niveau
+    $p.permissions = Get-NiveauProjet $p $p.dossiers[0]
     $p.contexte = [int]$p.contexte; $p.reflexion = [int]$p.reflexion; $p.web = [bool]$p.web; $p.sons = [bool]$p.sons
     return $p
 }
 function Save-Prefs {
+    if ($null -ne $script:P.niveaux) { $script:P.niveaux[(Get-CleNiveau $script:P.dossiers[0])] = [string]$script:P.permissions }
     [IO.File]::WriteAllText($PrefsFile, ([pscustomobject]$script:P | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
     if (-not $ModeTest -and -not $script:ApplicationProfil -and (Get-Command Save-ProfilProjet -ErrorAction SilentlyContinue)) { Save-ProfilProjet }
 }
@@ -106,7 +111,11 @@ function Set-DossierActif([string]$d, [switch]$SansFil) {
     $d = $d.Trim().Trim('"')
     if (-not (Test-Path -LiteralPath $d -PathType Container)) { Show-Toast "Dossier introuvable : $d" 'Rouge'; return }
     $d = (Resolve-Path -LiteralPath $d).ProviderPath
+    $nouveau = -not $script:P.niveaux.ContainsKey((Get-CleNiveau $d)); $avant = $script:P.permissions
+    $script:P.permissions = Get-NiveauProjet $script:P $d   # avant tout enregistrement : le niveau de l'ancien projet ne passe pas au nouveau
     $script:P.dossiers = @(@($d) + @($script:P.dossiers | Where-Object { $_ -ne $d }) | Select-Object -First 8)
+    if ($RbPerm) { $RbPerm[[string]$script:P.permissions].IsChecked = $true }
+    if ($nouveau -and $avant -ne $script:P.permissions) { Show-Toast "Nouveau projet : autorisations sur « $($Permissions[$script:P.permissions].court) ». Tu peux les changer sous le message." 'Bleu' }
     Use-ProfilProjet   # reglages retenus pour ce projet (hub\profils.ps1)
     Save-Prefs
     Update-Projet
@@ -116,12 +125,12 @@ function Set-DossierActif([string]$d, [switch]$SansFil) {
 # options propres au hub (fichier a part : le menu terminal reecrit lanceur.json avec ses seules cles)
 function Read-HubPrefs {
     # petite machine : la relecture automatique doublerait le temps de chaque demande, elle se demande a la main
-    $h = @{ arretAuto = 0; notifs = $true; zone = $true; bulleVue = $false; relance = $true; relecture = ((Get-NiveauMachine $Machine) -ne 'legere'); rapide = $false; essai = $false; claudeOk = $false; tutoVu = $false; sauvegarde = ''; sauvegardeLe = '' }
+    $h = @{ arretAuto = 0; notifs = $true; zone = $true; bulleVue = $false; relance = $true; relecture = ((Get-NiveauMachine $Machine) -ne 'legere'); rapide = $false; recharge = $false; essai = $false; developpeur = $false; railPlie = $false; claudeOk = $false; tutoVu = $false; sauvegarde = ''; sauvegardeLe = ''; sauvegardeAuto = $true }
     if (Test-Path $HubPrefsFile) {
         try { $o = [IO.File]::ReadAllText($HubPrefsFile) | ConvertFrom-Json; foreach ($k in @($h.Keys)) { if ($o.PSObject.Properties[$k]) { $h[$k] = $o.$k } } } catch {}
     }
-    $h.arretAuto = [int]$h.arretAuto; $h.notifs = [bool]$h.notifs; $h.zone = [bool]$h.zone; $h.bulleVue = [bool]$h.bulleVue; $h.relance = [bool]$h.relance; $h.relecture = [bool]$h.relecture
-    $h.rapide = [bool]$h.rapide; $h.essai = [bool]$h.essai; $h.claudeOk = [bool]$h.claudeOk; $h.tutoVu = [bool]$h.tutoVu; $h.sauvegarde = [string]$h.sauvegarde; $h.sauvegardeLe = [string]$h.sauvegardeLe
+    $h.arretAuto = [int]$h.arretAuto; $h.notifs = [bool]$h.notifs; $h.recharge = [bool]$h.recharge; $h.zone = [bool]$h.zone; $h.bulleVue = [bool]$h.bulleVue; $h.relance = [bool]$h.relance; $h.relecture = [bool]$h.relecture
+    $h.sauvegardeAuto = [bool]$h.sauvegardeAuto; $h.developpeur = [bool]$h.developpeur; $h.rapide = [bool]$h.rapide; $h.essai = [bool]$h.essai; $h.railPlie = [bool]$h.railPlie -and -not $ModeTest; $h.claudeOk = [bool]$h.claudeOk; $h.tutoVu = [bool]$h.tutoVu; $h.sauvegarde = [string]$h.sauvegarde; $h.sauvegardeLe = [string]$h.sauvegardeLe
     return $h
 }
 function Save-HubPrefs { if ($ModeTest) { return }; [IO.File]::WriteAllText($HubPrefsFile, ([pscustomobject]$script:HP | ConvertTo-Json), (New-Object Text.UTF8Encoding($false))) }
@@ -142,7 +151,7 @@ function Get-Apercu($fic) {
                 $o = $l | ConvertFrom-Json
                 if ($o.isMeta) { continue }
                 $c = $o.message.content
-                $t = if ($c -is [string]) { $c } else { [string](@($c | Where-Object { $_.type -eq 'text' } | ForEach-Object { $_.text }) -join ' ') }
+                $t = if ($c -is [string]) { $c } else { [string](@($c | Where-Object { $_.type -eq 'text' -and -not ([string]$_.text).TrimStart().StartsWith('<') } | ForEach-Object { $_.text }) -join ' ') }
                 $t = ($t -replace '\s+', ' ').Trim()
                 if ($t -and -not $t.StartsWith('<')) { return $t }
             }

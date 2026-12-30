@@ -31,7 +31,7 @@ Bien demander
 Ajouter un modèle ou un logiciel
   Réglages > Modèles et logiciels > Ajouter… : modèles conseillés pour ce PC, Python, Node.js, Blender, Godot,
   Unity, Tailscale (téléphone), Docker. Rien n'est obligatoire, et ce qui n'est pas installé reste masqué.
-  Le menu Outils > Labo permet d'aller plus loin : catalogue Hugging Face, tests, comparaisons.
+  Modèles > Labo permet d'aller plus loin : catalogue Hugging Face, tests, comparaisons.
 
 Quel PC pour quel modèle (ordre de grandeur)
   8 à 16 Go de RAM, sans carte graphique    Qwen3.5 4B : lent, pour de petites demandes
@@ -42,17 +42,17 @@ Quel PC pour quel modèle (ordre de grandeur)
   Cartes NVIDIA, AMD et Intel. L'assistant fait ce choix à votre place. Sans carte graphique, compter quelques
   minutes avant la première réponse d'une discussion ; les suivantes viennent plus vite.
 
-Le menu Outils
-  Projets, Suivi        fiches, notes et tâches de vos projets
-  Labo                  trouver, tester et comparer des modèles
-  Serveur Qwen          démarrer, arrêter, régler la mémoire ; libérer la carte graphique pour un jeu
-  Modèles & disque      fichiers installés, place occupée, mise à jour du moteur
+En bas à gauche
+  Discussions           revenir à la discussion ouverte
+  Projets               fiches, notes et tâches de vos projets (Projets, Suivi)
+  Modèles               fichiers installés et place occupée ; Labo : trouver, tester et comparer
+  Qwen                  démarrer, arrêter, régler la mémoire, libérer la carte graphique pour un jeu ; Agents
   Réglages              lancement avec Windows, notifications, téléphone, ajouts
   Ctrl+K cherche n'importe quel réglage.
 
 Si quelque chose coince
   - « Aucun modèle » : Réglages > Ajouter…
-  - Très lent : fermer les jeux et logiciels 3D (Outils > Serveur Qwen > Libérer la carte graphique), ou
+  - Très lent : fermer les jeux et logiciels 3D (Qwen > Serveur > Libérer la carte graphique), ou
     prendre un modèle plus léger.
   - Installation coupée : relancer l'installateur, il reprend où il en était.
 

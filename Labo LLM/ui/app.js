@@ -118,6 +118,7 @@ async function poll() {
     if (missed) { lastSystem = 0; S.local = null; }
     missed = 0;
     refreshSystem();
+    mission(d.conv);
     if (d.samples.length) { S.samples.push(...d.samples); S.lastT = d.samples[d.samples.length - 1].t; if (S.samples.length > 900) S.samples.splice(0, S.samples.length - 900); }
     if (d.logs.length) { S.logs.push(...d.logs); S.lastLog = d.logs[d.logs.length - 1].id; if (S.logs.length > 500) S.logs.splice(0, S.logs.length - 500); }
     const cur = d.runner.current?.run_id ?? null;
@@ -240,6 +241,8 @@ async function render() {
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.p === page || (page === "model" && a.dataset.p === "catalog") || (page === "run" && a.dataset.p === "results")));
   highlight(page);
   Workspace.section(page);
+  if (Workspace.group(page) === "labo") suites().catch(() => { });      // inutile aux discussions et aux projets
+  mission();
   sidebar();
   const main = $("#main"), key = location.hash, same = shown === key;
   if (shown != null && !main.hasAttribute("aria-busy")) positions.set(shown, main.scrollTop);
@@ -395,9 +398,9 @@ PAGES.dashboard = async (el) => {
     $("#t-vram").textContent = F.n(s.vram_used, 1) + " Go"; $("#t-vram-s").textContent = `sur ${F.n(s.vram_total, 0)} Go`;
     $("#t-gpu").textContent = F.n(s.gpu_util, 0) + " %"; $("#t-gpu-s").textContent = `${F.n(s.gpu_temp, 0)} °C · ${F.n(s.gpu_power, 0)} W`;
     $("#t-ram").textContent = F.n(s.ram_used, 0) + " Go";
-    Charts.spark($("#sp-vram"), sm.map(x => x.vram_used), "#6FD6BB", s.vram_total);
-    Charts.spark($("#sp-gpu"), sm.map(x => x.gpu_util), "#6FD6BB", 100);
-    Charts.spark($("#sp-ram"), sm.map(x => x.ram_used), "#6FD6BB", s.ram_total);
+    Charts.spark($("#sp-vram"), sm.map(x => x.vram_used), "var(--c-menthe)", s.vram_total);
+    Charts.spark($("#sp-gpu"), sm.map(x => x.gpu_util), "var(--c-menthe)", 100);
+    Charts.spark($("#sp-ram"), sm.map(x => x.ram_used), "var(--c-menthe)", s.ram_total);
     paintChart();
     activity($("#activity"),runs);
   });
@@ -420,9 +423,9 @@ function liveChart(el, sm, height = 170) {
   if (!el) return;
   const t0 = sm.length ? sm[sm.length - 1].t : 0;
   Charts.line(el, [
-    { name: "VRAM %", unit: "%", color: "#8FB4E3", points: sm.map(s => [s.t - t0, s.vram_total ? s.vram_used / s.vram_total * 100 : null]) },
-    { name: "Charge GPU %", unit: "%", color: "#6FD6BB", points: sm.map(s => [s.t - t0, s.gpu_util]) },
-    { name: "Température °C", unit: "°C", color: "#E0B15A", points: sm.map(s => [s.t - t0, s.gpu_temp]) },
+    { name: "VRAM %", unit: "%", color: "var(--c-glace)", points: sm.map(s => [s.t - t0, s.vram_total ? s.vram_used / s.vram_total * 100 : null]) },
+    { name: "Charge GPU %", unit: "%", color: "var(--c-menthe)", points: sm.map(s => [s.t - t0, s.gpu_util]) },
+    { name: "Température °C", unit: "°C", color: "var(--c-ambre)", points: sm.map(s => [s.t - t0, s.gpu_temp]) },
   ], { height, ymax: 100, xfmt: v => (v > -1 ? "maintenant" : F.dur(-v)), yfmt: v => v.toFixed(0), area: false, legend: true });
 }
 function activity(el, history) {
@@ -585,19 +588,6 @@ PAGES.catalog = async (el) => {
 };
 
 /* ---------- fiche d'un modele HF ---------- */
-function md(src) {
-  let s = esc(src);
-  const blocks = [];
-  s = s.replace(/```[\w-]*\n([\s\S]*?)```/g, (_, c) => { blocks.push(`<pre><code>${c}</code></pre>`); return `\u0000${blocks.length - 1}\u0000`; });
-  s = s.replace(/^###### (.*)$/gm, "<h6>$1</h6>").replace(/^##### (.*)$/gm, "<h5>$1</h5>").replace(/^#### (.*)$/gm, "<h4>$1</h4>")
-    .replace(/^### (.*)$/gm, "<h3>$1</h3>").replace(/^## (.*)$/gm, "<h2>$1</h2>").replace(/^# (.*)$/gm, "<h2>$1</h2>")
-    .replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
-    .replace(/!\[[^\]]*\]\((https?:[^)\s]+)[^)]*\)/g, "")
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)[^)]*\)/g, `<a href="$2" target="_blank" rel="noopener">$1</a>`)
-    .replace(/&lt;(\/?)(br|p|div|img|a|h\d|span|picture|source|table|tr|td|th|thead|tbody|ul|li|ol|em|strong|b|i|sup|sub|details|summary|center)[^&]*?&gt;/gi, "")
-    .replace(/^\s*[-*] (.*)$/gm, "• $1").replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]);
-}
 PAGES.model = async (el, [repo]) => {
   el.innerHTML = `<div class="empty"><span class="loader"></span> Chargement de ${esc(repo)}…</div>`;
   const m = await api.get("/hf/model?repo=" + encodeURIComponent(repo));
@@ -633,7 +623,7 @@ PAGES.model = async (el, [repo]) => {
       <div class="card"><h2>Étiquettes</h2><div class="row" style="gap:5px">${(m.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join("")}</div></div>
     </div>
   </div>
-  ${m.readme ? `<div class="card" style="margin-top:16px"><details><summary><b>Présentation du modèle (README)</b></summary><div class="md" style="margin-top:12px">${md(m.readme)}</div></details></div>` : ""}`;
+  ${m.readme ? `<div class="card" style="margin-top:16px"><details><summary><b>Présentation du modèle (README)</b></summary><div class="md" style="margin-top:12px">${md(m.readme.replace(/<!--[\s\S]*?-->|<\/?[a-z][^<>]*>/gi, ""))}</div></details></div>` : ""}`;
   $$("[data-test]").forEach(b => b.onclick = () => { store.set("preselect", [{ kind: "local", key: b.dataset.test }]); go("#/tests"); });
   $$("[data-v]").forEach(b => b.onclick = async () => {
     const g = m.variants.find(v => v.key === b.dataset.v);
@@ -740,7 +730,7 @@ PAGES.tests = async (el, [arg]) => {
         <label class="chk"><input type="checkbox" id="o-proj" ${o.mmproj ? "checked" : ""}> Charger la vision (mmproj)</label>
       </div>
       <label class="chk" style="margin-top:14px" title="Les tests attendent 1 h du matin. Le serveur Qwen du hub est alors arrêté s'il ne répond à rien, et le hub le relance et t'envoie le bilan au réveil."><input type="checkbox" id="o-nuit" ${o.nuit ? "checked" : ""}> 🌙 <b>Cette nuit</b> (entre 1 h et 7 h : carte graphique libérée si Qwen ne travaille pas, bilan au réveil)</label>
-      ${hub.running ? `<div class="card" style="margin-top:14px;background:#E0B15A0d;border-color:#E0B15A44"><label class="chk"><input type="checkbox" id="o-stophub" ${o.stop_hub ? "checked" : ""}> <b>Arrêter le serveur Qwen du hub avant les tests de modèles locaux</b></label>
+      ${hub.running ? `<div class="card" style="margin-top:14px;background:rgba(var(--c-ambre-rgb),.05);border-color:rgba(var(--c-ambre-rgb),.267)"><label class="chk"><input type="checkbox" id="o-stophub" ${o.stop_hub ? "checked" : ""}> <b>Arrêter le serveur Qwen du hub avant les tests de modèles locaux</b></label>
         <div class="hint" style="margin-top:4px">Il occupe ${F.n(last().vram_used, 1)} Go de VRAM. Sans l'arrêter, les modèles testés auront peu de VRAM et les vitesses mesurées seront faussées. Claude Code sur Qwen ne répondra plus jusqu'au redémarrage depuis le hub.</div></div>` : ""}
       <details style="margin-top:12px"><summary class="small">Options avancées</summary><div class="grid g3" style="margin-top:10px">
         <label class="f"><span>Arguments llama-server en plus</span><input id="o-extra" class="mono" placeholder="ex. --ubatch-size 1024" value="${esc(o.extra_args)}"></label>
@@ -979,7 +969,7 @@ PAGES.queue = async (el) => {
         const rs = runCache.results.slice().reverse();
         $("#q-res").innerHTML = rs.length ? `<div class="tablewrap" style="max-height:340px"><table><thead><tr><th>Suite</th><th>Test</th><th>Score</th><th>Détail</th><th class="right">Écriture</th><th class="right">1er jeton</th></tr></thead><tbody>${rs.slice(0, 40).map(r => `<tr><td class="nowrap">${suiteIcon(r.suite)} ${esc(suiteName(r.suite))}</td><td>${esc(r.title)}</td><td>${r.score == null ? `<span class="dim">mesure</span>` : scoreCell(r.score * 100)}</td><td class="small muted" style="max-width:420px">${esc((r.detail || "").split("\n")[0])}</td><td class="right num nowrap">${F.tps(r.tg_tps)}</td><td class="right num">${F.ms(r.ttft)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty small">Pas encore de résultat.</div>`;
         const pts = runCache.results.filter(r => r.tg_tps && !r.test_id.startsWith("bench")).map((r, i) => [i + 1, r.tg_tps]);
-        Charts.line($("#q-tps"), [{ name: "écriture (j/s)", unit: "j/s", color: "#6FD6BB", points: pts }], { height: 190, dots: true, xfmt: v => "test " + Math.round(v), empty: "Les vitesses apparaîtront au fil des réponses" });
+        Charts.line($("#q-tps"), [{ name: "écriture (j/s)", unit: "j/s", color: "var(--c-menthe)", points: pts }], { height: 190, dots: true, xfmt: v => "test " + Math.round(v), empty: "Les vitesses apparaîtront au fil des réponses" });
       }
     }
   });
@@ -1035,6 +1025,7 @@ PAGES.results = async (el, [scope]) => {
   <section id="expert-review" class="card review" aria-label="Analyse Expert" hidden></section>
   <div class="rank-sort"><select id="rank-by" aria-label="Trier par"></select><button id="rank-order" aria-label="Inverser le tri"></button></div>
   <div class="card" style="padding:0"><div class="tablewrap" id="r-lb"></div></div>
+  <details class="fold r-graphes" id="r-graphes" ${compact.matches ? "" : "open"}><summary>Graphiques</summary>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Score selon la vitesse d'écriture</h2><div class="chart" id="r-scatter"></div><div class="hint">En haut à droite : les modèles à la fois bons et rapides.</div></div>
     <div class="card"><h2>Profil par suite (5 premiers)</h2><div class="chart" id="r-radar"></div></div>
@@ -1042,12 +1033,13 @@ PAGES.results = async (el, [scope]) => {
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Vitesse d'écriture (llama-bench / API)</h2><div id="r-tg"></div></div>
     <div class="card"><h2>Score par Go de modèle (efficacité)</h2><div id="r-eff"></div></div>
-  </div>
+  </div></details>
   <div class="card" style="margin-top:16px"><div class="row between"><h2>Historique des exécutions</h2><input id="r-filter" placeholder="Filtrer…" style="width:220px"></div><div class="tablewrap" id="r-hist"></div></div>`;
   $("#r-mode").value = mode;
   const runs = await api.get("/runs");
   if (!el.isConnected) return;
-  let revision = 0;
+  let revision = 0, touteHistoire = false;
+  $("#r-graphes",el).ontoggle = e => { if (e.target.open && e.target.dataset.vu !== "1") draw(); };
   const draw = async () => {
     const token = ++revision;
     const lb = mode === "expert" ? expertRows(runs) : await api.get("/leaderboard?mode=" + mode);
@@ -1082,14 +1074,16 @@ PAGES.results = async (el, [scope]) => {
       <tbody>${lb.map((r, i) => `<tr class="click" data-run="${r.run_id}"><td><input type="checkbox" class="r-sel" aria-label="Comparer ${esc(r.model_name)}" ${checked.has(r.model_key) ? "checked" : ""} value="${esc(r.model_key)}" onclick="event.stopPropagation()"></td><td class="dim">${i + 1}</td>
         <td><b>${esc(r.model_name)}</b><div class="small dim">${esc(r.quant || "")} ${r.params_b ? "· " + F.params(r.params_b) : ""} ${r.kind === "endpoint" ? "· API" : ""} ${r.tag ? `· <span class="pill">${esc(r.tag)}</span>` : ""}</div></td>
         <td class="right num nowrap">${r.size_bytes ? F.gb(r.size_bytes) : "—"}</td><td style="min-width:150px">${scoreBar(r.summary.score)}<div class="small dim">${(n => `${n} suite${n === 1 ? "" : "s"} notée${n === 1 ? "" : "s"}${n < 3 ? ` <span class="pill warn" title="Score calculé sur peu de suites : peu comparable aux modèles testés plus largement">partiel</span>` : ""}`)(Object.values(r.summary.by_suite).filter(v => v.score != null).length)}</div></td>
-        ${sids.map(id => `<td class="center">${scoreCell(r.summary.by_suite[id]?.score)}</td>`).join("")}
-        <td class="right num nowrap">${F.tps(r.summary.bench_tg ?? r.summary.tg)}</td><td class="right num nowrap">${F.tps(r.summary.bench_pp ?? r.summary.pp)}</td><td class="right num">${F.ms(r.summary.ttft)}</td><td class="right num nowrap">${F.g(r.summary.vram_peak)}</td></tr>`).join("")}</tbody></table>`
+        ${sids.map(id => `<td class="center r-sec">${scoreCell(r.summary.by_suite[id]?.score)}</td>`).join("")}
+        <td class="right num nowrap r-tg">${F.tps(r.summary.bench_tg ?? r.summary.tg)}</td><td class="right num nowrap r-sec">${F.tps(r.summary.bench_pp ?? r.summary.pp)}</td><td class="right num r-sec">${F.ms(r.summary.ttft)}</td><td class="right num nowrap r-sec">${F.g(r.summary.vram_peak)}</td>
+        <td class="r-plus"><button class="ghost" aria-expanded="false">Détails ${icon("down")}</button></td></tr>`).join("")}</tbody></table>`
       : `<div class="empty"><div class="big">🏆</div>Aucun résultat pour l'instant. <a href="#/tests">Lancer des tests</a></div>`;
     $("#r-cmp").disabled = $$(".r-sel:checked").length < 2;
     const labels = ["","","","Taille","",...sids.map(suiteShort),"Écriture","Lecture","1er jeton","Pic VRAM"];
     $$("#r-lb tr[data-run]").forEach(row => {
       [...row.cells].forEach((cell,i) => { if (labels[i]) cell.dataset.label = labels[i]; });
     });
+    $$("#r-lb .r-plus button").forEach(b => b.onclick = e => { e.stopPropagation(); b.setAttribute("aria-expanded", String(b.closest("tr").classList.toggle("ouvert"))); });
     $$("#r-lb th.sort").forEach(t => t.onclick = () => { if (sortK === t.dataset.k) asc = !asc; else { sortK = t.dataset.k; asc = t.dataset.k === "name" || t.dataset.k === "ttft"; } store.set("lbsort", sortK); draw(); });
     // Un appui à côté de la petite case coche le modèle au lieu d'ouvrir la page.
     $$("#r-lb tr[data-run]").forEach(tr => tr.onclick = e => e.target.closest("td")?.cellIndex === 0 ? $(".r-sel", tr).click() : go("#/run/" + tr.dataset.run));
@@ -1098,20 +1092,25 @@ PAGES.results = async (el, [scope]) => {
       $("#r-cmp").disabled = $$(".r-sel:checked").length < 2;
     });
     $("#r-cmp").onclick = () => { store.set("lbmode",mode); store.set("compare", $$(".r-sel:checked").map(c => c.value)); go("#/compare"); };
+    // Graphiques repliés (téléphone) : dessinés seulement quand on les ouvre.
+    if (!$("#r-graphes",el).open) { delete $("#r-graphes",el).dataset.vu; return; }
+    $("#r-graphes",el).dataset.vu = "1";
     Charts.scatter($("#r-scatter"), lb.map((r, i) => ({ x: r.summary.bench_tg ?? r.summary.tg, y: r.summary.score, label: r.model_name, color: Charts.PALETTE[i % 8], onclick: () => go("#/run/" + r.run_id), extra: F.gb(r.size_bytes) })), { xlabel: "écriture (jetons/s)", ylabel: "score", ymax: 100, empty: "Il faut un score et une vitesse (suite Vitesse)" });
     const top = lb.filter(r => r.summary.score != null).slice(0, 5);
     Charts.radar($("#r-radar"), sids.map(id => ({ key: id, label: suiteShort(id) })), top.map(r => ({ name: r.model_name, values: Object.fromEntries(sids.map(id => [id, r.summary.by_suite[id]?.score])) })));
     Charts.bars($("#r-tg"), lb.filter(r => r.summary.bench_tg ?? r.summary.tg).sort((a, b) => (b.summary.bench_tg ?? b.summary.tg) - (a.summary.bench_tg ?? a.summary.tg)).map((r, i) => ({ label: r.model_name, value: r.summary.bench_tg ?? r.summary.tg, color: Charts.PALETTE[(i + 1) % 8] })), { unit: "j/s" });
-    Charts.bars($("#r-eff"), lb.filter(r => r.summary.score != null && r.size_bytes).map(r => ({ label: r.model_name, value: r.summary.score / (r.size_bytes / 2 ** 30), color: "#B9A6E0" })).sort((a, b) => b.value - a.value), { fmt: v => v.toFixed(1), unit: "pts/Go" });
+    Charts.bars($("#r-eff"), lb.filter(r => r.summary.score != null && r.size_bytes).map(r => ({ label: r.model_name, value: r.summary.score / (r.size_bytes / 2 ** 30), color: "var(--c-lilas)" })).sort((a, b) => b.value - a.value), { fmt: v => v.toFixed(1), unit: "pts/Go" });
   };
   const drawHist = () => {
     if (!el.isConnected) return;
     const f = ($("#r-filter").value || "").toLowerCase();
     const rs = runs.filter(r => !f || (r.model_name + " " + r.status + " " + (r.tag || "") + " " + r.suites.join(" ")).toLowerCase().includes(f));
+    const montre = compact.matches && !touteHistoire ? rs.slice(0, 10) : rs;
     $("#r-hist").innerHTML = rs.length ? `<table><thead><tr><th>#</th><th>Date</th><th>Modèle</th><th>Suites</th><th>Statut</th><th>Score</th><th class="right">Durée</th><th></th></tr></thead><tbody>
-      ${rs.map(r => `<tr class="click" data-run="${r.id}"><td class="dim">${r.id}</td><td class="small nowrap">${F.date(r.created)}</td><td>${esc(r.model_name)} ${r.tag ? `<span class="pill">${esc(r.tag)}</span>` : ""}</td>
+      ${montre.map(r => `<tr class="click" data-run="${r.id}"><td class="dim">${r.id}</td><td class="small nowrap">${F.date(r.created)}</td><td>${esc(r.model_name)} ${r.tag ? `<span class="pill">${esc(r.tag)}</span>` : ""}</td>
         <td class="small">${r.suites.map(s => suiteIcon(s)).join(" ")}</td><td>${statusPill(r.status)}</td><td>${scoreCell(r.summary?.score)}</td><td class="right small num">${F.dur(r.summary?.duration ?? (r.finished && r.started ? r.finished - r.started : null))}</td>
-        <td class="right"><button class="ghost sm danger" data-del="${r.id}" title="supprimer">🗑</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty small">Aucune exécution.</div>`;
+        <td class="right"><button class="ghost sm danger" data-del="${r.id}" title="supprimer">🗑</button></td></tr>`).join("")}</tbody></table>${montre.length < rs.length ? `<button class="ghost" id="r-tout">Voir les ${rs.length} exécutions</button>` : ""}` : `<div class="empty small">Aucune exécution.</div>`;
+    if ($("#r-tout",el)) $("#r-tout",el).onclick = () => { touteHistoire = true; drawHist(); };
     $$("#r-hist tr[data-run]").forEach(tr => tr.onclick = () => go("#/run/" + tr.dataset.run));
     $$("#r-hist [data-del]").forEach(b => b.onclick = async e => { e.stopPropagation(); if (!await confirmDlg("Supprimer cette exécution ?", "Ses résultats et mesures sont effacés définitivement de la base.", "Supprimer", true)) return; try { await api.del("/runs/" + b.dataset.del); runs.splice(runs.findIndex(r => r.id == b.dataset.del), 1); drawHist(); draw(); } catch (e) { fail(e); } });
   };
@@ -1135,8 +1134,8 @@ PAGES.run = async (el, [id]) => {
   el.innerHTML = `
   <div class="head"><div><div class="small"><a href="#/results">← Résultats</a></div><h1>#${r.id} · ${esc(r.model_name)}</h1><p>${statusPill(r.status)} ${esc(r.quant || "")} ${r.size_bytes ? "· " + F.gb(r.size_bytes) : ""} ${r.params_b ? "· " + F.params(r.params_b) : ""} · ${F.date(r.created)} ${r.tag ? `· <span class="pill">${esc(r.tag)}</span>` : ""}</p></div>
     <div class="row"><button id="x-tag">🏷 Étiquette</button><button id="x-again">↻ Relancer</button>${r.model_kind === "local" ? `<button id="x-use" title="Choisir ce modèle pour le serveur Qwen du hub (conversations Claude Code)">⚡ Utiliser pour Claude Code</button>` : ""}${s.log ? `<button id="x-log">📜 Journal du moteur</button>` : ""}<a class="btn" href="/api/runs/${r.id}/export.json">⤓ JSON</a><button class="danger" id="x-del">🗑</button></div></div>
-  ${r.error ? `<div class="card" style="border-color:#F08A8466;margin-bottom:16px"><b class="bad">Erreur</b><pre class="out" style="margin-top:8px">${esc(r.error)}</pre></div>` : ""}
-  ${(s.warnings || []).map(w => `<div class="card" style="border-color:#E0B15A55;margin-bottom:12px"><span class="warn">⚠</span> ${esc(w)}</div>`).join("")}
+  ${r.error ? `<div class="card" style="border-color:rgba(var(--c-corail-rgb),.40);margin-bottom:16px"><b class="bad">Erreur</b><pre class="out" style="margin-top:8px">${esc(r.error)}</pre></div>` : ""}
+  ${(s.warnings || []).map(w => `<div class="card" style="border-color:rgba(var(--c-ambre-rgb),.333);margin-bottom:12px"><span class="warn">⚠</span> ${esc(w)}</div>`).join("")}
   <div class="grid g5">
     <div class="tile"><div class="k">Score global</div><div class="v" style="color:${scoreColor(s.score)}">${F.score(s.score)}</div><div class="s">${s.passed ?? 0}/${s.tests ?? 0} tests réussis${s.marge != null ? ` · <span title="Marge d'erreur à 95 % : un écart plus petit entre deux modèles n'est pas significatif">± ${F.n(s.marge, 1)}</span>` : ""}${s.partial ? " · partiel" : ""}</div></div>
     <div class="tile"><div class="k">Écriture</div><div class="v">${F.tps(s.bench_tg ?? s.tg)}</div><div class="s">${s.bench_tg ? "llama-bench · API " + F.tps(s.tg) : "médiane des réponses"}</div></div>
@@ -1159,10 +1158,10 @@ PAGES.run = async (el, [id]) => {
   Charts.bars($("#x-suites"), Object.entries(bySuite).filter(([, v]) => v.score != null).map(([k, v]) => ({ label: suiteIcon(k) + " " + suiteName(k), sub: `${v.passed}/${v.scored}${v.marge != null ? " · ± " + F.n(v.marge, 0) : ""}`, value: v.score, color: scoreColor(v.score) })), { max: 100, empty: "Aucune suite notée (Vitesse seule ?)" });
   const t0 = r.metrics[0]?.t || 0;
   Charts.line($("#x-metrics"), [
-    { name: "VRAM (Go)", unit: "Go", color: "#8FB4E3", points: r.metrics.map(m => [m.t - t0, m.vram_used]) },
-    { name: "GPU %", unit: "%", color: "#6FD6BB", points: r.metrics.map(m => [m.t - t0, m.gpu_util]) },
-    { name: "Temp. °C", unit: "°C", color: "#E0B15A", points: r.metrics.map(m => [m.t - t0, m.gpu_temp]) },
-    { name: "Puissance W", unit: "W", color: "#F08A84", points: r.metrics.map(m => [m.t - t0, m.gpu_power]) },
+    { name: "VRAM (Go)", unit: "Go", color: "var(--c-glace)", points: r.metrics.map(m => [m.t - t0, m.vram_used]) },
+    { name: "GPU %", unit: "%", color: "var(--c-menthe)", points: r.metrics.map(m => [m.t - t0, m.gpu_util]) },
+    { name: "Temp. °C", unit: "°C", color: "var(--c-ambre)", points: r.metrics.map(m => [m.t - t0, m.gpu_temp]) },
+    { name: "Puissance W", unit: "W", color: "var(--c-corail)", points: r.metrics.map(m => [m.t - t0, m.gpu_power]) },
   ], { height: 200, xfmt: v => F.dur(v), area: false, legend: true, empty: "Pas de mesures" });
   // carte « aiguille » (contexte long) et points faibles
   const extra = [];
@@ -1478,6 +1477,19 @@ PAGES.settings = async (el) => {
     if (!await confirmDlg("Nouveau code ?", "Les téléphones déjà connectés devront saisir le nouveau code.", "Changer le code")) return;
     try { await api.post("/remote/code"); S.sys = await api.get("/system"); render(); } catch (e) { fail(e); }
   };
+  if ($("#st-appareils")) {
+    const montrer = ({appareils}) => {
+      const box = $("#st-appareils");
+      if (!box) return;
+      box.innerHTML = `<h3>Téléphones enregistrés</h3>` + (appareils.length ? appareils.map(a => `<div class="appareil"><span><b>${esc(a.nom)}</b><small>Ajouté le ${F.date(a.cree)} · vu le ${F.date(a.vu)}</small></span><button class="danger" data-retirer="${esc(a.id)}">Retirer</button></div>`).join("")
+        : `<div class="hint">Aucun. Un téléphone apparaît ici après avoir saisi le code.</div>`);
+      $$("[data-retirer]",box).forEach(b => b.onclick = async () => {
+        if (!await confirmDlg("Retirer ce téléphone ?", "Il est déconnecté tout de suite et devra saisir le code à nouveau. S’il est perdu, change aussi le code.", "Retirer", true)) return;
+        try { montrer(await api.post("/remote/revoquer", {id:b.dataset.retirer})); } catch (e) { fail(e); }
+      });
+    };
+    api.get("/remote/appareils").then(montrer).catch(() => { });
+  }
   if ($("#st-qr")) api.post("/remote/qr").then(r => { if ($("#st-qr")) $("#st-qr").innerHTML = r.svg; }).catch(() => { });
   if ($("#st-copyurl")) $("#st-copyurl").onclick = e => { e.preventDefault(); navigator.clipboard.writeText(S.sys.remote.url).then(() => toast("Adresse copiée", "good")); };
   $("#st-jhub").onclick = () => { $("#st-jurl").value = "http://127.0.0.1:8080/v1"; $("#st-jmodel").value = (S.sys.hub.models || ["claude-sonnet-4-5"])[0]; };
@@ -1509,7 +1521,8 @@ function remoteCard() {
     <label class="chk"><input type="checkbox" id="st-remote" ${st.remote_enabled ? "checked" : ""}> Ouvrir l'accès depuis le téléphone</label>
     ${st.remote_enabled ? `
       ${r.running ? `<div class="kv small"><span>Adresse</span><span><b class="mono" style="word-break:break-all">${esc(r.url)}</b> <a href="#" id="st-copyurl">copier</a></span><span>Code</span><span><b class="mono" style="font-size:16px;letter-spacing:3px">${esc(st.remote_code)}</b> <a href="#" id="st-newcode">changer</a></span></div>
-        <div class="qr-tel"><div id="st-qr" class="qr-img"></div><div class="hint">Sur l'iPhone (Tailscale connecté) : visez ce QR code avec l'appareil photo, Safari s'ouvre et se connecte tout seul. Sinon : l'adresse dans Safari, puis le code (une fois tous les 30 jours). Partager › « Sur l'écran d'accueil » en fait une appli.</div></div>`
+        <div class="qr-tel"><div id="st-qr" class="qr-img"></div><div class="hint">Sur l'iPhone (Tailscale connecté) : visez ce QR code avec l'appareil photo, Safari s'ouvre et se connecte tout seul. Sinon : l'adresse dans Safari, puis le code (une fois tous les 30 jours). Partager › « Sur l'écran d'accueil » en fait une appli.</div></div>
+        <div id="st-appareils"></div>`
       : `<div class="bad small">Pas encore ouvert : ${esc(r.error || "Tailscale ne répond pas")}. Nouvel essai toutes les 30 s.</div>`}` : ""}
   </div>`;
 }

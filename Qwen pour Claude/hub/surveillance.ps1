@@ -10,7 +10,7 @@ $Sync = [hashtable]::Synchronized(@{ Stop = $false; Etat = $null; Chemins = @{
     # tailles affichees dans l'onglet Modeles & disque (chemins reels : une jonction serait comptee deux fois)
     Tailles = [ordered]@{ 'Modèles' = $ModelesDir; 'llama.cpp (versions)' = $IaDir; "Données de l'Atelier" = $AtelierDonnees
                           'Node + MCP Godot' = (Join-Path $DonneesDir 'GodotMCP'); 'Labo LLM (résultats)' = $LaboDonnees; 'Archives' = $ArchivesDir } }
-    LaboVisible = $false; DernierArret = $null; DemandeVram = $false; VramProgs = $null })
+    LaboVisible = $false; TelVisible = $false; Rythme = 6; DernierArret = $null; DemandeVram = $false; VramProgs = $null })
 $Sync.Essai = $ModeTest
 $Sync.SignalCharge = Join-Path $DonneesDir 'MiniAgents\ressources.txt'
 $Sync.ScriptCharge = Join-Path $HubDir 'charge.ps1'
@@ -22,8 +22,9 @@ $Surveillance = {
     . $c.MiniScript
     . $sync.ScriptCharge
     $cmdCache = @{ id = 0; cmd = '' }; $logLen = -1; $gpuAutre = $null; $reqs = @(); $tour = 0; $ram = $null; $cpu = $null; $sessions = 0; $menus = 0
-    $tel = $null; $disque = $null; $tailles = $null; $labo = $null; $sigProg = $null; $progs = ''
+    $lecture = $null; $lectureVitesse = 0; $tel = $null; $disque = $null; $tailles = $null; $labo = $null; $sigProg = $null; $progs = ''
     [void][QwenUi.Natif]::Cpu()   # point de depart de la mesure
+    $props = $null; $propsDe = 0; $propsTour = 0; $telTour = -1000
     $srv = $null   # llama-server du port 8080, poignee gardee ouverte pour lire son code de sortie (plantage ?)
     while (-not $sync.Stop) {
         $e = @{ Owner = 0; Props = $false; Busy = $false; NPrompt = 0; NDecoded = 0; Starting = $false; StartMsg = ''; StartFail = '' }
@@ -32,23 +33,29 @@ $Surveillance = {
             if ($ecoute) {
                 $e.Owner = $ecoute
                 if (-not $srv -or $srv.Id -ne $e.Owner) { try { $srv = [Diagnostics.Process]::GetProcessById($e.Owner); if ($srv.ProcessName -eq 'llama-server') { [void]$srv.Handle } else { $srv = $null } } catch { $srv = $null } }
-                $pr = Get-Process -Id $e.Owner -ErrorAction SilentlyContinue
+                if ($srv) { $pr = $srv; $pr.Refresh() } else { $pr = Get-Process -Id $e.Owner -ErrorAction SilentlyContinue }
                 $e.OwnerName = [string]$pr.ProcessName; $e.Debut = $pr.StartTime; $e.RamSrv = [double]$pr.WorkingSet64
                 if ($cmdCache.id -ne $e.Owner) { $cmdCache = @{ id = $e.Owner; cmd = [string](Get-CimInstance Win32_Process -Filter "ProcessId=$($e.Owner)").CommandLine } }
                 $e.Cmd = $cmdCache.cmd
-                $etat = @(Get-Content $c.SrvState -TotalCount 1 -ErrorAction SilentlyContinue)
+                $etat = @(Get-Content $c.SrvState -Encoding UTF8 -ErrorAction SilentlyContinue)
                 $e.AnotreScript = ($etat.Count -ge 1 -and [string]$etat[0] -eq [string]$e.Owner)
+                if ($e.AnotreScript) { $e.EtatMoteur = $etat }
+                # modele et contexte ne changent pas tant que ce serveur tourne : relus toutes les 8 boucles, ou s'il n'a pas repondu
+                if ($propsDe -ne $e.Owner -or $tour -ge $propsTour) {
+                    $propsDe = 0
+                    try { $props = [QwenUi.Natif]::HttpLire("$base/props", $null, 2000) | ConvertFrom-Json; $propsDe = $e.Owner; $propsTour = $tour + 8 } catch {}
+                }
                 try {
-                    $props = Invoke-RestMethod "$base/props" -TimeoutSec 2
+                    if (-not $propsDe) { throw 'pas de reponse' }
                     $e.Props = $true; $e.ModelFile = [IO.Path]::GetFileName([string]$props.model_path); $e.NCtx = [int]$props.default_generation_settings.n_ctx
                 } catch {}
                 if ($e.Props) {
                     try {
-                        $sl = @(@(Invoke-RestMethod "$base/slots" -TimeoutSec 2) | ForEach-Object { $_ })[0]
+                        $sl = @([QwenUi.Natif]::HttpLire("$base/slots", $null, 2000) | ConvertFrom-Json | ForEach-Object { $_ })[0]
                         $e.Busy = [bool]$sl.is_processing
                         $e.NPrompt = [int]$sl.n_prompt_tokens
                         $nt = @($sl.next_token)[0]; if ($nt) { $e.NDecoded = [int]$nt.n_decoded }
-                    } catch {}
+                    } catch { $propsDe = 0 }
                 }
             }
             # demarrage en arriere-plan (menu ou bouton Demarrer) : PID du PowerShell dans claude-llama-8080.demarrage.txt
@@ -87,8 +94,8 @@ $Surveillance = {
                 }
                 $sync.VramProgs = @($parProg.Keys | ForEach-Object { @{ Nom = $_; Mo = [Math]::Round($parProg[$_]) } })
             }
-            # RAM du PC et sessions ouvertes (toutes les 3 secondes environ)
-            if ($tour % 2 -eq 0) {
+            # RAM du PC et sessions ouvertes (toutes les 6 secondes environ)
+            if ($tour % 4 -eq 0) {
                 $m = [QwenUi.Natif]::Ram()
                 if ($m) { $ram = @{ Libre = $m[0]; Total = $m[1] } }
                 $progs = [QwenUi.Natif]::Programmes(@('powershell.exe', 'claude.exe', 'Atelier Agent - Mobile.exe'))
@@ -106,35 +113,48 @@ $Surveillance = {
             $cpu = if ($charge -ge 0) { $charge } else { $null }
             $e.Ram = $ram; $e.Cpu = $cpu; $e.Sessions = $sessions; $e.Menus = $menus
             # Claude Desktop branche sur Qwen ?
-            $e.Desktop = [bool](Get-ItemProperty 'HKCU:\SOFTWARE\Policies\Claude' -Name 'inferenceGatewayBaseUrl' -ErrorAction SilentlyContinue).inferenceGatewayBaseUrl
+            $e.Desktop = [bool][Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\SOFTWARE\Policies\Claude', 'inferenceGatewayBaseUrl', $null)
             # dernieres reponses (journal du serveur, lu depuis la fin, seulement s'il a change)
             if ($e.Props -and (Test-Path $c.Log)) {
                 $len = (Get-Item $c.Log).Length
                 if ($len -ne $logLen) {
-                    $logLen = $len
                     $fs = [IO.File]::Open($c.Log, 'Open', 'Read', 'ReadWrite')
-                    $n = [Math]::Min($len, 196608); [void]$fs.Seek($len - $n, 'Begin')
-                    $buf = New-Object byte[] $n; [void]$fs.Read($buf, 0, $n); $fs.Close()
-                    $taches = [ordered]@{}
-                    foreach ($l in ([Text.Encoding]::UTF8.GetString($buf) -split "`n")) {
-                        if ($l -notmatch '\| task (\d+) \|') { continue }
-                        $k = 't' + $Matches[1]
-                        if (-not $taches.Contains($k)) { $taches[$k] = @{ id = $k; pn = 0; pms = 0.0; gn = 0; gms = 0.0; ntok = 0 } }
-                        $x = $taches[$k]
-                        if ($l -match 'prompt eval time =\s+([\d.]+) ms /\s+(\d+) tokens') { $x.pms = [double]$Matches[1]; $x.pn = [int]$Matches[2] }
-                        elseif ($l -match '\|\s+eval time =\s+([\d.]+) ms /\s+(\d+) tokens') { $x.gms = [double]$Matches[1]; $x.gn = [int]$Matches[2] }
-                        elseif ($l -match 'stop processing: n_tokens = (\d+)') { $x.ntok = [int]$Matches[1] }
+                    # le moteur note chaque releve (« all slots are idle ») : sans rien d'une tache dans la suite, rien a relire
+                    $ajout = $len - $logLen; $utile = $true
+                    if ($logLen -ge 0 -and $ajout -gt 0 -and $ajout -lt 65536) {
+                        [void]$fs.Seek($logLen, 'Begin'); $buf = New-Object byte[] $ajout; $n = $fs.Read($buf, 0, $ajout)
+                        $utile = [Text.Encoding]::UTF8.GetString($buf, 0, $n) -match 'task|prompt'
                     }
-                    $reqs = @($taches.Values | Where-Object { $_.gn -gt 1 -or $_.pn -gt 0 } | Select-Object -Last 20)
+                    $logLen = $len
+                    if ($utile) {
+                        $n = [Math]::Min($len, 196608); [void]$fs.Seek($len - $n, 'Begin')
+                        $buf = New-Object byte[] $n; [void]$fs.Read($buf, 0, $n)
+                        $journal = [Text.Encoding]::UTF8.GetString($buf)
+                        # avancement de la lecture en cours : utile des le premier morceau, avec la vitesse de la derniere longue lecture
+                        $m = [QwenUi.Natif]::LectureMoteur($journal)
+                        if ($m) {
+                            $duree = $m[2] - $m[1]; if ($m[5] -ge 500 -and $duree -gt 0.5) { $lectureVitesse = $m[5] / $duree }
+                            if (-not $lecture -or $lecture.Id -ne [string]$m[0] -or $lecture.Lus -ne $m[5] -or $lecture.ALire -ne $m[4] -or $lecture.Fini -ne [bool]$m[6]) {
+                                # heure du dernier point : horloge du journal (depuis le demarrage du moteur), sinon maintenant
+                                $vu = [datetime]::UtcNow; if ($e.Debut) { $h = $e.Debut.ToUniversalTime().AddSeconds($m[2]); if ($h -lt $vu -and ($vu - $h).TotalSeconds -lt 6) { $vu = $h } }
+                                $lecture = @{ Id = [string]$m[0]; Total = $m[3]; ALire = $m[4]; Lus = $m[5]; Fini = [bool]$m[6]; Vitesse = $lectureVitesse; Vu = $vu }
+                            }
+                        } else { $lecture = $null }
+                        $reqs = @([QwenUi.Natif]::ReponsesMoteur($journal, 20) | ForEach-Object { @{ id = "t$($_[0])"; pn = [int]$_[1]; pms = $_[2]; gn = [int]$_[3]; gms = $_[4]; ntok = [int]$_[5] } })
+                    }
+                    $fs.Close()
                 }
-            } elseif (-not $e.Props) { $logLen = -1; $reqs = @() }
-            $e.Reqs = $reqs
+            } elseif (-not $e.Props) { $logLen = -1; $reqs = @(); $lecture = $null }
+            $e.Reqs = $reqs; $e.Lecture = $lecture
+            if ($lecture -and -not $lecture.Fini) { $e.Busy = $true }   # pendant un long morceau, /slots ne repond pas a temps
             # Atelier Agent ouvert ?
             $at = if ($progs -match 'Atelier Agent') { @(Get-Process -Name 'Atelier Agent - Mobile' -ErrorAction SilentlyContinue) } else { @() }
             $e.Atelier = $at.Count -gt 0
             if ($at.Count) { $e.AtelierDebut = $at[0].StartTime }
-            # acces telephone (Tailscale + Bureau a distance) et disque : toutes les ~15 s
-            if ($tour % 10 -eq 0) {
+            # acces telephone (Tailscale + Bureau a distance) et disque : toutes les ~15 s si la page est affichee, sinon ~1 min 30
+            # (interroger Tailscale lance un programme)
+            if ($tour - $telTour -ge $(if ($sync.TelVisible) { 10 } else { 60 })) {
+                $telTour = $tour
                 $ts = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
                 $t2 = @{ Installe = (Test-Path $ts); Etat = ''; Nom = ''; Ip = ''; Appareils = @() }
                 if ($t2.Installe) {
@@ -153,14 +173,14 @@ $Surveillance = {
             # Labo LLM : resume de son API (toutes les ~6 s, a chaque tour quand son onglet est affiche ;
             # "garder" le maintient en marche tant que l'onglet est affiche)
             if ($sync.LaboVisible -or $tour % 4 -eq 0) {
-                try { $labo = Invoke-RestMethod ($c.Labo + '/api/hub/status' + $(if ($sync.LaboVisible) { '?garder=1' } else { '' })) -TimeoutSec 2 } catch { $labo = $null }
+                try { $labo = [QwenUi.Natif]::HttpLire($c.Labo + '/api/hub/status' + $(if ($sync.LaboVisible) { '?garder=1' } else { '' }), $null, 2000) | ConvertFrom-Json } catch { $labo = $null }
             }
             # Compatibilité avec un Labo déjà lancé avant la mise à jour. Ne jamais le
             # redémarrer pour lire son état. La version actuelle le joint à /hub/status.
             if ($labo -and !$labo.PSObject.Properties['fil'] -and $tour % 4 -eq 0 -and
                 ($e.Busy -or $sync.LaboVisible -or !$ancienFil -or $ancienFil.etat -ne 'arrete')) {
                 try {
-                    $ancien = Invoke-RestMethod ($c.Labo + '/api/conv/state?v=2147483647') -TimeoutSec 1
+                    $ancien = [QwenUi.Natif]::HttpLire($c.Labo + '/api/conv/state?v=2147483647', $null, 1000) | ConvertFrom-Json
                     $ancienFil = @{etat=$ancien.etat; occupe=$ancien.occupe; gen=$ancien.session}
                 } catch { $ancienFil = $null }
             }
@@ -185,8 +205,17 @@ $Surveillance = {
         try { Update-ChargeHub $e $sync } catch { $e.ChargeErreur = $_.Exception.Message }
         $sync.Etat = $e
         $tour++
-        Start-Sleep -Milliseconds 1500
+        # quarts de seconde avant le releve suivant (Get-RythmeSuivi) ; des que la fenetre revient ou que Qwen travaille, il est immediat
+        $agit = $e.Busy -or $e.Starting
+        for ($i = 0; $i -lt $(if ($agit) { 6 } else { $sync.Rythme }) -and -not $sync.Stop; $i++) { Start-Sleep -Milliseconds 250 }
     }
+}
+# 1,5 s devant la fenetre ou pendant une reponse ; 3 s quand un autre logiciel est devant ; 5 s quand elle est reduite ou cachee
+function Get-RythmeSuivi([bool]$affiche, [bool]$devant, [bool]$ouvert, [bool]$occupe) {
+    if ($occupe) { return 6 }
+    if (-not $affiche -and -not $ouvert) { return 20 }
+    if (-not $devant) { return 12 }
+    return 6
 }
 $Rs = [runspacefactory]::CreateRunspace(); $Rs.Open()
 $Ps = [powershell]::Create(); $Ps.Runspace = $Rs

@@ -29,12 +29,12 @@ function Read-BitmapChat($im, [bool]$mini = $false) {
 }
 
 function Show-VisuelChat($im) {
-    try { $bmp = Read-BitmapChat $im } catch { Add-Erreur 'Impossible de décoder cette image.'; return }
-    $dlg = [Windows.Markup.XamlReader]::Parse(@'
+    try { $bmp = Read-BitmapChat $im } catch { if ($im.lecture) { Show-Toast 'Impossible de décoder cette image.' 'Rouge' } else { Add-Erreur 'Impossible de décoder cette image.' }; return }
+    $dlg = [Windows.Markup.XamlReader]::Parse([QwenUi.Natif]::EnCouleurs(@'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Aperçu" Background="#0F1214" WindowStartupLocation="CenterOwner" MinWidth="475" MinHeight="280">
+ Title="Aperçu" Background="#Fond" WindowStartupLocation="CenterOwner" MinWidth="475" MinHeight="280">
  <DockPanel>
-  <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Background="#16191C">
+  <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Background="#Carte">
    <Button x:Name="Zoom" Content="100 %"/><Button x:Name="Copier" Content="Copier"/>
    <Button x:Name="Joindre" Content="Joindre"/><Button x:Name="Sauver" Content="Enregistrer…"/>
   </StackPanel>
@@ -43,8 +43,9 @@ function Show-VisuelChat($im) {
   </ScrollViewer>
  </DockPanel>
 </Window>
-'@)
+'@))
     $dlg.Owner = $script:Win
+    if ($im.lecture) { $dlg.FindName('Joindre').Visibility = 'Collapsed' }   # l'image irait dans l'autre discussion
     $dlg.Width = [Math]::Min(1150, [Windows.SystemParameters]::WorkArea.Width * 0.9)
     $dlg.Height = [Math]::Min(860, [Windows.SystemParameters]::WorkArea.Height * 0.9)
     $dlg.Title = "Aperçu   ·   $($bmp.PixelWidth) × $($bmp.PixelHeight) px"
@@ -89,12 +90,12 @@ function Show-VisuelChat($im) {
 
 function New-VisuelChat($im, [int]$largeur = 448) {
     try { $thumb = Read-BitmapChat $im $true } catch {
-        $t = New-Object Windows.Controls.TextBlock; $t.Foreground = Get-Brosse '#6FD6BB'; $t.Text = 'Aperçu indisponible'; return $t
+        $t = New-Object Windows.Controls.TextBlock; $t.Foreground = Get-Brosse '#Menthe'; $t.Text = 'Aperçu indisponible'; return $t
     }
     $button = New-Object Windows.Controls.Button
     $button.Style = $script:Chat.Vue.FindResource('Btn')
     $button.HorizontalAlignment = 'Left'; $button.Margin = '0,5,6,5'; $button.Padding = 2
-    $button.ToolTip = 'Agrandir, copier ou enregistrer'; $button.Tag = @{ b64 = $im.b64 }
+    $button.ToolTip = 'Agrandir, copier ou enregistrer'; $button.Tag = @{ b64 = $im.b64; lecture = [bool]$script:Chat.Lecture }
     $i = New-Object Windows.Controls.Image; $i.Source = $thumb; $i.MaxWidth = $largeur; $i.MaxHeight = [int]($largeur * 0.62)
     $button.Content = $i; $button.Add_Click({ param($s) Show-VisuelChat $s.Tag })
     return $button
@@ -102,6 +103,8 @@ function New-VisuelChat($im, [int]$largeur = 448) {
 
 function Add-VisuelsOutil($outil, $images) {
     foreach ($im in @($images)) {
-        if ($im) { [void]$outil.el.Child.Children.Add((New-VisuelChat $im)) }
+        if (-not $im) { continue }
+        $v = New-VisuelChat $im; $v.Margin = '33,5,6,5'
+        [void]$outil.el.Children.Add($v); $outil.visuel = $true; Update-GroupeEtapes $outil.groupe
     }
 }

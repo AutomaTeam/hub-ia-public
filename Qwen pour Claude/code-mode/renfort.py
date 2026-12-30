@@ -91,7 +91,10 @@ def threads_voulus():
     etat = text_of(SERVEUR)
     if not etat:
         return None
-    return THREADS * 2 if re.search(r"\bpart=0(?![.\d])", etat) and re.search(r"\bcache=[1-9]", etat) else THREADS
+    # cache vraiment chargé (3e ligne) : le serveur en prend moins que demandé, parfois zéro, quand la carte est occupée
+    reel = re.search(r"^cache-reel=(\d+)", etat, re.M)
+    cache = int(reel[1]) > 0 if reel else bool(re.search(r"\bcache=[1-9]", etat))
+    return THREADS * 2 if cache and re.search(r"\bpart=0(?![.\d])", etat) else THREADS
 
 
 def model_file(path):
@@ -162,6 +165,10 @@ def report(state):
         out += [f"MISSION   /   {m['date']}", m["mission"][:300], "→ " + m["avis"], ""]
     if state.get("reprise", {}).get("avis"):
         out += [f"À REPRENDRE DANS LA DERNIÈRE DISCUSSION   /   {state['reprise']['date']}", state["reprise"]["avis"], ""]
+    version = state.get("version", {})
+    for p in version.get("constats", []):
+        out += [f"DERNIÈRES VERSIONS   /   {p['fichier']}   ligne {p['ligne']}", "  Code        " + p["extrait"],
+                "  Problème    " + p["probleme"].replace("\n", "\n  Vérifié     "), "  Correction  " + p["correction"], ""]
     points = sorted(((name, p) for name, f in state.get("files", {}).items() for p in f["points"]),
                     key=lambda x: (x[1]["gravite"] != "haute", x[0], x[1]["ligne"]))
     files = state.get("files", {})
@@ -469,6 +476,10 @@ POINTS = schema("points", {"examen": {"type": "array", "maxItems": 20, "items": 
     "type": "object", "additionalProperties": False, "required": ["ligne", "extrait", "probleme", "correction", "gravite"],
     "properties": {"ligne": {"type": "integer"}, "extrait": TEXTE, "probleme": TEXTE, "correction": TEXTE,
                    "gravite": {"type": "string", "enum": ["haute", "moyenne"]}}}}})
+VERSION = json.loads(json.dumps(POINTS))
+_point = VERSION["json_schema"]["schema"]["properties"]["points"]["items"]
+_point["required"].insert(0, "fichier")
+_point["properties"] = {"fichier": {"type": "string", "maxLength": 260}, **_point["properties"]}
 # « confirme » était ambigu : le modèle confirmait aussi que le code était correct. On demande si le code est fautif.
 VERDICTS = schema("verdicts", {"verdicts": {"type": "array", "maxItems": 6, "items": {
     "type": "object", "additionalProperties": False,
@@ -532,6 +543,116 @@ def inspect(engine, name, text):
     return list(found.values())
 
 
+# ---------- La dernière version du projet ----------
+def git(folder, *args):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    done = subprocess.run(["git", "-C", str(folder), "-c", "core.quotepath=off", "--literal-pathspecs", *args], capture_output=True, stdin=subprocess.DEVNULL,
+                          timeout=60, env=env, creationflags=subprocess.CREATE_NO_WINDOW | subprocess.IDLE_PRIORITY_CLASS)
+    if done.returncode:
+        raise ValueError("git : " + done.stderr.decode("utf-8", "replace")[:150])
+    return done.stdout.decode("utf-8", "replace")
+
+
+def new_version(folder, state):
+    """(version, depuis) si le Hub a enregistré une version que l'agent n'a pas lue ; depuis est vide au tout premier passage."""
+    try:
+        line = git(folder, "for-each-ref", "--format=%(objectname) %(committerdate:unix) %(parent)", "refs/hub/derniere").split()
+        if len(line) < 3 or time.time() - int(line[1]) < 60 or state.get("version", {}).get("tete") == line[0]:
+            return None     # rien, encore en cours d'écriture, tout premier état, ou déjà lue
+        seen = state.get("version", {}).get("tete")
+        if seen:
+            try:
+                git(folder, "merge-base", "--is-ancestor", seen, line[0])
+            except ValueError:
+                seen = None
+        return line[0], seen or line[2]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def version_parts(folder, head, base):
+    """Un texte par fichier source changé : lignes numérotées dans la nouvelle version, « - » pour une ligne retirée."""
+    names = [n for n in git(folder, "diff", "--name-only", "--relative", "--no-renames", "--diff-filter=AM", "-z", base, head).split("\0") if n]
+    for name in names[:60]:
+        rel = Path(name)
+        if not veille.allowed(rel.name, True) or any(p.startswith(".") or p.lower() in veille.SKIP for p in rel.parts):
+            continue
+        body, line, inside = [], 0, False
+        for raw in git(folder, "diff", "-W", "--relative", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv", base, head, "--", name).split("\n"):
+            raw = raw.rstrip("\r")
+            hunk = re.match(r"@@ -\S+ \+(\d+)", raw)
+            if hunk:
+                line, inside = int(hunk[1]), True
+                body.append("⋯")
+            elif not inside or not raw or raw[0] == "\\":
+                continue
+            elif raw[0] == "-":
+                body.append("-      | " + raw[1:400])
+            else:
+                body.append(f"{raw[0]}{line:5d} | {raw[1:400]}")
+                line += 1
+        if body:
+            yield name, body
+
+
+def version_lots(parts):
+    lot, size = [], 0
+    for name, body in parts:
+        for start in range(0, len(body), LOT_LIGNES):
+            text = f"=== {name} ===\n" + "\n".join(body[start:start + LOT_LIGNES])
+            if lot and size + len(text) > LOT_CHARS:
+                yield lot
+                lot, size = [], 0
+            lot.append((name, text[:LOT_CHARS]))
+            size += len(text)
+    if lot:
+        yield lot
+
+
+def inspect_version(engine, folder, head, parts):
+    """Erreurs introduites par un changement. Même méthode que pour un fichier : examen, extrait exact exigé, contre-vérification."""
+    found = []
+    for lot in version_lots(parts):
+        names = sorted({n for n, _ in lot})
+        change = "Changement que Qwen vient de faire (+ ajouté, - retiré, sinon inchangé) :\n\n" + "\n\n".join(t for _, t in lot)
+        ask = change + ("\n\nCherche les erreurs que ce changement introduit : plantage, mauvais résultat, protection ou cas retiré à tort, "
+                        "nom ou champ différent entre deux fichiers, appel qui ne correspond plus. Ignore le style et ce qui existait déjà. "
+                        "Remplis d’abord examen, fonction par fonction : le cas le plus risqué, le résultat obtenu, le résultat attendu. "
+                        "Mets dans points uniquement ce qui diffère. Dans extrait, recopie la ligne fautive exacte, sans son numéro ; elle doit être "
+                        "une ligne présente dans la nouvelle version. Liste vide s’il n’y a rien de sûr.")
+        base = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": ask}]
+        answer = json.loads(engine.chat(base, response_format=VERSION, max_tokens=5000, chat_template_kwargs={"enable_thinking": False})["content"])
+        kept = []
+        for point in answer["points"]:
+            if point["fichier"] not in names or PRIVE.search(point["extrait"]):
+                continue
+            where = locate(git(folder, "show", f"{head}:./{point['fichier']}").splitlines(), point["ligne"], point["extrait"])
+            if where and all((p["fichier"], p["ligne"]) != (point["fichier"], where[0]) for p in kept):
+                kept.append(dict(point, ligne=where[0], extrait=where[1][:200]))
+        if not kept:
+            continue
+        claims = "\n".join(f"{i}. {p['fichier']} ligne {p['ligne']} : {p['probleme']}" for i, p in enumerate(kept, 1))
+        check = base[:1] + [{"role": "user", "content": change + "\n\nUn relecteur a signalé ceci :\n" + claims + "\n\nEssaie de réfuter chaque signalement : "
+                             "le cas est-il déjà géré, impossible ou voulu ? Pour chacun, donne une entrée précise, suis le calcul et compare. Si obtenu et attendu "
+                             "sont identiques, le code est correct. Réponds fautif seulement si une entrée réaliste donne un plantage ou un mauvais résultat. "
+                             "Dans ligne, mets le numéro du signalement (1, 2…)."}]
+        for v in json.loads(engine.chat(check, response_format=VERDICTS)["content"])["verdicts"]:
+            if 1 <= v["ligne"] <= len(kept) and v["le_code_est"] == "fautif" and v["resultat_obtenu"].strip() != v["resultat_attendu"].strip():
+                p = kept[v["ligne"] - 1]
+                if p not in found:
+                    p["preuve"] = f"Avec {v['entree_precise']} : obtenu {v['resultat_obtenu']} ; attendu {v['resultat_attendu']}"
+                    found.append(p)
+    return found
+
+
+def finding(p):
+    """Forme des constats du Hub (hub/constats.ps1)."""
+    title = re.split(r"(?<=[.;])\s", p["probleme"].strip())[0][:140]
+    key = hashlib.sha256((p["fichier"] + "\0" + p["extrait"]).encode()).hexdigest()[:16]
+    return dict(id=key, titre=title, gravite="important" if p["gravite"] == "haute" else "mineur", fichier=p["fichier"], ligne=p["ligne"],
+                extrait=p["extrait"], probleme=p["probleme"] + "\n" + p["preuve"], correction=p["correction"], sur=False, origine="fond")
+
+
 def transcript(folder):
     """Dernières demandes et réponses de la discussion la plus récente du projet."""
     name = re.sub(r"[^A-Za-z0-9]", "-", str(folder))
@@ -585,7 +706,7 @@ class Worker:
         atomic(dest / "rapport.txt", report(state))
 
     def jobs(self, folder):
-        """Du plus utile au moins urgent : mission confiée, travail à reprendre, tâches du suivi, recherche d'erreurs."""
+        """Du plus utile au moins urgent : mission confiée, dernière version du projet, travail à reprendre, tâches du suivi, recherche d'erreurs."""
         now = time.time()
         for path in sorted(QUEUE.glob("*.json")):
             item = read(path)
@@ -597,6 +718,9 @@ class Worker:
         if not folder:
             return
         state = read(DIR / project_id(folder) / "etat.json")
+        version = new_version(folder, state)
+        if version:
+            yield "version", folder, version
         talk = transcript(folder)
         if talk and now - talk[1] > 90 and state.get("reprise", {}).get("cle") != talk[0]:
             yield "reprise", folder, talk
@@ -627,10 +751,11 @@ class Worker:
             folder = None
         for kind, target, data in self.jobs(folder):
             key = (kind, str(target), {"mission": lambda: data[1]["id"], "reprise": lambda: data[0],
+                                       "version": lambda: data[0],
                                        "tache": lambda: data["id"], "fichier": lambda: data[0] + data[2]}[kind]())
             if self.retry.get(key, 0) > time.monotonic():
                 continue
-            self.guard.task = {"mission": "Mission confiée", "reprise": "Recherche du travail à reprendre",
+            self.guard.task = {"mission": "Mission confiée", "version": "Relecture de la dernière version", "reprise": "Recherche du travail à reprendre",
                                "tache": "Étude d’une tâche du suivi", "fichier": "Relecture"}[kind] + "   ·   " + (
                 data[0] if kind == "fichier" else target.name)
             try:
@@ -667,6 +792,20 @@ class Worker:
             points = inspect(self.engine, name, text)
             state = read(dest / "etat.json")
             state.setdefault("files", {})[name] = dict(digest=digest, points=points)
+            return self.save(dest, state)
+        if kind == "version":
+            head, base = data
+            new = [finding(p) for p in inspect_version(self.engine, folder, head, version_parts(folder, head, base))]
+            state = read(dest / "etat.json")
+            kept = []   # un point d'une version précédente reste tant que sa ligne est là
+            for old in state.get("version", {}).get("constats", []):
+                try:
+                    where = locate(source(folder, old["fichier"]).splitlines(), old["ligne"], old["extrait"])
+                except (ValueError, OSError):
+                    continue
+                if where and all(n["id"] != old["id"] for n in new):
+                    kept.append(dict(old, ligne=where[0]))
+            state["version"] = dict(tete=head, base=base, date=when, nouveaux=[n["id"] for n in new], constats=(new + kept)[:20])
             return self.save(dest, state)
         files, _ = veille.snapshot(folder, {}, self.guard.ended, scenes=True)
         tools = Tools(folder, files)

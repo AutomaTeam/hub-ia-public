@@ -1,6 +1,6 @@
 /* Bibliothèque et transferts. Le défilement et les marges iOS restent gérés par #main. */
 .library .head .row, .library .lib-actions, .library .lib-select { gap: 7px }
-.library .lib-add { color:#16191C; background:var(--accent); font-weight:600 }
+.library .lib-add { color:var(--c-carte); background:var(--accent); font-weight:600 }
 .library .lib-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch }
 .library .lib-search { position:relative; flex:1 1 235px; min-width:0 }
 .library .lib-search .symbol { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--dim); width:18px; pointer-events:none }
@@ -12,13 +12,13 @@
 .library .lib-select input { margin:0 }
 .library #l-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,328px),1fr)); gap:13px }
 .library .modelcard { display:flex; flex-direction:column; padding:14px 15px; gap:11px }
-.library .modelcard.selected { background:#262C31; border-color:var(--accent); box-shadow:inset 0 0 0 1px #C6CED435 }
+.library .modelcard.selected { background:var(--c-trait); border-color:var(--accent); box-shadow:inset 0 0 0 1px rgba(var(--c-doux-rgb),.208) }
 .library .modelcard .title { font-size:15px; display:flex; align-items:center; gap:10px; cursor:pointer; padding:5px 0; line-height:1.32; overflow:visible }
 .library .l-sel { margin:0; cursor:pointer }
 .library .lib-title, .library .lib-specs { display:flex; justify-content:space-between; align-items:center; gap:8px }
 .library .lib-title { margin:-5px -5px -3px 0 }
 .library .lib-star { flex:none; width:36px; height:36px; padding:0; color:var(--dim) }
-.library .lib-star[aria-pressed=true], #l-stars[aria-pressed=true] { color:#E0B15A; background:#E0B15A14 }
+.library .lib-star[aria-pressed=true], #l-stars[aria-pressed=true] { color:var(--c-ambre); background:rgba(var(--c-ambre-rgb),.08) }
 .library button[aria-pressed=true] svg { fill:currentColor }
 .library .lib-specs { flex-wrap:wrap; gap:4px }
 .library .srvbox { cursor:default; padding:0 10px }
@@ -39,7 +39,7 @@
 .library .lib-empty p:empty { display:none }
 .library #d-list { margin-top:14px; gap:12px }
 .library .dl-card { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
-.library .dl-card[data-active=true] { border-color:#C6CED4; background:linear-gradient(120deg,#262C31,var(--panel)) }
+.library .dl-card[data-active=true] { border-color:var(--c-doux); background:linear-gradient(120deg,var(--c-trait),var(--panel)) }
 .library .dl-card .row { gap:7px 13px }
 .library .dl-card h2 { margin:0; flex:1; min-width:140px }
 .library .dl-card .progress i { background:var(--dim) }
@@ -93,12 +93,12 @@
 .library .lib-switch { min-width:0; justify-content:space-between; padding:6px 10px; text-align:left; font-size:13px;
   min-height:48px; gap:4px; font-weight:550; line-height:1.35; background:var(--bg2); border-color:var(--line2) }
 .library .lib-switch small { display:block; font-size:11.5px; font-weight:400; color:var(--muted) }
-.library .lib-switch i { display:flex; align-items:center; flex:none; width:33px; height:19px; padding:3px; border-radius:20px; background:#3A4249 }
+.library .lib-switch i { display:flex; align-items:center; flex:none; width:33px; height:19px; padding:3px; border-radius:20px; background:var(--c-bord) }
 .library .lib-switch i::after { content:""; width:13px; height:13px; border-radius:50%; background:var(--text); transition:transform .16s ease }
-.library .lib-switch[aria-checked=true] { border-color:#6FD6BB65; background:#6FD6BB0b }
+.library .lib-switch[aria-checked=true] { border-color:rgba(var(--c-menthe-rgb),.396); background:rgba(var(--c-menthe-rgb),.043) }
 .library .lib-switch[aria-checked=true] small { color:var(--accent2) }
 .library .lib-switch[aria-checked=true] i { background:var(--accent2) }
-.library .lib-switch[aria-checked=true] i::after { transform:translateX(14px); background:#20252A }
+.library .lib-switch[aria-checked=true] i::after { transform:translateX(14px); background:var(--c-relief) }
 .library .lib-switch:disabled { background:transparent; color:var(--dim); opacity:1; border-style:dashed }
 .library .lib-switch:disabled small { color:var(--dim) }
 .library .lib-switch:disabled i { opacity:.4 }

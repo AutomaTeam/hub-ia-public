@@ -44,7 +44,7 @@ function New-VueLabo {
     $opt = New-Object Microsoft.Web.WebView2.Wpf.CoreWebView2CreationProperties
     $opt.UserDataFolder = Join-Path $LaboDonnees 'vue-hub'
     $v.CreationProperties = $opt
-    $v.DefaultBackgroundColor = [Drawing.ColorTranslator]::FromHtml('#0F1214')
+    $v.DefaultBackgroundColor = [Drawing.ColorTranslator]::FromHtml([QwenUi.Natif]::Couleur('#Fond'))
     $v.Add_CoreWebView2InitializationCompleted({ param($sender, $ev)
         if ($sender -ne $script:VueLabo) { return }
         if (-not $ev.IsSuccess) { Show-ErreurVueLabo $ev.InitializationException.Message; return }

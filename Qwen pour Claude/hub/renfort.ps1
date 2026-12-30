@@ -35,6 +35,26 @@ function Update-Renfort {
     $Ui.ARenfortSend.IsEnabled = $on -and $vivant -and $Ui.ARestOn.IsChecked
 }
 
+# Points trouvés par l'agent de fond dans la dernière version : une carte dans la discussion, une seule fois par version,
+# quand Qwen a fini. Ce que la relecture de Qwen a déjà signalé au même endroit n'est pas répété.
+function Show-ConstatsFond([string]$fichier = (Join-Path (Get-DossierRenfort) 'etat.json')) {
+    $c = $script:Chat
+    if (-not $c -or -not $c.Commence -or $c.Occupe -or $c.Relecture -or $c.EnAttente -or [string]$c.Dossier -ne $script:P.dossiers[0]) { return }
+    try {
+        if (-not [IO.File]::Exists($fichier)) { return }
+        $quand = [IO.File]::GetLastWriteTimeUtc($fichier); if ($c.FondVu -eq $quand) { return }
+        $v = ([IO.File]::ReadAllText($fichier) | ConvertFrom-Json).version; $premier = -not $c.FondVu; $c.FondVu = $quand
+    } catch { return }
+    if (-not $v -or $c.FondTete -eq $v.tete) { return }
+    $c.FondTete = [string]$v.tete
+    if ($premier -and $quand -lt $c.OuvertA) { return }      # déjà là avant cette discussion : visible dans « Agents »
+    $deja = @(foreach ($el in $c.Ui.CFil.Children) { if ($el.Tag -is [hashtable] -and $el.Tag.Constats) { $el.Tag.Constats.lignes | ForEach-Object { $_.constat } } })
+    $l = @($v.constats | Where-Object { $k = $_; $k -and @($v.nouveaux) -contains $k.id -and -not @($deja | Where-Object { $_.fichier -eq $k.fichier -and [Math]::Abs([int]$_.ligne - [int]$k.ligne) -le 3 }).Count })
+    . (Join-Path (Split-Path $HubDir) 'relecture\relecture.ps1')
+    $tus = @((Get-MemoireRelecture $c.Dossier).ignores | ForEach-Object { [string]$_.id }); $l = @($l | Where-Object { $tus -notcontains [string]$_.id })
+    if ($l.Count) { Show-ConstatsChat ([pscustomobject]@{ source = 'fond'; constats = $l; ecartes = $null; ignores = 0 }) '' }
+}
+
 function Send-MissionRenfort {
     $texte = $Ui.ARenfortText.Text.Trim()
     if ($ModeTest -or -not $texte -or -not $Ui.ARenfortSend.IsEnabled) { return }

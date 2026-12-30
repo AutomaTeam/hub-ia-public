@@ -1,0 +1,82 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hub IA • Assistant vocal</title>
+<style>/*couleurs*/:root{--c-fond:#0D1012;--c-carte:#181D21;--c-relief:#262C33;--c-trait:#2D343B;--c-bord:#414A52;--c-texte:#E9EDF0;--c-gris:#98A3AC;--c-menthe:#6FD6BB;--c-menthe-encre:#07241F;--c-ambre:#E0B15A}/*fin couleurs*/
+*{box-sizing:border-box}body{background:var(--c-fond);color:var(--c-texte);margin:0;font:15px "Segoe UI",sans-serif}main{max-width:760px;margin:auto;display:flex;flex-direction:column;height:100dvh;padding:24px;gap:16px}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;font-weight:600}small,footer{font-size:13px;color:var(--c-gris)}b{color:var(--c-menthe)}h1{font-size:24px;margin:6px 0;font-weight:600}section{text-align:center;padding:10px}#wave{height:55px;display:flex;align-items:center;justify-content:center;gap:5px}i{border-radius:8px;width:5px;background:var(--c-menthe);height:8px;transition:height .09s}article{flex:1;min-height:90px;overflow:auto;background:var(--c-carte);border:1px solid var(--c-trait);padding:18px;border-radius:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}p{margin:0 0 14px}button,select{background:var(--c-relief);color:inherit;font:600 14px "Segoe UI";border:1px solid var(--c-bord);padding:10px 12px;border-radius:10px;cursor:pointer}button:enabled:hover{filter:brightness(1.2)}button:disabled{opacity:.52;cursor:default}#go{background:var(--c-menthe);color:var(--c-menthe-encre);flex:1;font-size:17px}#go.live{background:var(--c-ambre)}footer{text-align:center}#info{display:block;min-height:18px}#demo{margin-left:auto}@media(max-height:540px){#wave,footer{display:none}main{gap:7px;padding:12px}section{padding:0}}
+</style><main><header>Hub IA　 /　 Assistant vocal <b>●　100 % local</b></header>
+<section><div id="wave"></div><h1 id="state">Chargement des modèles…</h1><small id="info">Micro coupé</small></section>
+<article id="log" aria-live="polite"><p>Dis ce que tu as en tête. Tu peux reprendre la parole pendant ma réponse pour m’interrompre.</p><small>La conversation reste en mémoire sur ce PC jusqu’à la fermeture de cette fenêtre.</small></article>
+<div class="row"><label for="voice">Voix</label><select id="voice"></select><select id="quality" aria-label="Qualité"><option value="3">Rapide</option><option value="5">Adaptatif</option><option value="8">Haute qualité</option></select><button id="demo" disabled>Écouter la voix</button></div>
+<div class="row"><button id="go" disabled>Parler</button><button id="cut" disabled>Interrompre</button><button id="clear" disabled>Effacer</button></div>
+<footer>Whisper Turbo　 ·　 Serveur du Hub　 ·　 Supertonic 3</footer></main>
+<script>
+const $=id=>document.getElementById(id), log=$('log'), state=$('state'), go=$('go'), voice=$('voice'),quality=$('quality'),demo=$('demo'),cut=$('cut'),clearBtn=$('clear')
+for(const g of ['F','M'])for(let i=1;i<=5;i++)voice.add(new Option(g+i,g+i))
+voice.value=localStorage.voice||'F3';quality.value=localStorage.quality||'5'
+const ws=new WebSocket('ws://'+location.host+location.pathname+'/audio');ws.binaryType='arraybuffer'
+let gain,duckTimer,loud=0,out,ctx,mic,node,live=false,playing=false,finished=false,next=0,reply,ready=false,sources=new Set(),level=0
+function send(action){if(ws.readyState===1)ws.send(JSON.stringify({action,voice:voice.value,steps:+quality.value}))}
+voice.onchange=quality.onchange=()=>{localStorage.voice=voice.value;localStorage.quality=quality.value;send('config')}
+function display(s){state.textContent=s;go.textContent=live?'Pause':'Parler';go.classList.toggle('live',live);go.disabled=!ready;demo.disabled=!ready||live;clearBtn.disabled=cut.disabled=!ready}
+function idle(){display(live?'Je t’écoute':'Prêt à discuter')}
+function restore(){
+ clearTimeout(duckTimer);loud=0
+ if(gain){gain.gain.cancelScheduledValues(out.currentTime);gain.gain.setTargetAtTime(1,out.currentTime,.008)}
+}
+function duck(frame){
+ if(!playing)return
+ let e=0;for(const x of frame)e+=Math.abs(x)
+ loud=e/frame.length>170?loud+1:0
+ if(loud===2){
+   gain.gain.setTargetAtTime(.055,out.currentTime,.003)
+   clearTimeout(duckTimer);duckTimer=setTimeout(restore,110)
+ }
+}
+function stop(){restore();for(const src of sources){src.onended=null;src.stop()}sources.clear();next=0;playing=finished=false}
+function end(){if(finished&&!sources.size){playing=false;send('ended');idle()}}
+async function audio(){if(!out){out=new AudioContext({latencyHint:'interactive'});gain=out.createGain();gain.connect(out.destination)}await out.resume()}
+function play(buf){
+ const a=new Float32Array(buf),b=out.createBuffer(1,a.length,44100);b.copyToChannel(a,0)
+ const src=out.createBufferSource();src.buffer=b;src.connect(gain)
+ sources.add(src);src.onended=()=>{sources.delete(src);end()}
+ next=Math.max(next,out.currentTime+.012);src.start(next);next+=b.duration
+ if(!playing)send('playing');playing=true;display('Je te réponds')
+}
+function pause(){live=false;mic?.getTracks().forEach(t=>t.stop());node?.disconnect();ctx?.close();ctx=node=mic=null;stop();send('pause');$('info').textContent='Micro coupé';idle()}
+go.onclick=async()=>{
+ if(live){pause();return}
+ go.disabled=true
+ send("prepare")
+ try{
+ await audio();stop()
+ mic=await navigator.mediaDevices.getUserMedia({audio:{latency:{ideal:.01},echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})
+ ctx=new AudioContext({sampleRate:16000,latencyHint:'interactive'})
+ const code="class Capture extends AudioWorkletProcessor{constructor(){super();this.x=new Int16Array(160);this.i=0}process(ins){for(let v of ins[0][0]||[]){this.x[this.i++]=Math.min(32767,Math.max(-32768,v*32768));if(this.i===160){this.port.postMessage(this.x);this.i=0}}return true}}registerProcessor('capture',Capture)"
+ const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
+ await ctx.audioWorklet.addModule(u);URL.revokeObjectURL(u)
+ node=new AudioWorkletNode(ctx,'capture')
+ node.port.onmessage=e=>{if(live&&ws.readyState===1){duck(e.data);ws.send(e.data.buffer);level=Math.max(...e.data)/3500}}
+ ctx.createMediaStreamSource(mic).connect(node);node.connect(ctx.destination);await ctx.resume()
+ live=true;send('live');idle();$('info').textContent=mic.getAudioTracks()[0].getSettings().echoCancellation?'Micro actif · réduction d’écho activée':'Micro actif · casque conseillé'
+ }catch(e){pause();display('Micro indisponible');$('info').textContent=e.message}
+}
+demo.onclick=async()=>{await audio();stop();send('sample');display('Préparation de la voix…')}
+cut.onclick=()=>{stop();send('cut');idle()}
+clearBtn.onclick=()=>{stop();send('clear');log.replaceChildren();idle()}
+document.onkeydown=e=>{if(e.code==='Escape')cut.click()}
+ws.onmessage=e=>{
+ if(typeof e.data!=='string'){if(out)play(e.data);return}
+ const m=JSON.parse(e.data)
+ if(m.ready){ready=true;idle()}
+ if(m.model)document.querySelector('footer').textContent='Serveur partagé du Hub · '+m.model
+ if(m.cut)stop()
+ if(m.listening)display('Je t’écoute…')
+ if(m.thinking)display('Je réfléchis…')
+ if(m.q){if(!reply)log.replaceChildren();const p=document.createElement('p'),b=document.createElement('b');b.textContent='Toi  ·  '+m.q;p.append(b);reply=document.createElement('p');log.append(p,reply)}
+ if(m.t&&reply){reply.append(m.t);log.scrollTop=log.scrollHeight}
+ if(m.end){finished=true;end()}
+ if(m.error){pause();display('Erreur locale');$('info').textContent=m.error}
+}
+ws.onclose=()=>{const failed=state.textContent==='Erreur locale',msg=$('info').textContent;ready=false;pause();display(failed?'Erreur locale':'Session terminée · relance depuis le Hub');if(failed)$('info').textContent=msg}
+window.onpagehide=()=>{pause();ws.close()}
+for(let i=0;i<25;i++)$('wave').append(document.createElement('i'))
+setInterval(()=>{let i=0;for(let bar of $('wave').children){bar.style.height=7+Math.sin(++i*Math.PI/26)*Math.min(45,(playing?42:live?6+level*31:8))*(.45+.55*Math.abs(Math.sin(i*.72+(playing||live?Date.now()/220:0))))+'px'}},80)
+</script></html>

@@ -16,30 +16,30 @@ function ConvertFrom-SortieCarte([string]$txt) {
 }
 function Show-FenetreCarte {
     if ($script:Carte) { [void]$script:Carte.Win.Activate(); return }
-    $d = [Windows.Markup.XamlReader]::Parse(@"
+    $d = [Windows.Markup.XamlReader]::Parse([QwenUi.Natif]::EnCouleurs(@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Libérer la carte graphique · HUB IA"
         Width="560" SizeToContent="Height" MaxHeight="640" WindowStyle="None" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#16191C" Foreground="#E9EDF0" FontFamily="Segoe UI" FontSize="14">
+        ShowInTaskbar="False" Background="#Carte" Foreground="#Texte" FontFamily="Segoe UI" FontSize="14">
   <Window.Resources>$StylesXaml</Window.Resources>
-  <Border BorderBrush="#3A4249" BorderThickness="1" Padding="20,16">
+  <Border BorderBrush="#Bord" BorderThickness="1" Padding="20,16">
     <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
         <Button x:Name="Echap" IsCancel="True" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Échap" Padding="10,5" Margin="8,0,0,0" ToolTip="Fermer cette fenêtre"/>
         <TextBlock Text="Libérer la carte graphique" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center"/>
       </DockPanel>
-      <TextBlock x:Name="Info" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#C6CED4" Margin="0,4,0,12"/>
+      <TextBlock x:Name="Info" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#Doux" Margin="0,4,0,12"/>
       <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
         <Button x:Name="Fermer" DockPanel.Dock="Right" Style="{StaticResource BtnDanger}" Content="Fermer" IsEnabled="False" Margin="8,0,0,0"/>
         <Button x:Name="Relire" DockPanel.Dock="Right" Style="{StaticResource BtnNu}" Content="Actualiser" IsEnabled="False"/>
         <TextBlock/>
       </DockPanel>
-      <TextBlock x:Name="Restent" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#98A3AC" FontSize="12" Margin="0,10,0,0"/>
+      <TextBlock x:Name="Restent" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#Gris" FontSize="12" Margin="0,10,0,0"/>
       <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="340"><StackPanel x:Name="Liste"/></ScrollViewer>
     </DockPanel>
   </Border>
 </Window>
-"@)
+"@))
     if ($Win.IsVisible) { $d.Owner = $Win; $d.WindowStartupLocation = 'CenterOwner' } else { $d.WindowStartupLocation = 'CenterScreen' }
     $script:Carte = @{ Win = $d; Coches = @(); Forcer = $false; Occupe = $false }
     foreach ($n in 'Info', 'Liste', 'Restent', 'Fermer', 'Relire', 'Echap') { $script:Carte[$n] = $d.FindName($n) }
@@ -72,7 +72,7 @@ function Show-ListeCarte($r) {
         $tb = New-Object Windows.Controls.TextBlock; $tb.TextTrimming = 'CharacterEllipsis'; $tb.MaxWidth = 430
         $run = New-Object Windows.Documents.Run "$($p.titre)  ·  $(Format-MoCarte $p.mo)"; [void]$tb.Inlines.Add($run)
         if ($p.fenetre -and $p.fenetre -ne $p.titre) {
-            $run = New-Object Windows.Documents.Run "`n$($p.fenetre)"; $run.FontSize = 12; $run.Foreground = Get-Brosse '#98A3AC'; [void]$tb.Inlines.Add($run)
+            $run = New-Object Windows.Documents.Run "`n$($p.fenetre)"; $run.FontSize = 12; $run.Foreground = Get-Brosse '#Gris'; [void]$tb.Inlines.Add($run)
         }
         $cb.Content = $tb; [Windows.Automation.AutomationProperties]::SetName($cb, "$($p.titre), $(Format-MoCarte $p.mo)")
         $cb.Add_Click({ Update-BoutonCarte })

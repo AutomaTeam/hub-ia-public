@@ -68,7 +68,7 @@ function Set-RefusSuivi($s, [string]$err) {
     if ($s.Refus) { return }
     $s.Refus = $true
     Add-Content $JournalErreurs "$(Get-Date -Format s) suivi de $($s.Dossier) : $err"
-    if ($script:Chat -and $script:Chat.Suivi -eq $s) { [void](Add-Note "Les modifications de fichiers ne seront pas affichées pour ce dossier : $err" '#E0B15A') }
+    if ($script:Chat -and $script:Chat.Suivi -eq $s) { [void](Add-Note "Les modifications de fichiers ne seront pas affichées pour ce dossier : $err" '#Ambre') }
 }
 function Start-SuiviTour {
     $c = $script:Chat; $s = $c.Suivi
@@ -108,19 +108,24 @@ function Update-SuiviEnDirect($s) {
         if (-not $t.Fini) { Set-ComparaisonTour $x.s $t $r }
     } @{ s = $s; t = $t; debut = (Get-Date) }
 }
-function Complete-SuiviTour {
+# $apres : fermeture de Claude Code encore en cours ; il peut finir d'écrire un fichier, la comparaison l'attend
+function Complete-SuiviTour($apres = $null) {
     $c = $script:Chat; $s = $c.Suivi
     if (-not $s -or -not $s.Tour) { return }
     $t = $s.Tour; $s.Tour = $null; $t.Fini = $true
     if ($c.SessionId) { $s.Session = $c.SessionId }
     $n = $c.Ui.CFil.Children.Count
     $t.Ancre = if ($n) { $c.Ui.CFil.Children[$n - 1] } else { $null }
-    Add-AttenteSuivi $s.Moteur.ComparerActuel($t.avantT) { param($r, $err, $x)
+    $x = @{ s = $s; t = $t }
+    if ($apres) { Add-AttenteSuivi $apres { param($r, $err, $x) Start-ComparaisonTour $x } $x } else { Start-ComparaisonTour $x }
+}
+function Start-ComparaisonTour($x) {
+    Add-AttenteSuivi $x.s.Moteur.ComparerActuel($x.t.avantT) { param($r, $err, $x)
         if ($err) { Set-RefusSuivi $x.s $err; return }
         $x.s.Derniere = $r.Apres
         Set-ComparaisonTour $x.s $x.t $r
         if ($x.t.nb -or $x.t.hors.Count -or $x.t.Tot) { Add-CarteModifs $x.s $x.t; Export-SuiviTours $x.s }
-    } @{ s = $s; t = $t }
+    } $x
 }
 function Set-ComparaisonTour($s, $t, $r) {
     $t.comp = $r; $t.nb = $r.Fichiers.Count + $r.EnPlus; $t.plus = $r.Plus; $t.moins = $r.Moins
@@ -157,53 +162,63 @@ function Import-SuiviTours($s) {
     try { $d = [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch { return }
     foreach ($x in @($d.tours)) {
         [void]$s.Tours.Add(@{ comp = [QwenUi.Natif+ComparaisonDossier]@{ Avant = $x.avant; Apres = $x.apres }; heure = [datetime]$x.heure; message = [string]$x.message; nb = [int]$x.nb
-                              plus = [int]$x.plus; moins = [int]$x.moins; titre = [string]$x.titre; noms = @($x.noms); hors = @($x.hors | Where-Object { $_ }); Fini = $true })
+                              plus = [int]$x.plus; moins = [int]$x.moins; titre = [string]$x.titre; noms = @($x.noms); hors = @($x.hors | Where-Object { $_ }); Fini = $true; Relu = $true })
     }
     if ($s.Tours.Count) { $s.Derniere = $s.Tours[$s.Tours.Count - 1].comp.Apres }
-    # chaque carte reprend sa place, sous la reponse qui suit le message
-    $fil = $script:Chat.Ui.CFil.Children; $fin = $fil.Count
-    if ($fin -and $fil[$fin - 1] -is [Windows.Controls.TextBlock]) { $fin-- }   # « reprise de la conversation »
+    $fil = $script:Chat.Ui.CFil.Children; if ($fil.Count) { $s.Borne = $fil[$fil.Count - 1] }   # « reprise de la conversation »
+    Set-CartesRelues $script:Chat
+}
+# chaque carte reprend sa place, sous la reponse qui suit le message. Rappele quand des messages plus anciens arrivent (historique.ps1).
+function Set-CartesRelues($c) {
+    $s = $c.Suivi
+    if ($c -ne $script:Chat -or -not $s -or -not $s.Borne) { return }
+    $fil = $c.Ui.CFil.Children; $fin = $fil.IndexOf($s.Borne)
     for ($i = $s.Tours.Count - 1; $i -ge 0; $i--) {
-        $t = $s.Tours[$i]; if (-not $t.message) { continue }
+        $t = $s.Tours[$i]; if (-not $t.Relu -or -not $t.message) { continue }
+        if ($t.Bulle) { $fin = $fil.IndexOf($t.Bulle); continue }
+        $suivant = $fin                                      # message d'apres : la carte se place juste avant
         for ($k = $fin - 1; $k -ge 0; $k--) {
-            if ($fil[$k].HorizontalAlignment -eq 'Right' -and $fil[$k].Tag.Recherche -and ([string]$fil[$k].Tag.Recherche).StartsWith($t.message)) { $t.Ancre = $fil[$fin - 1]; Add-CarteModifs $s $t; $fin = $k; break }
+            if ($fil[$k].HorizontalAlignment -ne 'Right' -or -not $fil[$k].Tag.Recherche) { continue }
+            if (([string]$fil[$k].Tag.Recherche).StartsWith($t.message)) { $t.Bulle = $fil[$k]; $t.Ancre = $fil[$suivant - 1]; Add-CarteModifs $s $t; $fin = $k; break }
+            $suivant = $k
         }
+        if (-not $t.Bulle -and $c.HistoriqueReste) { return }   # son message n'est pas encore affiche
     }
 }
 
 # ---------- carte dans le fil ----------
-function New-TexteModifs([string]$t, [string]$couleur = '#E9EDF0', [double]$taille = 13) {
+function New-TexteModifs([string]$t, [string]$couleur = '#Texte', [double]$taille = 13) {
     $x = New-Object Windows.Controls.TextBlock; $x.Text = $t; $x.Foreground = Get-Brosse $couleur; $x.FontSize = $taille; $x.VerticalAlignment = 'Center'; $x.TextTrimming = 'CharacterEllipsis'
     return $x
 }
-$CouleursModifs = @{ 'Nouveau' = '#6FD6BB'; 'Supprimé' = '#F08A84'; 'Modifié' = '#E0B15A' }
+$CouleursModifs = @{ 'Nouveau' = '#Menthe'; 'Supprimé' = '#Corail'; 'Modifié' = '#Ambre' }
 function Add-CarteModifs($s, $t) {
     $c = $script:Chat
     if (-not $c -or $c.Suivi -ne $s) { return }
-    $b = New-Object Windows.Controls.Border; $b.Background = Get-Brosse '#16191C'; $b.BorderBrush = Get-Brosse '#2F8F7A'; $b.BorderThickness = 1; $b.CornerRadius = 12; $b.Padding = '14,10,8,10'; $b.Margin = '0,8,30,8'
+    $b = New-Object Windows.Controls.Border; $b.Background = Get-Brosse '#Carte'; $b.BorderBrush = Get-Brosse '#MentheFonce'; $b.BorderThickness = 1; $b.CornerRadius = 12; $b.Padding = '14,10,8,10'; $b.Margin = '0,8,30,8'
     $sp = New-Object Windows.Controls.StackPanel; $b.Child = $sp
     if ($t.nb) {
         $dp = New-Object Windows.Controls.DockPanel
-        $voir = New-Object Windows.Controls.Button; $voir.Style = $c.Vue.FindResource('BtnNu'); $voir.Foreground = Get-Brosse '#6FD6BB'; $voir.Content = 'Voir les changements'; $voir.Padding = '10,5'; $voir.Margin = '8,0,0,0'
+        $voir = New-Object Windows.Controls.Button; $voir.Style = $c.Vue.FindResource('BtnNu'); $voir.Foreground = Get-Brosse '#Menthe'; $voir.Content = 'Voir les changements'; $voir.Padding = '10,5'; $voir.Margin = '8,0,0,0'
         $voir.Tag = @{ t = $t; chemin = '' }; $voir.Add_Click({ param($b) Open-CarteModifs $b.Tag }); [Windows.Controls.DockPanel]::SetDock($voir, 'Right'); [void]$dp.Children.Add($voir)
         $tete = New-Object Windows.Controls.StackPanel; $tete.Orientation = 'Horizontal'
         $x = New-TexteModifs $t.titre; $x.FontWeight = 'SemiBold'; [void]$tete.Children.Add($x)
-        if ($t.plus) { $x = New-TexteModifs "+$($t.plus)" '#6FD6BB' 12.5; $x.Margin = '12,0,0,0'; [void]$tete.Children.Add($x) }
-        if ($t.moins) { $x = New-TexteModifs "−$($t.moins)" '#F08A84' 12.5; $x.Margin = '8,0,0,0'; [void]$tete.Children.Add($x) }
+        if ($t.plus) { $x = New-TexteModifs "+$($t.plus)" '#Menthe' 12.5; $x.Margin = '12,0,0,0'; [void]$tete.Children.Add($x) }
+        if ($t.moins) { $x = New-TexteModifs "−$($t.moins)" '#Corail' 12.5; $x.Margin = '8,0,0,0'; [void]$tete.Children.Add($x) }
         [void]$dp.Children.Add($tete); [void]$sp.Children.Add($dp)
         foreach ($n in @($t.noms)) {
             $bt = New-Object Windows.Controls.Button; $bt.Style = $c.Vue.FindResource('BtnMenu'); $bt.Padding = '8,4'; $bt.Margin = '-8,1,0,0'; $bt.HorizontalAlignment = 'Left'; $bt.ToolTip = ([string]$n.chemin).Replace('/', '\')
             $l = New-Object Windows.Controls.StackPanel; $l.Orientation = 'Horizontal'
-            $e = $CouleursModifs[[string]$n.libelle]; if (-not $e) { $e = '#98A3AC' }
+            $e = $CouleursModifs[[string]$n.libelle]; if (-not $e) { $e = '#Gris' }
             $x = New-TexteModifs $n.libelle $e 12; $x.Width = 66; [void]$l.Children.Add($x)
             $x = New-TexteModifs $n.nom; $x.MaxWidth = 420; [void]$l.Children.Add($x)
             $bt.Content = $l; $bt.Tag = @{ t = $t; chemin = [string]$n.chemin }; $bt.Add_Click({ param($b) Open-CarteModifs $b.Tag }); [void]$sp.Children.Add($bt)
         }
-        if ($t.nb -gt @($t.noms).Count) { $n = $t.nb - @($t.noms).Count; $x = New-TexteModifs "et $n autre$(if ($n -gt 1) { 's' })" '#98A3AC' 12; $x.Margin = '0,4,0,0'; [void]$sp.Children.Add($x) }
+        if ($t.nb -gt @($t.noms).Count) { $n = $t.nb - @($t.noms).Count; $x = New-TexteModifs "et $n autre$(if ($n -gt 1) { 's' })" '#Gris' 12; $x.Margin = '0,4,0,0'; [void]$sp.Children.Add($x) }
     }
-    if ($t.Tot) { $x = New-TexteModifs 'Premier passage dans ce dossier : les tout premiers changements de cette réponse peuvent manquer ici.' '#E0B15A' 12; $x.TextWrapping = 'Wrap'; $x.Margin = '0,4,0,0'; [void]$sp.Children.Add($x) }
+    if ($t.Tot) { $x = New-TexteModifs 'Premier passage dans ce dossier : les tout premiers changements de cette réponse peuvent manquer ici.' '#Ambre' 12; $x.TextWrapping = 'Wrap'; $x.Margin = '0,4,0,0'; [void]$sp.Children.Add($x) }
     if ($t.hors.Count) {
-        $x = New-TexteModifs ("Aussi modifié hors du dossier du projet, sans avant / après : " + ($t.hors -join ', ')) '#E0B15A' 12; $x.TextWrapping = 'Wrap'; $x.Margin = '0,4,0,0'; [void]$sp.Children.Add($x)
+        $x = New-TexteModifs ("Aussi modifié hors du dossier du projet, sans avant / après : " + ($t.hors -join ', ')) '#Ambre' 12; $x.TextWrapping = 'Wrap'; $x.Margin = '0,4,0,0'; [void]$sp.Children.Add($x)
     }
     $fil = $c.Ui.CFil.Children; $k = if ($t.Ancre) { $fil.IndexOf($t.Ancre) } else { -1 }
     if ($k -ge 0) { $fil.Insert($k + 1, $b) } else { [void]$fil.Add($b) }
@@ -211,19 +226,44 @@ function Add-CarteModifs($s, $t) {
 }
 function Open-CarteModifs($x) { Show-ModifsChat $script:Chat.Suivi.Tours.IndexOf($x.t) $x.chemin }
 
+# lignes en vert et rouge : panneau, et demande d'accord (accord.ps1)
+$LignesXaml = @'
+    <Style x:Key="RangLigne" TargetType="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Focusable" Value="True"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Grid><ContentPresenter/><Border x:Name="b" Background="White" Opacity="0" IsHitTestVisible="False"/></Grid>
+        <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.10"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <DataTemplate x:Key="UneLigne">
+      <Border x:Name="f" Padding="0,1.5">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <TextBlock x:Name="n" Text="{Binding NumApres}" Foreground="#Sourd" FontSize="11.5" TextAlignment="Right" Margin="0,0,8,0"/>
+          <TextBlock x:Name="g" Grid.Column="1" Text="{Binding Genre}" FontSize="12.5"/>
+          <TextBlock x:Name="t" Grid.Column="2" TextWrapping="Wrap" FontSize="12.5" Foreground="#Doux" Margin="0,0,8,0"><Run Text="{Binding Debut, Mode=OneTime}"/><Run Text="{Binding Milieu, Mode=OneTime}"><Run.Style><Style TargetType="Run"><Style.Triggers><DataTrigger Binding="{Binding Genre}" Value="+"><Setter Property="Background" Value="#AjoutBord"/></DataTrigger><DataTrigger Binding="{Binding Genre}" Value="-"><Setter Property="Background" Value="#RetraitBord"/></DataTrigger></Style.Triggers></Style></Run.Style></Run><Run Text="{Binding Fin, Mode=OneTime}"/></TextBlock>
+        </Grid>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Genre}" Value="+"><Setter TargetName="f" Property="Background" Value="#AjoutFond"/><Setter TargetName="g" Property="Foreground" Value="#Menthe"/><Setter TargetName="t" Property="Foreground" Value="#Texte"/></DataTrigger>
+        <DataTrigger Binding="{Binding Genre}" Value="-"><Setter TargetName="f" Property="Background" Value="#RetraitFond"/><Setter TargetName="g" Property="Foreground" Value="#Corail"/><Setter TargetName="n" Property="Text" Value="{Binding NumAvant}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Genre}" Value="@"><Setter TargetName="f" Property="Background" Value="#Carte"/><Setter TargetName="g" Property="Visibility" Value="Hidden"/><Setter TargetName="t" Property="Foreground" Value="#Sourd"/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+'@
 # ---------- panneau ----------
 $ModifsXaml = @'
-<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TextElement.Foreground="#E9EDF0" Background="#101316">
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TextElement.Foreground="#Texte" Background="#Creux">
   <Grid.Resources>
 __STYLES__
     <Style x:Key="Mode" TargetType="RadioButton">
-      <Setter Property="Foreground" Value="#98A3AC"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12.5"/><Setter Property="Margin" Value="0,0,2,6"/>
+      <Setter Property="Foreground" Value="#Gris"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12.5"/><Setter Property="Margin" Value="0,0,2,6"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
         <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7" Padding="8,5"><ContentPresenter VerticalAlignment="Center"/></Border>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#E9EDF0"/></Trigger>
-          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#6FD6BB"/></Trigger>
-          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#1D2B28"/><Setter Property="Foreground" Value="White"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#Texte"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#Menthe"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#MentheFond"/><Setter Property="Foreground" Value="White"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -232,50 +272,29 @@ __STYLES__
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
         <Border x:Name="b" Background="Transparent" CornerRadius="7" Padding="10,6"><ContentPresenter/></Border>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1A1E22"/></Trigger>
-          <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#1D2B28"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#Entete"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#MentheFond"/></Trigger>
         </ControlTemplate.Triggers>
-      </ControlTemplate></Setter.Value></Setter>
-    </Style>
-    <Style x:Key="RangLigne" TargetType="ListBoxItem">
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Focusable" Value="True"/>
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-        <Grid><ContentPresenter/><Border x:Name="b" Background="White" Opacity="0" IsHitTestVisible="False"/></Grid>
-        <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.10"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <DataTemplate x:Key="UnFichier">
       <DockPanel ToolTip="{Binding Chemin}">
-        <TextBlock x:Name="e" DockPanel.Dock="Left" Text="{Binding Libelle}" Width="66" FontSize="12" Foreground="#98A3AC" VerticalAlignment="Center"/>
+        <TextBlock x:Name="e" DockPanel.Dock="Left" Text="{Binding Libelle}" Width="66" FontSize="12" Foreground="#Gris" VerticalAlignment="Center"/>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
-          <TextBlock Text="{Binding TextePlus}" Foreground="#6FD6BB" FontSize="12"/><TextBlock Text="{Binding TexteMoins}" Foreground="#F08A84" FontSize="12" Margin="7,0,0,0"/>
+          <TextBlock Text="{Binding TextePlus}" Foreground="#Menthe" FontSize="12"/><TextBlock Text="{Binding TexteMoins}" Foreground="#Corail" FontSize="12" Margin="7,0,0,0"/>
         </StackPanel>
-        <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center"><Run Text="{Binding Nom, Mode=OneTime}"/><Run Text="   "/><Run Text="{Binding Detail, Mode=OneTime}" Foreground="#98A3AC" FontSize="12"/></TextBlock>
+        <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center"><Run Text="{Binding Nom, Mode=OneTime}"/><Run Text="   "/><Run Text="{Binding Detail, Mode=OneTime}" Foreground="#Gris" FontSize="12"/></TextBlock>
       </DockPanel>
       <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Etat}" Value="A"><Setter TargetName="e" Property="Foreground" Value="#6FD6BB"/></DataTrigger>
-        <DataTrigger Binding="{Binding Etat}" Value="D"><Setter TargetName="e" Property="Foreground" Value="#F08A84"/></DataTrigger>
-        <DataTrigger Binding="{Binding Etat}" Value="M"><Setter TargetName="e" Property="Foreground" Value="#E0B15A"/></DataTrigger>
+        <DataTrigger Binding="{Binding Etat}" Value="A"><Setter TargetName="e" Property="Foreground" Value="#Menthe"/></DataTrigger>
+        <DataTrigger Binding="{Binding Etat}" Value="D"><Setter TargetName="e" Property="Foreground" Value="#Corail"/></DataTrigger>
+        <DataTrigger Binding="{Binding Etat}" Value="M"><Setter TargetName="e" Property="Foreground" Value="#Ambre"/></DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
-    <DataTemplate x:Key="UneLigne">
-      <Border x:Name="f" Padding="0,1.5">
-        <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <TextBlock x:Name="n" Text="{Binding NumApres}" Foreground="#6B757D" FontSize="11.5" TextAlignment="Right" Margin="0,0,8,0"/>
-          <TextBlock x:Name="g" Grid.Column="1" Text="{Binding Genre}" FontSize="12.5"/>
-          <TextBlock x:Name="t" Grid.Column="2" TextWrapping="Wrap" FontSize="12.5" Foreground="#C6CED4" Margin="0,0,8,0"><Run Text="{Binding Debut, Mode=OneTime}"/><Run Text="{Binding Milieu, Mode=OneTime}"><Run.Style><Style TargetType="Run"><Style.Triggers><DataTrigger Binding="{Binding Genre}" Value="+"><Setter Property="Background" Value="#2A6153"/></DataTrigger><DataTrigger Binding="{Binding Genre}" Value="-"><Setter Property="Background" Value="#713A3D"/></DataTrigger></Style.Triggers></Style></Run.Style></Run><Run Text="{Binding Fin, Mode=OneTime}"/></TextBlock>
-        </Grid>
-      </Border>
-      <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Genre}" Value="+"><Setter TargetName="f" Property="Background" Value="#15302A"/><Setter TargetName="g" Property="Foreground" Value="#6FD6BB"/><Setter TargetName="t" Property="Foreground" Value="#E9EDF0"/></DataTrigger>
-        <DataTrigger Binding="{Binding Genre}" Value="-"><Setter TargetName="f" Property="Background" Value="#331E20"/><Setter TargetName="g" Property="Foreground" Value="#F08A84"/><Setter TargetName="n" Property="Text" Value="{Binding NumAvant}"/></DataTrigger>
-        <DataTrigger Binding="{Binding Genre}" Value="@"><Setter TargetName="f" Property="Background" Value="#16191C"/><Setter TargetName="g" Property="Visibility" Value="Hidden"/><Setter TargetName="t" Property="Foreground" Value="#6B757D"/></DataTrigger>
-      </DataTemplate.Triggers>
-    </DataTemplate>
+__LIGNES__
   </Grid.Resources>
   <Thumb x:Name="MBord" Width="8" HorizontalAlignment="Left" Cursor="SizeWE" Panel.ZIndex="5" ToolTip="Glisser pour élargir">
-    <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"><Border Width="1" HorizontalAlignment="Left" Background="#262C31"/></Border></ControlTemplate></Thumb.Template>
+    <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"><Border Width="1" HorizontalAlignment="Left" Background="#Trait"/></Border></ControlTemplate></Thumb.Template>
   </Thumb>
   <Grid Margin="14,8,6,6">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -283,17 +302,17 @@ __STYLES__
       <Button x:Name="MFermer" DockPanel.Dock="Right" Style="{StaticResource BtnNu}" Content="✕" Margin="0" ToolTip="Fermer le panneau" AutomationProperties.Name="Fermer les modifications"/>
       <StackPanel x:Name="MVersions" DockPanel.Dock="Right" Orientation="Horizontal">
         <Button x:Name="MPrec" Style="{StaticResource BtnNu}" Content="‹" FontSize="16" Padding="9,3" Margin="0" ToolTip="Réponse précédente" AutomationProperties.Name="Version précédente"/>
-        <TextBlock x:Name="MNumero" VerticalAlignment="Center" FontSize="12.5" Foreground="#C6CED4"/>
+        <TextBlock x:Name="MNumero" VerticalAlignment="Center" FontSize="12.5" Foreground="#Doux"/>
         <Button x:Name="MSuiv" Style="{StaticResource BtnNu}" Content="›" FontSize="16" Padding="9,3" Margin="0" ToolTip="Réponse suivante" AutomationProperties.Name="Version suivante"/>
         <Button x:Name="MTout" Style="{StaticResource BtnNu}" Content="Tout" FontSize="12.5" Margin="2,0,6,0" ToolTip="Tous les changements depuis le début de la discussion"/>
       </StackPanel>
       <TextBlock Text="Modifications" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
     </DockPanel>
-    <TextBlock x:Name="MSous" Grid.Row="1" Foreground="#98A3AC" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,8,8"/>
-    <ListBox x:Name="MListe" Grid.Row="2" MaxHeight="172" Background="Transparent" BorderThickness="0" Foreground="#E9EDF0" ItemContainerStyle="{StaticResource Rang}" ItemTemplate="{StaticResource UnFichier}"
+    <TextBlock x:Name="MSous" Grid.Row="1" Foreground="#Gris" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,8,8"/>
+    <ListBox x:Name="MListe" Grid.Row="2" MaxHeight="172" Background="Transparent" BorderThickness="0" Foreground="#Texte" ItemContainerStyle="{StaticResource Rang}" ItemTemplate="{StaticResource UnFichier}"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Fichiers modifiés"/>
     <StackPanel Grid.Row="3" Margin="0,8,0,0">
-      <Border Height="1" Background="#262C31" Margin="0,0,8,8"/>
+      <Border Height="1" Background="#Trait" Margin="0,0,8,8"/>
       <DockPanel LastChildFill="False" Margin="0,0,8,0">
         <WrapPanel x:Name="MModes" DockPanel.Dock="Left">
           <RadioButton x:Name="MApercu" Style="{StaticResource Mode}" Content="Aperçu"/>
@@ -308,17 +327,17 @@ __STYLES__
           <Button x:Name="MAnnuler" Style="{StaticResource BtnDanger}" Content="Annuler" FontSize="12.5" Padding="8,5" Margin="4,0,0,6"/>
         </WrapPanel>
       </DockPanel>
-      <TextBlock x:Name="MNote" Foreground="#98A3AC" FontSize="12" TextWrapping="Wrap" Margin="0,0,8,6" Visibility="Collapsed"/>
+      <TextBlock x:Name="MNote" Foreground="#Gris" FontSize="12" TextWrapping="Wrap" Margin="0,0,8,6" Visibility="Collapsed"/>
     </StackPanel>
-    <Border Grid.Row="4" Background="#0C0F11" CornerRadius="8" Margin="0,0,8,4" ClipToBounds="True">
+    <Border Grid.Row="4" Background="#Rail" CornerRadius="8" Margin="0,0,8,4" ClipToBounds="True">
       <Grid x:Name="MCorps">
         <ListBox x:Name="MLignes" Background="Transparent" BorderThickness="0" Padding="0,4" SelectionMode="Extended" FontFamily="Cascadia Mono, Consolas" ItemContainerStyle="{StaticResource RangLigne}" ItemTemplate="{StaticResource UneLigne}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Contenu du fichier"/>
-        <RichTextBox x:Name="MRiche" IsReadOnly="True" Background="Transparent" BorderThickness="0" Foreground="#E9EDF0" Padding="14,10" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"/>
+        <RichTextBox x:Name="MRiche" IsReadOnly="True" Background="Transparent" BorderThickness="0" Foreground="#Texte" Padding="14,10" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"/>
         <Grid x:Name="MImages" Visibility="Collapsed" Margin="10">
           <Grid.ColumnDefinitions><ColumnDefinition x:Name="MColAvant" Width="*"/><ColumnDefinition x:Name="MColApres" Width="*"/></Grid.ColumnDefinitions>
-          <DockPanel><TextBlock DockPanel.Dock="Top" Text="Avant" Foreground="#F08A84" FontSize="12" Margin="4"/><Image x:Name="MImgAvant" Stretch="Uniform" StretchDirection="DownOnly" Margin="4"/></DockPanel>
-          <DockPanel Grid.Column="1"><TextBlock DockPanel.Dock="Top" Text="Après" Foreground="#6FD6BB" FontSize="12" Margin="4"/><Image x:Name="MImgApres" Stretch="Uniform" StretchDirection="DownOnly" Margin="4"/></DockPanel>
+          <DockPanel><TextBlock DockPanel.Dock="Top" Text="Avant" Foreground="#Corail" FontSize="12" Margin="4"/><Image x:Name="MImgAvant" Stretch="Uniform" StretchDirection="DownOnly" Margin="4"/></DockPanel>
+          <DockPanel Grid.Column="1"><TextBlock DockPanel.Dock="Top" Text="Après" Foreground="#Menthe" FontSize="12" Margin="4"/><Image x:Name="MImgApres" Stretch="Uniform" StretchDirection="DownOnly" Margin="4"/></DockPanel>
         </Grid>
         <Border x:Name="MWeb" Visibility="Collapsed"/>
       </Grid>
@@ -343,7 +362,7 @@ function Set-PlaceModifs {
     if (-not $large) { $col.Width = [Windows.GridLength]::Auto } elseif (-not $col.Width.IsStar) { $col.Width = [Windows.GridLength]::new($c.Modifs.Part, 'Star') }
 }
 function New-VueModifs {
-    $el = [Windows.Markup.XamlReader]::Parse($ModifsXaml.Replace('__STYLES__', $StylesXaml)); $u = @{}
+    $el = [Windows.Markup.XamlReader]::Parse([QwenUi.Natif]::EnCouleurs($ModifsXaml.Replace('__STYLES__', $StylesXaml).Replace('__LIGNES__', $LignesXaml))); $u = @{}
     foreach ($n in 'MBord', 'MFermer', 'MVersions', 'MPrec', 'MNumero', 'MSuiv', 'MTout', 'MSous', 'MListe', 'MModes', 'MApercu', 'MDiff', 'MApres', 'MAvant', 'MCopier', 'MOuvrir', 'MDossier', 'MAnnuler', 'MNote', 'MLignes', 'MRiche', 'MImages', 'MColAvant', 'MColApres', 'MImgAvant', 'MImgApres', 'MWeb') { $u[$n] = $el.FindName($n) }
     $script:Chat.Modifs = @{ El = $el; Ui = $u; Index = 0; Tour = $null; Comp = $null; Fichier = $null; Vue = $null; Voulu = ''; Suit = $true; Jeton = 0; Part = 1.0; Web = $null; Cible = '' }
     $u.MFermer.Add_Click({ Close-ModifsChat -Voulu })
@@ -389,7 +408,7 @@ function Update-VersionModifs {
     $u.MVersions.Visibility = $(if ($n -gt 1) { 'Visible' } else { 'Collapsed' })
     $u.MNumero.Text = $(if ($v.Index -lt 0) { "$n réponses" } else { "$($v.Index + 1) sur $n" })
     $u.MPrec.IsEnabled = $v.Index -ne 0; $u.MSuiv.IsEnabled = $v.Index -ge 0 -and $v.Index -lt $n - 1
-    $u.MTout.Foreground = Get-Brosse $(if ($v.Index -lt 0) { '#6FD6BB' } else { '#98A3AC' })
+    $u.MTout.Foreground = Get-Brosse $(if ($v.Index -lt 0) { '#Menthe' } else { '#Gris' })
     $msg = ($t.message -replace '\s+', ' ').Trim(); if ($msg.Length -gt 60) { $msg = $msg.Substring(0, 57) + '…' }
     $u.MSous.Text = $(if ($v.Index -lt 0) { 'Depuis le début de la discussion' } else { @($(if ($msg) { "« $msg »" }), $t.heure.ToString($(if ($t.heure.Date -eq (Get-Date).Date) { 'HH:mm' } else { 'dd/MM HH:mm' })), $t.titre | Where-Object { $_ }) -join '  ·  ' })
 }
@@ -534,7 +553,7 @@ function Undo-FichierModifs {
         if ($err) { Show-Toast "Annulation impossible : $err" 'Rouge'; return }
         if ($x.remis) { $x.s.Remis.Remove($x.cle) } else { $x.s.Remis[$x.cle] = $r }
         $c = $script:Chat; if (-not $c -or $c.Suivi -ne $x.s) { return }
-        [void](Add-Note $(if ($x.remis) { "↪ « $($x.f.Nom) » : changements rétablis." } else { "↩ « $($x.f.Nom) » remis comme avant." }) '#6FD6BB')
+        [void](Add-Note $(if ($x.remis) { "↪ « $($x.f.Nom) » : changements rétablis." } else { "↩ « $($x.f.Nom) » remis comme avant." }) '#Menthe')
         # Qwen ne voit pas ce retour en arriere : on le previent au prochain message
         $noms = @($x.s.Remis.Keys | ForEach-Object { $_.Substring($_.IndexOf('>', $_.LastIndexOf('|') + 1) + 1) } | Sort-Object -Unique)
         $c.NoteRestauration = $(if ($noms.Count) { "[Note du HUB : l'utilisateur a annulé tes changements dans : $($noms -join ', '). Relis ces fichiers avant de les modifier.]" } else { $null })

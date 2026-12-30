@@ -159,6 +159,54 @@ class Renfort(unittest.TestCase):
             self.assertNotIn("a.py", r.results(self.folder))
         self.assertEqual([p.name for p in self.folder.iterdir()], ["b.py"])
 
+    def test_derniere_version(self):
+        """Le changement est relu avant les fichiers, une seule fois ; les points restent tant que leur ligne est là."""
+        import subprocess
+        def g(*a):
+            return subprocess.run(["git", "-C", str(self.folder), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+        def version(texte):
+            (self.folder / "a.py").write_text(texte, encoding="utf-8")
+            old = time.time() - 600
+            os.utime(self.folder / "a.py", (old, old))
+            g("add", "-A")
+            env = f"{int(old)} +0000"
+            with patch.dict(os.environ, GIT_COMMITTER_DATE=env, GIT_AUTHOR_DATE=env):
+                g("commit", "-qm", "v")
+            g("update-ref", "refs/hub/derniere", "HEAD")
+            return g("rev-parse", "HEAD")
+        g("init", "-q")
+        version("def f(x):\n    return 1 / x\n")
+        self.assertIsNone(r.new_version(self.folder, {}))        # tout premier état : rien n'a changé
+        v2 = version("def f(x):\n    if x:\n        return 1 / x\n    return 2 / x\n")
+        (self.folder / "secret.py").write_text("x = 1\n", encoding="utf-8")
+        parts = list(r.version_parts(self.folder, v2, v2 + "~1"))
+        self.assertEqual([n for n, _ in parts], ["a.py"])
+        self.assertIn("+    2 |     if x:", parts[0][1])
+        self.assertIn("-      |     return 1 / x", parts[0][1])
+        def pts(*rows):
+            return {"content": json.dumps({"examen": [], "points": [dict(fichier=f, ligne=l, extrait=x, probleme="Division par zéro. Suite", correction="c", gravite="haute")
+                                                                     for f, l, x in rows]})}
+        moteur = Faux(pts(("a.py", 9, "return 2 / x"), ("b.py", 1, "x = 1"), ("a.py", 1, "ligne inventée")), verdicts((1, "fautif", "y")))
+        worker = r.Worker(moteur, type("G", (), {"ended": threading.Event(), "task": ""})())
+        with patch.object(r, "allowed_project", return_value=True), patch.object(repos_hub, "active", return_value=self.folder), \
+                patch.object(r, "transcript", return_value=None), patch.object(r.veille, "snapshot", return_value=({}, [])):
+            self.assertTrue(worker.step())
+            self.assertFalse(worker.step())
+            etat = r.read(r.DIR / r.project_id(self.folder) / "etat.json")["version"]
+            self.assertEqual((etat["tete"], len(etat["constats"]), etat["constats"][0]["ligne"], etat["constats"][0]["titre"]), (v2, 1, 4, "Division par zéro."))
+            self.assertEqual(etat["nouveaux"], [etat["constats"][0]["id"]])
+            self.assertFalse(etat["constats"][0]["sur"])
+            self.assertIn("DERNIÈRES VERSIONS   /   a.py   ligne 4", r.results(self.folder))
+            version("import os\ndef f(x):\n    if x:\n        return 1 / x\n    return 2 / x\n")   # le point reste, sa ligne suit
+            moteur.answers = [pts()]
+            self.assertTrue(worker.step())
+            etat = r.read(r.DIR / r.project_id(self.folder) / "etat.json")["version"]
+            self.assertEqual((etat["nouveaux"], etat["constats"][0]["ligne"]), ([], 5))
+            version("def f(x):\n    return 1 / x if x else 0\n")
+            moteur.answers = [pts()]
+            self.assertTrue(worker.step())
+            self.assertNotIn("DERNIÈRES VERSIONS", r.results(self.folder))
+
     def test_echec_non_repete(self):
         old = time.time() - 600
         os.utime(self.folder / "a.py", (old, old))
@@ -222,7 +270,8 @@ class Renfort(unittest.TestCase):
         with patch.object(r, "SERVEUR", etat), patch.object(r, "THREADS", 4):
             self.assertIsNone(r.threads_voulus())
             for text, n in (("9\n--model x cache=1536 part=0 graphe= moteur=b13604", 8), ("9\ncache=1280 part=0.9 graphe=0 moteur=b13604", 4),
-                            ("9\n--model x cache=2048", 4), ("9\ncache=0 part=0 graphe= moteur=b13604", 4)):
+                            ("9\n--model x cache=2048", 4), ("9\ncache=0 part=0 graphe= moteur=b13604", 4),
+                            ("9\ncache=1536 part=0 graphe=\ncache-reel=1024", 8), ("9\ncache=1536 part=0 graphe=\ncache-reel=0", 4)):
                 etat.write_text(text)
                 self.assertEqual(r.threads_voulus(), n, text)
             engine = r.Engine()

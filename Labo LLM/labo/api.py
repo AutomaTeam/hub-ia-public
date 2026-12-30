@@ -209,15 +209,25 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(data, ensure_ascii=False, default=_json_default).encode("utf-8")
         packed = (self.command == "GET" and code == 200 and len(body) >= 12288
                   and bool(COMPRESSIBLES.fullmatch(self.path.split("?")[0])) and self._gzip_accepte())
+        # Liste des suites : lourde et presque toujours la meme. Le navigateur la garde et demande seulement si elle a change.
+        garde = self.command == "GET" and code == 200 and self.path == "/api/suites"
+        etag = f'"{hashlib.sha256(body).hexdigest()[:32]}{"-gz" if packed else ""}"' if garde else None
+        if garde and self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, no-cache")
+            return self.end_headers()
         if packed:
             body = gzip.compress(body, compresslevel=1)
         self.send_response(code)
+        if garde:
+            self.send_header("ETag", etag)
         if packed:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "private, no-cache" if garde else "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -318,7 +328,11 @@ class Handler(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         # Contenu relu et empreinte recalculee a chaque demande (moins d'1 ms) : une mise a jour se voit aussitot.
         body = p.read_bytes()
+        if p.suffix == ".html":
+            body = avec_empreintes(body)
         empreinte = hashlib.sha256(body).hexdigest()[:32]
+        # Adresse qui porte l'empreinte exacte du contenu : le navigateur le garde sans plus rien demander.
+        fige = urllib.parse.urlparse(self.path).query == "e=" + empreinte[:16]
         texte = ctype.startswith("text/") or "json" in ctype
         packed = texte and len(body) >= 1400 and self._gzip_accepte()
         etag = f'"{empreinte}-gz"' if packed else f'"{empreinte}"'
@@ -326,7 +340,7 @@ class Handler(BaseHTTPRequestHandler):
         meme = etag in connues
         self.send_response(304 if meme else 200)
         self.send_header("ETag", etag)
-        self.send_header("Cache-Control", "private, no-cache")
+        self.send_header("Cache-Control", "private, max-age=31536000, immutable" if fige else "private, no-cache")
         if texte:
             self.send_header("Vary", "Accept-Encoding")
         if meme:
@@ -343,6 +357,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+
+def avec_empreintes(page):
+    """Ajoute a chaque fichier de l'interface cite par une page l'empreinte de son contenu (« app.js?e=… »)."""
+    def adresse(m):
+        f = config.UI_DIR / m[2].decode()
+        if not f.is_file():
+            return m[0]
+        return m[1] + m[2] + b"?e=" + hashlib.sha256(f.read_bytes()).hexdigest()[:16].encode() + b'"'
+    return re.sub(rb'(<(?:script|link)\b[^>]*?\b(?:src|href)=")([\w-]+\.(?:js|css|png))(?:\?v=\d+)?"', adresse, page)
 
 
 ROUTES = []
@@ -391,8 +415,11 @@ def _system(h, qs):
 
 @route("GET", "/live")
 def _live(h, qs):
-    return APP.live(float(qs.get("t", 0)), int(qs.get("log", 0)),
-                    detached=not getattr(h, "remote", False) and qs.get("hub") != "1")
+    v = APP.live(float(qs.get("t", 0)), int(qs.get("log", 0)),
+                 detached=not getattr(h, "remote", False) and qs.get("hub") != "1")
+    if CONV is not None and (not getattr(h, "remote", False) or config.load_settings().get("remote_chat")):
+        v["conv"] = CONV.resume()
+    return v
 
 
 @route("GET", "/godot-256k")
@@ -784,6 +811,18 @@ def _remote_code(h, qs):
     return {"code": code}
 
 
+@route("GET", "/remote/appareils")
+def _remote_appareils(h, qs):
+    return {"appareils": distant.appareils()}
+
+
+@route("POST", "/remote/revoquer")
+def _remote_revoquer(h, qs):
+    distant.revoquer(str(h.body().get("id") or ""))
+    APP.log("Un téléphone a été retiré : il devra saisir le code à nouveau")
+    return {"appareils": distant.appareils()}
+
+
 @route("POST", "/remote/qr")
 def _remote_qr(h, qs):
     """QR code pour l'iPhone : l'adresse du Labo avec le code d'acces apres # (jamais envoye au serveur, lu par la
@@ -899,10 +938,40 @@ def _conv_state(h, qs):
     return _conv(h).state(int(qs.get("v") or 0))
 
 
+@route("GET", "/conv/flux")
+def _conv_flux(h, qs):
+    """La discussion en continu : un evenement des que quelque chose change, avec seulement le texte ajoute."""
+    chat = _conv(h)
+    flux = conversations.Flux(chat, int(h.headers.get("Last-Event-ID") or qs.get("v") or 0))
+    distance = getattr(h, "remote", False)
+    h.close_connection = True
+    h.send_response(200)
+    h.send_header("Content-Type", "text/event-stream; charset=utf-8")
+    h.send_header("Connection", "close")
+    h.send_header("Cache-Control", "no-store")
+    h.end_headers()
+    vie = controle = time.monotonic()
+    while CONV is chat:
+        now = time.monotonic()
+        if distance and now - controle > 2:
+            controle = now
+            # telephone retire, code change ou discussions fermees au telephone : le flux s'arrete aussi
+            if not distant.session_ok(h.headers.get("Cookie")) or not config.load_settings().get("remote_chat"):
+                return
+        d = flux.suivant()
+        if d is not None:
+            h.wfile.write(f"id: {d['v']}\ndata: {json.dumps(d, ensure_ascii=False, default=_json_default)}\n\n".encode("utf-8"))
+            vie = now
+        elif now - vie > 8:
+            h.wfile.write(b"event: vie\ndata: 1\n\n")
+            vie = now
+        time.sleep(0.05 if chat.occupe else 0.2)
+
+
 @route("POST", "/conv/open")
 def _conv_open(h, qs):
     b = h.body()
-    _conv(h).open(b.get("dossier"), b.get("id") or None)
+    _conv(h).open(b.get("dossier"), b.get("id") or None, distant=getattr(h, "remote", False))
     return {"ok": True}
 
 
@@ -914,7 +983,7 @@ def _conv_send(h, qs):
         from . import suivi
         if b["project"] != suivi.key(chat.dossier) or chat.occupe or not chat.code_mode:
             raise ValueError("Le projet actif a changé ou la conversation est occupée.")
-    chat.send(b.get("text"), b.get("images"), b.get("files"))
+    chat.send(b.get("text"), b.get("images"), b.get("files"), distant=getattr(h, "remote", False))
     return {"ok": True}
 
 

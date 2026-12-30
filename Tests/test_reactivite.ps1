@@ -61,6 +61,11 @@ if ($modele) {
     if (@($c.Ui.CFil.Children)[-1].Content -notmatch 'Libérer la carte') { throw 'Bouton de la note' }
     if ($c.Ui.CFil.Children.Count -ne $avant + 2 -or $note -notmatch 'blender \(2[.,]1 Go\)' -or $note -match 'explorer') { throw "Note : $note" }
     if ((Get-TexteRalenti 15 40 @()) -notmatch 'aucun autre logiciel') { throw 'Note sans logiciel' }
+    if ((Get-TexteRalenti 27 40 @() @{ Voulu = 1536; Reel = 768 }) -notmatch '768 Mo de mémoire rapide au lieu de 1.536') { throw 'Note : mémoire réduite' }
+    # 27 au lieu de 40, relevé pendant deux jours sans un mot : maintenant dit
+    $c.Ralenti = $null; $c.RalentiVu = $null; $c.RalentiReqs = @(); $Sync.Etat.Reqs = @((New-Rep 'u1' 27), (New-Rep 'u2' 27)); Test-Ralentissement
+    if (-not $c.Ralenti) { throw 'Lenteur moyenne non vue' }
+    $c.Ralenti = $null
     $Sync.Etat = $garde
 }
 Close-FilChat

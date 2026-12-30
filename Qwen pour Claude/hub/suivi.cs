@@ -43,6 +43,14 @@ public sealed class VueFichier {
     public string ImageAvant { get; set; }
     public string ImageApres { get; set; }
 }
+// Ce que Qwen propose de changer dans un fichier, avant l'accord : rien n'est ecrit.
+public sealed class Proposition {
+    public bool Nouveau { get; set; }
+    public int Plus { get; set; }
+    public int Moins { get; set; }
+    public string Message { get; set; }
+    public System.Collections.Generic.List<LigneDiff> Lignes { get; set; }
+}
 public sealed class SuiviDossier {
     const int MaxMo = 10, MaxFichiers = 30000, MaxNouveauxMo = 1000, MaxListe = 300, MaxLignes = 6000;
     const string Lourds = ".hub-suivi-lourds";
@@ -167,6 +175,31 @@ public sealed class SuiviDossier {
     }
     string Racine(string rel) { return rel == "" ? dossier : System.IO.Path.Combine(dossier, rel.Replace('/', '\\')); }
 
+    // Relecture locale : seulement les deux arbres conserves, jamais l'index ni le dossier de travail.
+    public string DiffRelecture(string avant, string apres, int maxCar) {
+        var a = Arbres(avant); var b = Arbres(apres);
+        var texte = new System.Text.StringBuilder();
+        foreach (var x in b) {
+            string old;
+            if (!a.TryGetValue(x.Key, out old) || old == x.Value) continue;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(old, @"\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z") ||
+                !System.Text.RegularExpressions.Regex.IsMatch(x.Value, @"\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z") ||
+                System.IO.Path.IsPathRooted(x.Key) || x.Key.Contains(":") ||
+                System.Array.IndexOf(x.Key.Replace('\\', '/').Split('/'), "..") >= 0)
+                throw new System.InvalidOperationException("Identifiant de capture invalide.");
+            string racine = Racine(x.Key);
+            string prefixe = x.Key == "" ? "" : x.Key + "/";
+            var d = Git(racine, null, "diff-tree", "-r", "-p", "-M", "-l2000", "-U5", "--no-color",
+                "--no-ext-diff", "--no-textconv", "--src-prefix=a/" + prefixe, "--dst-prefix=b/" + prefixe,
+                old, x.Value, "--", ".", ":(exclude)" + Lourds);
+            if (d.Code != 0) throw new System.InvalidOperationException("Capture du Hub indisponible pour la relecture. " + d.Erreur.Trim());
+            string extrait = d.Texte;
+            texte.Append(extrait, 0, System.Math.Min(extrait.Length, maxCar + 1 - texte.Length));
+            if (texte.Length > maxCar) break;
+        }
+        return texte.ToString();
+    }
+
     // ---------- comparaison ----------
     ComparaisonDossier Comparer(string avant, string apres) {
         var r = new ComparaisonDossier { Avant = avant, Apres = apres, Fichiers = new System.Collections.Generic.List<FichierModifie>() };
@@ -257,6 +290,103 @@ public sealed class SuiviDossier {
         if (v.Lignes.Count >= MaxLignes) v.Message = "Seul le début des changements est affiché.";
         return v;
     }
+    // ---------- avant l'accord ----------
+    const int MaxPropose = 8 * 1024 * 1024;
+    // ecrire : contenu remplace tout le fichier. Sinon chaque avants[i] devient apres[i] (partout si tout[i]), dans l'ordre.
+    public static System.Threading.Tasks.Task<Proposition> Proposer(string chemin, bool ecrire, string contenu, string[] avants, string[] apres, bool[] tout) {
+        return System.Threading.Tasks.Task.Run(() => Propose(chemin, ecrire, contenu, avants, apres, tout));
+    }
+    static string Unix(string t) { return (t ?? "").Replace("\r\n", "\n").Replace('\r', '\n'); }
+    static Proposition Propose(string chemin, bool ecrire, string contenu, string[] avants, string[] apres, bool[] tout) {
+        var p = new Proposition { Message = "", Lignes = new System.Collections.Generic.List<LigneDiff>() }; string actuel = null, pourquoi = null;
+        // un chemin reseau n'est pas ouvert avant l'accord : le simple fait de le lire contacte l'autre ordinateur
+        if (chemin.StartsWith("\\\\") || chemin.StartsWith("//")) pourquoi = "Fichier sur le réseau : le Hub ne l'ouvre pas avant ton accord.";
+        else try {
+            var f = new System.IO.FileInfo(chemin);
+            if (!f.Exists) p.Nouveau = true;
+            else if (f.Length > MaxPropose) pourquoi = "Fichier de plus de 8 Mo : il n'est pas relu ici.";
+            else using (var s = new System.IO.FileStream(chemin, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete)) {
+                var o = new byte[s.Length]; int n = 0, k; while (n < o.Length && (k = s.Read(o, n, o.Length - n)) > 0) n += k;
+                actuel = Decoder(o); if (actuel == null) pourquoi = "Le fichier actuel n'est pas du texte."; else actuel = Unix(actuel);
+            }
+        } catch (System.Exception e) { pourquoi = "Le fichier actuel n'a pas pu être lu (" + e.Message.Trim() + ")."; }
+        if (ecrire) {
+            if (pourquoi != null) p.Message = pourquoi + " Il sera remplacé en entier par ceci :";
+            else if (!p.Nouveau && actuel == Unix(contenu)) { p.Message = "Le contenu est déjà celui-là : rien ne changera."; return p; }
+            else if (p.Nouveau && Unix(contenu) == "") { p.Message = "Fichier vide."; return p; }
+            Comparer(p, actuel ?? "", Unix(contenu)); return p;
+        }
+        string texte = actuel ?? ""; int rates = 0;
+        if (pourquoi == null) for (int i = 0; i < avants.Length; i++) {
+            string a = Unix(avants[i]), b = Unix(apres[i]);
+            if (a == "") { if (texte.Trim() == "") texte = b; else rates++; continue; }   // creation d'un fichier
+            int ou = texte.IndexOf(a, System.StringComparison.Ordinal);
+            if (ou < 0) rates++;
+            else texte = tout[i] ? texte.Replace(a, b) : texte.Substring(0, ou) + b + texte.Substring(ou + a.Length);
+        }
+        if (pourquoi == null && rates == 0) {
+            if (texte == (actuel ?? "")) { p.Message = "Rien ne changera dans ce fichier."; return p; }
+            Comparer(p, actuel ?? "", texte); return p;
+        }
+        // impossible de situer le changement : les passages demandes, tels quels, sans numero de ligne
+        p.Message = (pourquoi ?? "Un passage à remplacer est introuvable dans le fichier actuel : la modification risque d'échouer.") + " Voici ce que Qwen demande" + (System.Array.IndexOf(tout, true) >= 0 ? ", partout où le passage apparaît :" : " :");
+        for (int i = 0; i < avants.Length; i++) {
+            var q = new Proposition { Message = "", Lignes = new System.Collections.Generic.List<LigneDiff>() }; Comparer(q, Unix(avants[i]), Unix(apres[i]));
+            if (i > 0) p.Lignes.Add(new LigneDiff { Genre = "@", NumAvant = "", NumApres = "", Debut = "⋯" });
+            foreach (var l in q.Lignes) { l.NumAvant = l.NumApres = ""; p.Lignes.Add(l); }
+            p.Plus += q.Plus; p.Moins += q.Moins;
+        }
+        return p;
+    }
+    static void Comparer(Proposition p, string ta, string tb) {
+        if (ta.TrimEnd('\n') == tb.TrimEnd('\n') && System.Math.Abs(ta.Length - tb.Length) <= 1) { p.Message += (p.Message == "" ? "" : " ") + "Seule la toute fin du fichier change."; return; }
+        if (ta != "" && !ta.EndsWith("\n")) ta += "\n"; if (tb != "" && !tb.EndsWith("\n")) tb += "\n";
+        string[] a = ta == "" ? new string[0] : ta.Substring(0, ta.Length - 1).Split('\n'), b = tb == "" ? new string[0] : tb.Substring(0, tb.Length - 1).Split('\n');
+        bool[] moins = new bool[a.Length], plus = new bool[b.Length]; Differences(a, b, moins, plus);
+        foreach (bool x in moins) if (x) p.Moins++; foreach (bool x in plus) if (x) p.Plus++;
+        const int autour = 3; var r = p.Lignes; int i = 0, j = 0, vus = 0; bool coupe = false;
+        while (i < a.Length || j < b.Length) {
+            if ((i < a.Length && moins[i]) || (j < b.Length && plus[j])) {
+                int bloc = r.Count;
+                for (; i < a.Length && moins[i]; i++) if (r.Count < MaxLignes) r.Add(new LigneDiff { Genre = "-", NumAvant = (i + 1).ToString(), NumApres = "", Debut = Ligne(a[i]) }); else coupe = true;
+                for (; j < b.Length && plus[j]; j++) if (r.Count < MaxLignes) r.Add(new LigneDiff { Genre = "+", NumAvant = "", NumApres = (j + 1).ToString(), Debut = Ligne(b[j]) }); else coupe = true;
+                if (!coupe) Rapprocher(r, bloc); vus = 1; continue;
+            }
+            int n = 0; while (i + n < a.Length && j + n < b.Length && !moins[i + n] && !plus[j + n]) n++;   // lignes communes : seulement celles d'a cote
+            bool fin = i + n >= a.Length && j + n >= b.Length; int tete = vus == 0 ? 0 : System.Math.Min(n, autour), queue = fin ? 0 : System.Math.Min(n - tete, autour);
+            if (r.Count + n < MaxLignes || r.Count + tete + queue < MaxLignes) {
+                for (int k = 0; k < n; k++) {
+                    if (k == tete && n > tete + queue) { if (!fin) r.Add(new LigneDiff { Genre = "@", NumAvant = "", NumApres = "", Debut = "⋯" }); k = n - queue; if (k >= n) break; }
+                    r.Add(new LigneDiff { Genre = " ", NumAvant = (i + k + 1).ToString(), NumApres = (j + k + 1).ToString(), Debut = Ligne(a[i + k]) });
+                }
+            } else coupe = true;
+            i += n; j += n;
+        }
+        if (coupe) p.Message += (p.Message == "" ? "" : " ") + "Seul le début est montré : il y a plus de " + MaxLignes + " lignes.";
+    }
+    // Myers : le moins de lignes changees. Au-dela de 2000, tout le milieu est montre comme remplace : exact aussi, moins fin.
+    static void Differences(string[] a, string[] b, bool[] moins, bool[] plus) {
+        int d = 0; while (d < a.Length && d < b.Length && a[d] == b[d]) d++;
+        int f = 0; while (f < a.Length - d && f < b.Length - d && a[a.Length - 1 - f] == b[b.Length - 1 - f]) f++;
+        int n = a.Length - d - f, m = b.Length - d - f, max = System.Math.Min(n + m, 2000);
+        var v = new int[2 * max + 3]; int c = max + 1; var traces = new System.Collections.Generic.List<int[]>(); int trouve = -1;
+        for (int e = 0; e <= max && trouve < 0; e++) {
+            for (int k = -e; k <= e; k += 2) {
+                int x = k == -e || (k != e && v[c + k - 1] < v[c + k + 1]) ? v[c + k + 1] : v[c + k - 1] + 1, y = x - k;
+                while (x < n && y < m && x >= 0 && y >= 0 && a[d + x] == b[d + y]) { x++; y++; }
+                v[c + k] = x; if (x >= n && y >= m) { trouve = e; break; }
+            }
+            var garde = new int[2 * e + 1]; System.Array.Copy(v, c - e, garde, 0, garde.Length); traces.Add(garde);
+        }
+        if (trouve < 0) { for (int i = 0; i < n; i++) moins[d + i] = true; for (int i = 0; i < m; i++) plus[d + i] = true; return; }
+        int px = n, py = m;
+        for (int e = trouve; e > 0; e--) {
+            int[] t = traces[e - 1]; int k = px - py; System.Func<int, int> lire = q => q < -(e - 1) || q > e - 1 ? -1 : t[q + e - 1];
+            bool bas = k == -e || (k != e && lire(k - 1) < lire(k + 1)); int kk = bas ? k + 1 : k - 1, x = lire(kk), y = x - kk;
+            if (bas) plus[d + y] = true; else moins[d + x] = true;
+            px = x; py = y;
+        }
+    }
     public static System.Collections.Generic.List<LigneDiff> EnLignes(string t) {
         var r = new System.Collections.Generic.List<LigneDiff>(); var l = (t ?? "").Split('\n'); int n = l.Length > 1 && l[l.Length - 1] == "" ? l.Length - 1 : l.Length;
         for (int i = 0; i < n; i++) r.Add(new LigneDiff { Genre = " ", NumAvant = "", NumApres = (i + 1).ToString(), Debut = Ligne(l[i]) });
@@ -264,7 +394,7 @@ public sealed class SuiviDossier {
     }
     static string Couper(string t) { return t.Length <= 400000 ? t : t.Substring(0, 400000) + "\n… (suite non affichée)"; }
     static string Ligne(string t) { t = t.Replace("\t", "    "); return t.Length > 1500 ? t.Substring(0, 1500) + " …" : t; }
-    static System.Collections.Generic.List<LigneDiff> Lignes(string diff) {
+    public static System.Collections.Generic.List<LigneDiff> Lignes(string diff) {
         var r = new System.Collections.Generic.List<LigneDiff>(); int a = 0, b = 0, bloc = 0; bool dedans = false;
         foreach (var l in diff.Split('\n')) {
             var m = ReBloc.Match(l);

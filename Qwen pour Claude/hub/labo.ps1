@@ -25,7 +25,7 @@ function Start-Labo([string]$page = '', [switch]$Fond, [switch]$Externe) {
     $a = "`"$LaboScript`"" + $(if ($Fond) { ' --serveur' } elseif ($page) { " --page $page" } else { '' })
     Start-Process -FilePath $py -ArgumentList $a -WorkingDirectory $LaboDir
     $script:LaboLanceA = Get-Date
-    if (-not $Fond -and -not ($Sync.Etat -and $Sync.Etat.Labo)) { Show-Toast 'Ouverture du Labo LLM…' 'Cyan' }
+    if (-not $Fond -and -not ($Sync.Etat -and $Sync.Etat.Labo)) { Show-Toast 'Ouverture du Labo LLM…' 'Bleu' }
     $script:SigLabo = ''
 }
 # onglet affiche et Labo arrete : le demarrer sans fenetre pour montrer classement et campagnes
@@ -44,26 +44,22 @@ function Test-LaboDistant { $r = Get-LaboReglages; return [bool]($r -and $r.remo
 
 # une action pour le Labo qui attend qu'il ait demarre (le hub le lance sans fenetre)
 $script:LaboEnAttente = $null
-function Get-ErreurLabo($err) {
-    try { $m = ($err.ErrorDetails.Message | ConvertFrom-Json).error; if ($m) { return [string]$m } } catch {}
-    return $err.Exception.Message
-}
 function Send-ActionLabo([string]$chemin, $corps, [scriptblock]$ok, [string]$attente) {
     if ($Sync.Etat -and $Sync.Etat.Labo) {
-        try { & $ok (Invoke-Labo $chemin $corps) } catch { Show-Toast "Labo LLM : $(Get-ErreurLabo $_)" 'Rouge' }
+        Invoke-Labo $chemin $corps $ok
         return
     }
     if (-not (Test-Path $LaboScript)) { Show-Toast "Labo LLM introuvable : $LaboScript" 'Rouge'; return }
     $script:LaboEnAttente = @{ chemin = $chemin; corps = $corps; ok = $ok; quand = Get-Date }
     Start-LaboFond
-    Show-Toast $attente 'Cyan'
+    Show-Toast $attente 'Bleu'
 }
 function Step-ActionLabo {
     $a = $script:LaboEnAttente
     if (-not $a) { return }
     if ($Sync.Etat -and $Sync.Etat.Labo) {
         $script:LaboEnAttente = $null
-        try { & $a.ok (Invoke-Labo $a.chemin $a.corps) } catch { Show-Toast "Labo LLM : $(Get-ErreurLabo $_)" 'Rouge' }
+        Invoke-Labo $a.chemin $a.corps $a.ok
     } elseif (((Get-Date) - $a.quand).TotalSeconds -gt 60) {
         $script:LaboEnAttente = $null
         Show-Toast 'Le Labo LLM n''a pas démarré (60 s) : action abandonnée.' 'Rouge'
@@ -97,7 +93,7 @@ function Update-ReglageBox($e) {
     $Ui.ReglageBox.Visibility = 'Visible'
     $court = $Contextes[[string]$tu.ctx].court
     if ($tu.status -eq 'en cours') {
-        $Ui.ReglageTitre.Text = "Réglage pour le serveur : $($tu.model) · $court"; $Ui.ReglageTitre.Foreground = Get-Brosse $Couleurs.Cyan
+        $Ui.ReglageTitre.Text = "Réglage pour le serveur : $($tu.model) · $court"; $Ui.ReglageTitre.Foreground = Get-Brosse $Couleurs.Bleu
         $ess = @($tu.trials | Where-Object { $_.ok } | ForEach-Object { '{0} : {1:N0} tok/s' -f $_.label, [double]$_.tg })
         $Ui.ReglageSous.Text = "$($tu.phase)  ·  $($tu.done) / $($tu.total) essais" + $(if ($ess.Count) { "`nMeilleur jusqu'ici : " + (@($tu.trials | Where-Object { $_.ok -and -not $_.overflow } | Sort-Object { [double]$_.tg } -Descending)[0] | ForEach-Object { '{0} ({1:N0} tok/s)' -f $_.label, [double]$_.tg }) } else { '' })
         $Ui.ReglageBar.Visibility = 'Visible'; Set-Barre $Ui.ReglageBar $(if ([int]$tu.total -gt 0) { [double]$tu.done / [double]$tu.total } else { 0 })
@@ -134,22 +130,15 @@ function Update-LaboTel($e) {
 }
 # QR code de l'adresse avec le code d'acces apres # : l'iPhone ouvre Safari et la page de connexion du Labo se connecte
 # seule. Calcule ici par labo\qr.py (le Python du Labo), sans passer par le Labo en marche ; dessine pixel par pixel.
-function Get-LignesQr([string]$texte) {
-    $pyw = Get-Pythonw
-    if (-not $pyw) { return @() }
-    $psi = New-Object Diagnostics.ProcessStartInfo
-    $psi.FileName = Join-Path (Split-Path $pyw) 'python.exe'
-    $psi.Arguments = '-I -c "import sys; sys.path.insert(0, sys.argv[1]); import qr; print(chr(10).join(''''.join(''1'' if c else ''0'' for c in l) for l in qr.matrice(sys.stdin.read().strip())))" "' + (Join-Path $LaboDir 'labo') + '"'
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
-    $p = [Diagnostics.Process]::Start($psi)
-    $p.StandardInput.Write($texte); $p.StandardInput.Close()
-    $sortie = $p.StandardOutput.ReadToEnd()
-    if (-not $p.WaitForExit(5000) -or $p.ExitCode -ne 0) { return @() }
-    return @($sortie -split "`r?`n" | Where-Object { $_ -match '^[01]+$' })
-}
 function Set-QrLabo([string]$lien) {
-    $l = @(); try { $l = Get-LignesQr $lien } catch {}
+    $pyw = Get-Pythonw
+    if (-not $pyw) { $Ui.LaboTelQrBox.Visibility = 'Collapsed'; return }
+    $arguments = '-I -c "import sys; sys.path.insert(0, sys.argv[1]); import qr; print(chr(10).join(''''.join(''1'' if c else ''0'' for c in l) for l in qr.matrice(sys.stdin.read().strip())))" "' + (Join-Path $LaboDir 'labo') + '"'
+    $script:QrDemande = $lien
+    Add-AttenteSuivi ([QwenUi.Natif]::Lancer((Join-Path (Split-Path $pyw) 'python.exe'), $arguments, $lien, 5000)) { param($r, $err, $lien) if ($lien -eq $script:QrDemande) { Show-QrLabo $r } } $lien
+}
+function Show-QrLabo([string]$sortie) {
+    $l = @($sortie -split "`r?`n" | Where-Object { $_ -match '^[01]+$' })
     $n = $l.Count
     if ($n -lt 21) { $Ui.LaboTelQrBox.Visibility = 'Collapsed'; return }
     $m = 3; $t = $n + 2 * $m
@@ -180,7 +169,7 @@ $Ui.CbLaboConv.Add_Click({
         $Ui.CbLaboConv.IsChecked = $false; return
     }
     $script:LaboTelSig = ''
-    Send-ActionLabo 'settings' @{ remote_chat = $v } { param($r) $script:LaboTelSig = ''; Show-Toast $(if ($v) { 'Conversations avec Qwen autorisées depuis le téléphone.' } else { 'Conversations depuis le téléphone coupées.' }) 'Vert' } 'Démarrage du Labo LLM…'
+    Send-ActionLabo 'settings' @{ remote_chat = $v } { param($r, $corps) $script:LaboTelSig = ''; Show-Toast $(if ($corps.remote_chat) { 'Conversations avec Qwen autorisées depuis le téléphone.' } else { 'Conversations depuis le téléphone coupées.' }) 'Vert' } 'Démarrage du Labo LLM…'
 })
 $Ui.BtnLaboTelCopier.Add_Click({ if ($Ui.LaboTelUrl.Text) { [Windows.Clipboard]::SetText($Ui.LaboTelUrl.Text); Show-Toast 'Adresse copiée.' 'Vert' } })
 $Ui.BtnLaboTelCode.Add_Click({
@@ -189,7 +178,7 @@ $Ui.BtnLaboTelCode.Add_Click({
 })
 $Ui.BtnReglageAnnuler.Add_Click({
     if (-not (Confirm-Action 'Annuler le réglage en cours ? Le serveur Qwen, s''il a été arrêté, reste arrêté (Démarrer dans l''onglet Serveur Qwen).')) { return }
-    try { [void](Invoke-Labo 'server/tune/cancel'); Show-Toast 'Réglage annulé.' 'Vert' } catch { Show-Toast "Le Labo ne répond pas : $(Get-ErreurLabo $_)" 'Rouge' }
+    Invoke-Labo 'server/tune/cancel' @{} { Show-Toast 'Réglage annulé.' 'Vert' } $LaboMuet
 })
 $script:LaboDistantLance = $false
 function Start-LaboDistant {
@@ -203,10 +192,15 @@ function Start-LaboFond {
     if (((Get-Date) - $script:LaboLanceA).TotalSeconds -lt 20) { return }
     if (Test-Path $LaboScript) { Start-Labo -Fond }
 }
-function Invoke-Labo([string]$chemin, $corps = @{}) {
-    $json = [Text.Encoding]::UTF8.GetBytes(($corps | ConvertTo-Json -Compress))
-    return Invoke-RestMethod "$LaboUrl/api/$chemin" -Method Post -Body $json -ContentType 'application/json; charset=utf-8' -TimeoutSec 8
+# La réponse arrive plus tard, dans la fenêtre : $ok reçoit la réponse et ce qui a été demandé, $rate le message d'erreur.
+# Ces blocs ne voient pas les variables de l'endroit où ils sont écrits.
+function Invoke-Labo([string]$chemin, $corps = @{}, [scriptblock]$ok = $null, [scriptblock]$rate = $null) {
+    Add-AttenteSuivi ([QwenUi.Natif]::Http("$LaboUrl/api/$chemin", ($corps | ConvertTo-Json -Compress), 8000)) { param($t, $err, $x)
+        if ($err) { if ($x.rate) { & $x.rate $err } else { Show-Toast "Labo LLM : $err" 'Rouge' }; return }
+        if ($x.ok) { & $x.ok $(if ($t) { $t | ConvertFrom-Json }) $x.corps }
+    } @{ ok = $ok; rate = $rate; corps = $corps }
 }
+$LaboMuet = { param($err) Show-Toast "Le Labo ne répond pas : $err" 'Rouge' }
 function Format-Duree([double]$sec) {
     if ($sec -ge 3600) { return '{0} h {1:00}' -f [Math]::Floor($sec / 3600), [Math]::Floor(($sec % 3600) / 60) }
     if ($sec -ge 60) { return '{0} min' -f [Math]::Ceiling($sec / 60) }
@@ -219,7 +213,7 @@ function Get-CouleurScore($sc) {
     if ([double]$sc -ge 55) { return $Couleurs.Jaune }
     return $Couleurs.Rouge
 }
-function New-Texte([string]$texte, [string]$couleur = '#E9EDF0', [double]$taille = 13, [string]$poids = 'Normal') {
+function New-Texte([string]$texte, [string]$couleur = '#Texte', [double]$taille = 13, [string]$poids = 'Normal') {
     $t = New-Object Windows.Controls.TextBlock; $t.Text = $texte; $t.Foreground = Get-Brosse $couleur; $t.FontSize = $taille; $t.FontWeight = $poids
     $t.TextTrimming = 'CharacterEllipsis'; $t.VerticalAlignment = 'Center'
     return $t
@@ -232,7 +226,7 @@ function New-LigneLabo([string]$titre, [string]$sous, [string]$droite, [string]$
     if ($droite2) { $d2 = New-Texte $droite2 $Couleurs.Gris 11; $d2.HorizontalAlignment = 'Right'; [void]$sd.Children.Add($d2) }
     [Windows.Controls.DockPanel]::SetDock($sd, 'Right'); [void]$dp.Children.Add($sd)
     $sg = New-Object Windows.Controls.StackPanel
-    [void]$sg.Children.Add((New-Texte $titre '#E9EDF0' 13 'SemiBold'))
+    [void]$sg.Children.Add((New-Texte $titre '#Texte' 13 'SemiBold'))
     $t2 = New-Texte $sous $Couleurs.Gris 12; $t2.Margin = '0,2,0,0'; [void]$sg.Children.Add($t2)
     [void]$dp.Children.Add($sg)
     $b.Content = $dp
@@ -254,7 +248,7 @@ function Update-Labo($e) {
             $Ui.LabTitre.Text = 'Ouvert'; $Ui.LabTitre.Foreground = Get-Brosse $Couleurs.Vert
             $Ui.BtnLabo.Content = 'Afficher le Labo'
         } else {
-            $Ui.LabTitre.Text = $(if ($occupe) { 'Tests en cours, sans fenêtre' } else { 'En arrière-plan' }); $Ui.LabTitre.Foreground = Get-Brosse $Couleurs.Cyan
+            $Ui.LabTitre.Text = $(if ($occupe) { 'Tests en cours, sans fenêtre' } else { 'En arrière-plan' }); $Ui.LabTitre.Foreground = Get-Brosse $Couleurs.Bleu
             $Ui.BtnLabo.Content = 'Ouvrir le Labo'
         }
         $mins = [double]$l.auto_quit_minutes
@@ -303,7 +297,7 @@ function Update-Labo($e) {
         if (-not $d) { continue }
         $pc = if ([double]$d.total -gt 0) { [double]$d.done / [double]$d.total } else { 0 }
         $etat = if ($d.status -eq 'en cours') { '{0:P0}' -f $pc + $(if ([double]$d.speed -gt 0) { '  ·  {0:N1} Mo/s' -f ([double]$d.speed / 1MB) } else { '' }) } else { [string]$d.status }
-        $t = New-Texte "⬇  $($d.name)  ·  $etat" '#C6CED4' 12; $t.Margin = '0,2,0,2'
+        $t = New-Texte "⬇  $($d.name)  ·  $etat" '#Doux' 12; $t.Margin = '0,2,0,2'
         [void]$Ui.LabDl.Children.Add($t)
     }
     # classement et dernieres campagnes : reconstruits seulement s'ils changent
@@ -332,7 +326,7 @@ function Update-Labo($e) {
     foreach ($r in $rec) {
         $quand = Get-DateUnix $(if ($r.finished) { $r.finished } else { $r.created })
         $sous = @("n°$($r.id)", "$($r.suites) suite$(if ($r.suites -gt 1) { 's' })"); if ($r.tg) { $sous += '{0:N0} jetons/s' -f [double]$r.tg }
-        $coul = switch ([string]$r.status) { 'terminé' { Get-CouleurScore $r.score } 'en cours' { $Couleurs.Violet } 'en attente' { $Couleurs.Cyan } 'erreur' { $Couleurs.Rouge } default { $Couleurs.Gris } }
+        $coul = switch ([string]$r.status) { 'terminé' { Get-CouleurScore $r.score } 'en cours' { $Couleurs.Bleu } 'en attente' { $Couleurs.Gris } 'erreur' { $Couleurs.Rouge } default { $Couleurs.Gris } }
         $droite = if ($r.status -eq 'terminé' -and $null -ne $r.score) { '{0:N1}' -f [double]$r.score } else { [string]$r.status }
         [void]$Ui.LabRecents.Children.Add((New-LigneLabo $r.model_name ($sous -join '  ·  ') $droite $coul $(if ($quand) { Format-Depuis $quand } else { '' }) "run/$($r.id)" 'Ouvrir cette campagne dans le Labo'))
     }
@@ -363,7 +357,7 @@ function Watch-Labo($e) {
         $relance = $b.hub_arrete -and $script:EtatPrec -eq 'arrete' -and -not $l.current -and $HP.relance
         if ($relance) { $txt += ' Serveur Qwen relancé.' }
         Send-Notif 'Labo LLM : tests de la nuit' $txt $(if ($ok.Count -lt $runs.Count) { 'Warning' } else { 'Info' })
-        try { [void](Invoke-Labo 'nuit/vu') } catch {}
+        Invoke-Labo 'nuit/vu' @{} {} {}
         if ($relance) { Start-Serveur }
     }
     # telechargements finis (le Labo garde ceux de la derniere demi-heure) : notifies une fois, pas ceux d'avant le hub
@@ -386,15 +380,17 @@ function Watch-Labo($e) {
     $script:LaboTunerPrec = $st
 }
 $script:LaboDlVus = $null; $script:LaboTunerPrec = ''; $script:NuitVue = ''
-$Raccourcis = @(
-    @($Ui.LabRacTrouver, 'catalog', 'Catalogue Hugging Face', $true), @($Ui.LabRacTrouver, 'downloads', 'Téléchargements', $false), @($Ui.LabRacTrouver, 'local', 'Mes modèles', $false),
-    @($Ui.LabRacTester, 'tests', 'Lancer des tests', $true), @($Ui.LabRacTester, 'tests/hub', 'Tester le serveur Qwen', $false), @($Ui.LabRacTester, 'suites', 'Suites de tests', $false),
-    @($Ui.LabRacComparer, 'results', 'Résultats', $true), @($Ui.LabRacComparer, 'compare', 'Comparer deux modèles', $false),
-    @($Ui.LabRacEssayer, 'playground', 'Bac à sable (discuter)', $false), @($Ui.LabRacEssayer, 'settings', 'Réglages du Labo', $false))
-foreach ($r in $Raccourcis) {
-    $b = New-Object Windows.Controls.Button; $b.Style = $Win.FindResource($(if ($r[3]) { 'BtnAccent' } else { 'Btn' })); $b.Content = $r[2]; $b.Tag = $r[1]; $b.Padding = '12,8'
-    $b.Add_Click({ param($s) Start-Labo ([string]$s.Tag) })
-    [void]$r[0].Children.Add($b)
+Add-Apres {
+    $Raccourcis = @(
+        @($Ui.LabRacTrouver, 'catalog', 'Catalogue Hugging Face', $true), @($Ui.LabRacTrouver, 'downloads', 'Téléchargements', $false), @($Ui.LabRacTrouver, 'local', 'Mes modèles', $false),
+        @($Ui.LabRacTester, 'tests', 'Lancer des tests', $true), @($Ui.LabRacTester, 'tests/hub', 'Tester le serveur Qwen', $false), @($Ui.LabRacTester, 'suites', 'Suites de tests', $false),
+        @($Ui.LabRacComparer, 'results', 'Résultats', $true), @($Ui.LabRacComparer, 'compare', 'Comparer deux modèles', $false),
+        @($Ui.LabRacEssayer, 'playground', 'Bac à sable (discuter)', $false), @($Ui.LabRacEssayer, 'settings', 'Réglages du Labo', $false))
+    foreach ($r in $Raccourcis) {
+        $b = New-Object Windows.Controls.Button; $b.Style = $Win.FindResource($(if ($r[3]) { 'BtnAccent' } else { 'Btn' })); $b.Content = $r[2]; $b.Tag = $r[1]; $b.Padding = '12,8'
+        $b.Add_Click({ param($s) Start-Labo ([string]$s.Tag) })
+        [void]$r[0].Children.Add($b)
+    }
 }
 $Ui.BtnModelesLabo.ToolTip = 'Catalogue Hugging Face du Labo LLM : filtres, compatibilité avec la carte graphique, installation'
 $Ui.BtnModelesLabo.Add_Click({ Start-Labo 'catalog' })
@@ -407,13 +403,11 @@ $Ui.BtnLaboFermer.Add_Click({
     if ($l -and ($l.current -or $l.queue -or @($l.downloads | Where-Object { $_ -and $_.status -eq 'en cours' }).Count)) {
         if (-not (Confirm-Action "Le Labo LLM travaille (tests ou téléchargement) : le fermer l'interrompt (un téléchargement reprendra au prochain lancement).`n`nFermer le Labo ?")) { return }
     }
-    try { [void](Invoke-Labo 'quit'); Stop-VueLabo; $script:LaboLanceA = [datetime]::MinValue; Show-Toast 'Labo LLM fermé.' 'Vert' } catch { Show-Toast "Le Labo ne répond pas : $($_.Exception.Message)" 'Rouge' }
+    Invoke-Labo 'quit' @{} { Stop-VueLabo; $script:LaboLanceA = [datetime]::MinValue; Show-Toast 'Labo LLM fermé.' 'Vert' } $LaboMuet
 })
 $Ui.BtnLaboAnnuler.Add_Click({
-    try {
-        if ([string]$Ui.BtnLaboAnnuler.Tag -eq 'reglage') { if (Confirm-Action 'Annuler le réglage pour le serveur ?') { [void](Invoke-Labo 'server/tune/cancel'); Show-Toast 'Réglage annulé.' 'Vert' }; return }
-        if ([string]$Ui.BtnLaboAnnuler.Tag -eq 'moteur') { [void](Invoke-Labo 'engine/stop'); Show-Toast 'Modèle du Labo déchargé : carte graphique libérée.' 'Vert'; return }
-        if (-not (Confirm-Action "Annuler la campagne en cours et celles en attente ? Les résultats déjà obtenus sont gardés.")) { return }
-        [void](Invoke-Labo 'jobs/cancel_all'); Show-Toast 'Tests du Labo annulés.' 'Vert'
-    } catch { Show-Toast "Le Labo ne répond pas : $($_.Exception.Message)" 'Rouge' }
+    if ([string]$Ui.BtnLaboAnnuler.Tag -eq 'reglage') { if (Confirm-Action 'Annuler le réglage pour le serveur ?') { Invoke-Labo 'server/tune/cancel' @{} { Show-Toast 'Réglage annulé.' 'Vert' } $LaboMuet }; return }
+    if ([string]$Ui.BtnLaboAnnuler.Tag -eq 'moteur') { Invoke-Labo 'engine/stop' @{} { Show-Toast 'Modèle du Labo déchargé : carte graphique libérée.' 'Vert' } $LaboMuet; return }
+    if (-not (Confirm-Action "Annuler la campagne en cours et celles en attente ? Les résultats déjà obtenus sont gardés.")) { return }
+    Invoke-Labo 'jobs/cancel_all' @{} { Show-Toast 'Tests du Labo annulés.' 'Vert' } $LaboMuet
 })

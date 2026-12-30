@@ -1,0 +1,33 @@
+/* Fabriqué par « Qwen pour Claude/hub/couleurs.py » depuis couleurs.json : ne pas modifier ici. */
+:root {
+  --c-fond: #0D1012; --c-fond-rgb: 13,16,18;
+  --c-rail: #0A0D0F; --c-rail-rgb: 10,13,15;
+  --c-creux: #111518; --c-creux-rgb: 17,21,24;
+  --c-carte: #181D21; --c-carte-rgb: 24,29,33;
+  --c-entete: #1D2227; --c-entete-rgb: 29,34,39;
+  --c-relief: #262C33; --c-relief-rgb: 38,44,51;
+  --c-trait: #2D343B; --c-trait-rgb: 45,52,59;
+  --c-bord: #414A52; --c-bord-rgb: 65,74,82;
+  --c-texte: #E9EDF0; --c-texte-rgb: 233,237,240;
+  --c-doux: #C6CED4; --c-doux-rgb: 198,206,212;
+  --c-gris: #98A3AC; --c-gris-rgb: 152,163,172;
+  --c-sourd: #747E86; --c-sourd-rgb: 116,126,134;
+  --c-menthe: #6FD6BB; --c-menthe-rgb: 111,214,187;
+  --c-menthe-fonce: #2F8F7A; --c-menthe-fonce-rgb: 47,143,122;
+  --c-menthe-encre: #07241F; --c-menthe-encre-rgb: 7,36,31;
+  --c-menthe-fond: #1D2B28; --c-menthe-fond-rgb: 29,43,40;
+  --c-ambre: #E0B15A; --c-ambre-rgb: 224,177,90;
+  --c-ambre-fond: #272117; --c-ambre-fond-rgb: 39,33,23;
+  --c-ambre-bord: #4A3F28; --c-ambre-bord-rgb: 74,63,40;
+  --c-corail: #F08A84; --c-corail-rgb: 240,138,132;
+  --c-corail-fond: #2A1B1C; --c-corail-fond-rgb: 42,27,28;
+  --c-corail-bord: #4A2E2F; --c-corail-bord-rgb: 74,46,47;
+  --c-glace: #8FB4E3; --c-glace-rgb: 143,180,227;
+  --c-lilas: #B9A6E0; --c-lilas-rgb: 185,166,224;
+  --c-mousse: #A8C686; --c-mousse-rgb: 168,198,134;
+  --c-cuivre: #D99A6C; --c-cuivre-rgb: 217,154,108;
+  --c-ajout-fond: #15302A; --c-ajout-fond-rgb: 21,48,42;
+  --c-ajout-bord: #2A6153; --c-ajout-bord-rgb: 42,97,83;
+  --c-retrait-fond: #331E20; --c-retrait-fond-rgb: 51,30,32;
+  --c-retrait-bord: #713A3D; --c-retrait-bord-rgb: 113,58,61;
+}

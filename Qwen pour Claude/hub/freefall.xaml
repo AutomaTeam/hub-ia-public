@@ -1,11 +1,11 @@
 ﻿<ScrollViewer Grid.Row="2" x:Name="Page7" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
   <ScrollViewer.Resources>
     <Style x:Key="FHint" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#98A3AC"/><Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="#Gris"/><Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="FChip" TargetType="Button" BasedOn="{StaticResource Btn}">
       <Setter Property="Padding" Value="12,7"/><Setter Property="FontSize" Value="13"/>
-      <Setter Property="Background" Value="#20252A"/><Setter Property="BorderBrush" Value="#262C31"/>
+      <Setter Property="Background" Value="#Relief"/><Setter Property="BorderBrush" Value="#Trait"/>
     </Style>
     <Style x:Key="FGroup" TargetType="TextBlock" BasedOn="{StaticResource ConsoleTag}">
       <Setter Property="Margin" Value="0,9,0,9"/>
@@ -21,13 +21,13 @@
         <DockPanel>
           <Button x:Name="FFMic" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="18,9" Margin="10,0,0,0" ToolTip="Écouter une phrase en français · Échap pour arrêter">
             <StackPanel Orientation="Horizontal">
-              <Path Stroke="#6FD6BB" Data="M9 5 A3 3 0 0 1 15 5 V11 A3 3 0 0 1 9 11 Z M5 10 V11 A7 7 0 0 0 19 11 V10 M12 18 V22 M8 22 H16" StrokeThickness="1.7" Stretch="Uniform" Width="18" Height="19" Margin="0,0,9,0"/>
+              <Path Stroke="#Menthe" Data="M9 5 A3 3 0 0 1 15 5 V11 A3 3 0 0 1 9 11 Z M5 10 V11 A7 7 0 0 0 19 11 V10 M12 18 V22 M8 22 H16" StrokeThickness="1.7" Stretch="Uniform" Width="18" Height="19" Margin="0,0,9,0"/>
               <TextBlock x:Name="FFMicLabel" Text="Dicter" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
           <Grid>
             <TextBox x:Name="FFText" Style="{StaticResource HubField}" Padding="13,12" FontSize="16" MaxLength="400" AutomationProperties.Name="Commande Freefall" VerticalContentAlignment="Center" HorizontalScrollBarVisibility="Hidden"/>
-            <TextBlock x:Name="FFGhost" IsHitTestVisible="False" Text="Essaie « Ouvre le Bloc-notes »" Foreground="#C6CED4" VerticalAlignment="Center" Margin="14,0" FontSize="15"/>
+            <TextBlock x:Name="FFGhost" IsHitTestVisible="False" Text="Essaie « Ouvre le Bloc-notes »" Foreground="#Doux" VerticalAlignment="Center" Margin="14,0" FontSize="15"/>
           </Grid>
         </DockPanel>
         <DockPanel Margin="0,13,0,0">
@@ -91,17 +91,17 @@
             <Button DockPanel.Dock="Right" x:Name="FFRefresh" Style="{StaticResource FChip}" Margin="8,0,0,0" Content="Actualiser"/>
             <TextBlock Style="{StaticResource FHint}" Text="Choisis une fenêtre, ou nomme-la : « Agrandis Chrome »." VerticalAlignment="Center"/>
           </DockPanel>
-          <ListBox x:Name="FFWindows" Background="#101316" BorderBrush="#262C31" Padding="4" MaxHeight="174" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Fenêtres compatibles">
+          <ListBox x:Name="FFWindows" Background="#Creux" BorderBrush="#Trait" Padding="4" MaxHeight="174" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Fenêtres compatibles">
             <ListBox.ItemContainerStyle>
               <Style TargetType="ListBoxItem">
                 <Setter Property="Template">
                   <Setter.Value><ControlTemplate TargetType="ListBoxItem">
                     <Border x:Name="box" Background="Transparent" CornerRadius="5" Padding="10,8" Margin="0,1">
-                      <TextBlock x:Name="item" Text="{Binding label}" TextTrimming="CharacterEllipsis" Foreground="#C6CED4" ToolTip="{Binding label}"/>
+                      <TextBlock x:Name="item" Text="{Binding label}" TextTrimming="CharacterEllipsis" Foreground="#Doux" ToolTip="{Binding label}"/>
                     </Border>
                     <ControlTemplate.Triggers>
-                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Background" Value="#262C31"/></Trigger>
-                      <Trigger Property="IsSelected" Value="True"><Setter TargetName="box" Property="Background" Value="#1D2B28"/><Setter TargetName="item" Property="Foreground" Value="#6FD6BB"/></Trigger>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Background" Value="#Trait"/></Trigger>
+                      <Trigger Property="IsSelected" Value="True"><Setter TargetName="box" Property="Background" Value="#MentheFond"/><Setter TargetName="item" Property="Foreground" Value="#Menthe"/></Trigger>
                     </ControlTemplate.Triggers>
                   </ControlTemplate></Setter.Value>
                 </Setter>

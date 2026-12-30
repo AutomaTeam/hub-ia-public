@@ -4,7 +4,7 @@ const Workspace = (() => {
   const states = {todo:"À faire", doing:"En cours", done:"Terminé"};
   const labels = {dashboard:"Tableau de bord",catalog:"Catalogue",local:"Mes modèles",downloads:"Téléchargements",
     tests:"Lancer des tests",queue:"File d’attente",results:"Résultats",compare:"Comparer",suites:"Suites de tests",playground:"Bac à sable"};
-  const colors = ["#9aabff","#5bd4b0","#ffa976","#d299fc","#75c8ff"];
+  const colors = ["glace","menthe","ambre","lilas","corail"].map(c => `var(--c-${c})`);
   const group = k => embedded && k === "settings" ? "labo" : k === "conv" ? "discussions" : ["model","run",...Object.keys(labels)].includes(k) ? "labo" : k;
   const status = p => p.tasks.filter(t => t.state==="done").length;
   const progress = p => p.tasks.length ? Math.round(100*status(p)/p.tasks.length) : 0;

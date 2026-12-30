@@ -7,7 +7,6 @@
   try { S.sys = await api.get("/system"); } catch (e) {
     $("#main").innerHTML = `<div class="empty" style="padding-top:20vh">Le serveur du Labo ne répond pas.<p><button onclick="location.reload()">Réessayer</button></p></div>`; return;
   }
-  suites().catch(() => { });
   lastSystem = Date.now();
   $("#offline button").onclick = wake;
   for (const event of ["pageshow","online","hubresume"]) window.addEventListener(event,wake);

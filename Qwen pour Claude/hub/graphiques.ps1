@@ -24,7 +24,7 @@ function Show-GrapheGpu {
     $n = $script:HistGpu.Count; $pas = $w / 77
     foreach ($niv in 0, 50, 100) {
         $l = New-Object Windows.Shapes.Line; $l.X1 = 0; $l.X2 = $w; $l.Y1 = $l.Y2 = [Math]::Round($h - 2 - $niv / 100 * ($h - 4)) + 0.5
-        $l.Stroke = Get-Brosse '#262C31'; $l.StrokeThickness = 1; [void]$c.Children.Add($l)
+        $l.Stroke = Get-Brosse '#Trait'; $l.StrokeThickness = 1; [void]$c.Children.Add($l)
     }
     if ($n -lt 2) { return }
     $x0 = $w - ($n - 1) * $pas
@@ -32,19 +32,19 @@ function Show-GrapheGpu {
     for ($i = 0; $i -lt $n; $i++) { $xs[$i] = $x0 + $i * $pas; $ys[$i] = $h - 2 - $script:HistGpu[$i] / 100 * ($h - 4) }
     $ligne, $aire = [QwenUi.Natif]::Courbe($xs, $ys, $h)
     $pg = New-Object Windows.Shapes.Polygon; $pg.Points = $aire; $pg.Fill = Get-Brosse '#2657E8C3'; [void]$c.Children.Add($pg)
-    $pl = New-Object Windows.Shapes.Polyline; $pl.Points = $ligne; $pl.Stroke = Get-Brosse '#6FD6BB'; $pl.StrokeThickness = 2
+    $pl = New-Object Windows.Shapes.Polyline; $pl.Points = $ligne; $pl.Stroke = Get-Brosse '#Menthe'; $pl.StrokeThickness = 2
     $pl.StrokeLineJoin = 'Round'; [void]$c.Children.Add($pl)
     $dernier = $script:HistGpu[$n - 1]
     if ($null -ne $script:SourisGpu -and $script:SourisGpu -ge $x0) {
         $i = [int][Math]::Round(($script:SourisGpu - $x0) / $pas); $i = [Math]::Max(0, [Math]::Min($n - 1, $i))
         $x = $x0 + $i * $pas; $y = $h - 2 - $script:HistGpu[$i] / 100 * ($h - 4)
-        $v = New-Object Windows.Shapes.Line; $v.X1 = $v.X2 = $x; $v.Y1 = 0; $v.Y2 = $h; $v.Stroke = Get-Brosse '#3A4249'; $v.StrokeThickness = 1; [void]$c.Children.Add($v)
-        $m = New-Object Windows.Shapes.Ellipse; $m.Width = $m.Height = 9; $m.Fill = Get-Brosse '#6FD6BB'; $m.Stroke = Get-Brosse '#0C0F11'; $m.StrokeThickness = 2
+        $v = New-Object Windows.Shapes.Line; $v.X1 = $v.X2 = $x; $v.Y1 = 0; $v.Y2 = $h; $v.Stroke = Get-Brosse '#Bord'; $v.StrokeThickness = 1; [void]$c.Children.Add($v)
+        $m = New-Object Windows.Shapes.Ellipse; $m.Width = $m.Height = 9; $m.Fill = Get-Brosse '#Menthe'; $m.Stroke = Get-Brosse '#Rail'; $m.StrokeThickness = 2
         [Windows.Controls.Canvas]::SetLeft($m, $x - 4.5); [Windows.Controls.Canvas]::SetTop($m, $y - 4.5); [void]$c.Children.Add($m)
-        $Ui.GpuInfo.Text = $(if ($i -eq $n - 1) { 'maintenant' } else { "il y a $([int]((Get-Date) - $script:HistGpuA[$i]).TotalSeconds) s" }) + ('  ·  {0:N0} %' -f $script:HistGpu[$i])
+        $Ui.GpuInfo.Text = $(if ($i -eq $n - 1) { 'maintenant' } else { "il y a $([int]((Get-Date) - $script:HistGpuA[$i]).TotalSeconds) s" }) + (' · {0,3:N0} %' -f $script:HistGpu[$i])
     } else {
         $moy = ($script:HistGpu | Measure-Object -Average).Average
-        $Ui.GpuInfo.Text = 'maintenant {0:N0} %  ·  moyenne {1:N0} %' -f $dernier, $moy
+        $Ui.GpuInfo.Text = 'maintenant {0,3:N0} % · moyenne {1,3:N0} %' -f $dernier, $moy
     }
 }
 $Ui.GraphGpu.Add_MouseMove({ param($s, $ev) $script:SourisGpu = $ev.GetPosition($Ui.GraphGpu).X; Show-GrapheGpu })
@@ -60,7 +60,7 @@ function Show-GrapheVitesse($reqs) {
     if ($w -lt 20 -or $sig -eq $script:SigVit) { return }
     $script:SigVit = $sig
     $c.Children.Clear()
-    $base = New-Object Windows.Shapes.Line; $base.X1 = 0; $base.X2 = $w; $base.Y1 = $base.Y2 = $h - 0.5; $base.Stroke = Get-Brosse '#262C31'; $base.StrokeThickness = 1
+    $base = New-Object Windows.Shapes.Line; $base.X1 = 0; $base.X2 = $w; $base.Y1 = $base.Y2 = $h - 0.5; $base.Stroke = Get-Brosse '#Trait'; $base.StrokeThickness = 1
     [void]$c.Children.Add($base)
     if ($rep.Count -eq 0) { $Ui.VitInfo.Text = 'pas encore de réponse'; return }
     $vit = @($rep | ForEach-Object { $_.gn / $_.gms * 1000 })
@@ -71,13 +71,13 @@ function Show-GrapheVitesse($reqs) {
         $r = $rep[$i]; $bh = [Math]::Max(2, $vit[$i] / $max * ($h - 4))
         $b = New-Object Windows.Controls.Border
         $b.Width = $larg; $b.Height = $bh; $b.CornerRadius = '3,3,0,0'
-        $b.Background = Get-Brosse $(if ($i -eq $rep.Count - 1) { '#6FD6BB' } else { '#C6CED4' })
+        $b.Background = Get-Brosse $(if ($i -eq $rep.Count - 1) { '#Menthe' } else { '#Doux' })
         $b.ToolTip = "Écrit : {0:N0} tokens à {1:N1} tok/s`nLu : {2:N0} tokens{3}`nConversation : {4:N0} tokens" -f $r.gn, $vit[$i], $r.pn, $(if ($r.pms -gt 0) { ' à {0:N0} tok/s' -f ($r.pn / $r.pms * 1000) } else { '' }), $r.ntok
         [Windows.Controls.ToolTipService]::SetInitialShowDelay($b, 0)
         [Windows.Controls.Canvas]::SetLeft($b, $x + $i * $slot + 1); [Windows.Controls.Canvas]::SetTop($b, $h - 1 - $bh)
         [void]$c.Children.Add($b)
     }
-    $Ui.VitInfo.Text = 'dernière {0:N1}  ·  moyenne {1:N1}' -f $vit[-1], (($vit | Measure-Object -Average).Average)
+    $Ui.VitInfo.Text = 'dernière {0:N1} · moyenne {1:N1}' -f $vit[-1], (($vit | Measure-Object -Average).Average)
 }
 
 # ---------- utilisation sur 7 jours (stats-usage.ps1 en arriere-plan, recalcule au plus toutes les 10 min) ----------
@@ -99,7 +99,7 @@ function Show-Usage($u) {
         $j = $jours[$i]; $d = [datetime]$j.date
         $h = if ($j.sortie) { [Math]::Max(3, $haut * $j.sortie / $max) } else { 1 }
         $r = New-Object Windows.Shapes.Rectangle; $r.Width = [Math]::Max(4, $pas - 10); $r.Height = $h; $r.RadiusX = 3; $r.RadiusY = 3
-        $r.Fill = Get-Brosse $(if ($j.sortie) { $Couleurs.Violet } else { '#262C31' })
+        $r.Fill = Get-Brosse $(if ($j.sortie) { $Couleurs.Vert } else { '#Trait' })
         $r.ToolTip = "{0} : {1} jetons écrits, {2} lus, {3} demande{4}" -f $d.ToString('dddd d MMMM'), (Format-Jetons $j.sortie), (Format-Jetons $j.entree), $j.demandes, $(if ($j.demandes -gt 1) { 's' })
         [Windows.Controls.Canvas]::SetLeft($r, $i * $pas + 5); [Windows.Controls.Canvas]::SetTop($r, $haut - $h)
         [void]$cv.Children.Add($r)

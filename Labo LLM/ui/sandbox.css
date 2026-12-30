@@ -11,7 +11,7 @@
 #p-images > div { position:relative; flex:none }
 #p-images button, .sandbox-history button { padding:0; border-radius:11px; vertical-align:top; overflow:hidden }
 #p-images img, .sandbox-history img { display:block; object-fit:cover; width:96px; height:64px }
-#p-images button + button { position:absolute; top:0; right:0; width:34px; min-height:34px; color:white; background:#101316db; border-color:#FFFFFF30 }
+#p-images button + button { position:absolute; top:0; right:0; width:34px; min-height:34px; color:white; background:rgba(var(--c-creux-rgb),.86); border-color:#FFFFFF30 }
 #p-images .symbol { width:17px }
 .sandbox-history { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px }
 .sandbox-history img { width:96px; height:76px }

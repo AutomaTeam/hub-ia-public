@@ -1,29 +1,29 @@
 ﻿# Recherche dans les messages chargés, uniquement sur demande.
-function Clear-RepereChat {
-    $c=$script:Chat
+# $c : la discussion à fouiller ; par défaut celle qui est affichée, active ou en lecture seule.
+function Clear-RepereChat($c = (Get-ChatVu)) {
     if ($c.Repere) {
         $c.Repere.BorderBrush=$c.BordInitial
         $c.Repere=$null
     }
 }
-function Set-RechercheFil([bool]$visible) {
-    $c=$script:Chat
-    Clear-RepereChat
+function Set-RechercheFil([bool]$visible, $c = (Get-ChatVu)) {
+    Clear-RepereChat $c
     $c.Ui.CFindBox.Visibility = if ($visible) { 'Visible' } else { 'Collapsed' }
     if ($visible) {
+        Complete-HistoriqueChat $c     # un mot peut être plus haut que ce qui est déjà affiché
         [void]$c.Ui.CFindInput.Focus()
         $c.Ui.CFindInput.SelectAll()
     } else {
         $c.Ui.CFindInput.Clear()
-        [void]$c.Ui.CSaisie.Focus()
+        [void]$(if ($c.Lecture) { $c.Ui.CDefil } else { $c.Ui.CSaisie }).Focus()
     }
 }
 function Find-DansFil([int]$sens=1) {
-    $c=$script:Chat
+    $c=Get-ChatVu
     $mot=$c.Ui.CFindInput.Text.Trim()
     if (-not $mot) { [void]$c.Ui.CFindInput.Focus(); return }
     $repere=$c.Repere
-    Clear-RepereChat
+    Clear-RepereChat $c
     $hits=New-Object 'Collections.Generic.List[object]'
     foreach ($el in $c.Ui.CFil.Children) {
         if ($el.Tag -isnot [hashtable] -or $null -eq $el.Tag.Recherche) { continue }
@@ -37,25 +37,29 @@ function Find-DansFil([int]$sens=1) {
     $hit=$hits[$index]
     $c.BordInitial=$hit.BorderBrush
     $c.Repere=$hit
-    $hit.BorderBrush=Get-Brosse '#E0B15A'
+    $hit.BorderBrush=Get-Brosse '#Ambre'
     $c.ABas=$false
     $c.Ui.CDefil.UpdateLayout()
     $offset=$hit.TransformToAncestor($c.Ui.CDefil.Content).Transform([Windows.Point]::new(0,0)).Y
     $c.Ui.CDefil.ScrollToVerticalOffset([Math]::Max(0.0,$offset-8))
 }
-function Initialize-LectureChat($w,$ui) {
-    foreach ($key in 'CFindBox','CFindInput','CFindCount','CDown','CStarter','CWelcome','CWelcomeNote','CTuto','CTutoVoir','CTutoNon') { $ui[$key]=$w.FindName($key) }
+function Initialize-RechercheFil($w,$ui) {
+    foreach ($key in 'CFindBox','CFindInput','CFindCount') { $ui[$key]=$w.FindName($key) }
     $w.FindName('CFind').Add_Click({ Set-RechercheFil $true })
     $w.FindName('CFindClose').Add_Click({ Set-RechercheFil $false })
     $w.FindName('CFindNext').Add_Click({ Find-DansFil 1 })
     $w.FindName('CFindPrev').Add_Click({ Find-DansFil -1 })
-    $ui.CFindInput.Add_TextChanged({ Clear-RepereChat; $script:Chat.Ui.CFindCount.Text='Entrée' })
+    $ui.CFindInput.Add_TextChanged({ Clear-RepereChat; (Get-ChatVu).Ui.CFindCount.Text='Entrée' })
     $ui.CFindInput.Add_PreviewKeyDown({ param($sender,$eventArgs)
         if ($eventArgs.Key -eq 'Return') {
             $eventArgs.Handled=$true
             if ([Windows.Input.Keyboard]::Modifiers -eq 'Shift') { Find-DansFil -1 } else { Find-DansFil 1 }
         }
     })
+}
+function Initialize-LectureChat($w,$ui) {
+    foreach ($key in 'CDown','CStarter','CWelcome','CWelcomeNote','CTuto','CTutoVoir','CTutoNon') { $ui[$key]=$w.FindName($key) }
+    Initialize-RechercheFil $w $ui
     $ui.CDown.Add_Click({
         $script:Chat.ABas=$true
         $script:Chat.Ui.CDefil.ScrollToEnd()

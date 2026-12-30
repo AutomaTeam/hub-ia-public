@@ -4,7 +4,7 @@ $script:FFJob = $null
 $script:FFTimer = [Windows.Threading.DispatcherTimer]::new()
 $script:FFTimer.Interval = [TimeSpan]::FromMilliseconds(100)
 
-function Set-FFMessage($step,$title,$detail,$color='#6FD6BB') {
+function Set-FFMessage($step,$title,$detail,$color='#Menthe') {
     $Ui.FFStep.Text = $step
     $Ui.FFStep.Foreground = Get-Brosse $color
     $Ui.FFTitle.Text = $title
@@ -15,7 +15,7 @@ function Set-FFMode([string]$mode) {
     $list = $mode -eq 'list'
     $mic = $mode -eq 'mic'
     $Ui.FFMicState.Text = if ($mic) { 'Écoute en cours' } else { 'Micro coupé' }
-    $Ui.FFMicState.Foreground = Get-Brosse $(if ($mic) { '#6FD6BB' } else { '#98A3AC' })
+    $Ui.FFMicState.Foreground = Get-Brosse $(if ($mic) { '#Menthe' } else { '#Gris' })
     $Ui.FFMicLabel.Text = if ($mic) { 'Arrêter' } else { 'Dicter' }
     $Ui.FFMic.IsEnabled = $free -or $mic -or $list
     $Ui.FFApply.Visibility = if ($mode -eq 'review') { 'Visible' } else { 'Collapsed' }
@@ -95,7 +95,7 @@ function Start-Freefall([string]$op) {
     }
     if ($ModeTest -and $op -ne 'plan') { return }
     if ($op -eq 'assist' -and ($Sync.Etat.Busy -or (Test-ChatActif) -or $Sync.Etat.ProfilCharge -in 'labo','qwen','ralenti' -or $Sync.Etat.Starting)) {
-        Set-FFMessage 'QWEN OCCUPÉ' 'Qwen est réservé à la session en cours' 'Utilise Préparer pour les commandes directes.' '#E0B15A'
+        Set-FFMessage 'QWEN OCCUPÉ' 'Qwen est réservé à la session en cours' 'Utilise Préparer pour les commandes directes.' '#Ambre'
         return
     }
     $gpu = $op -in 'assist','plan' -and [bool]$Ui.FFGpu.IsChecked
@@ -139,7 +139,7 @@ function Start-Freefall([string]$op) {
     } catch {
         if (!$script:FFJob) { $p.Dispose() }
         Stop-Freefall ''
-        Set-FFMessage 'INDISPONIBLE' 'Impossible de démarrer Freefall' 'Vérifie Python 3.11 ou plus récent et les fichiers du module.' '#E0B15A'
+        Set-FFMessage 'INDISPONIBLE' 'Impossible de démarrer Freefall' 'Vérifie Python 3.11 ou plus récent et les fichiers du module.' '#Ambre'
     }
 }
 function Confirm-Freefall {
@@ -179,8 +179,8 @@ function Update-Freefall {
             Stop-Freefall ''
             if ($reply.noInput) {
                 $Ui.FFSound.Visibility = 'Visible'
-                Set-FFMessage 'ENTRÉE AUDIO' 'Microphone indisponible' $reply.error '#E0B15A'
-            } else { Set-FFMessage 'À VÉRIFIER' 'Action interrompue' $reply.error '#E0B15A' }
+                Set-FFMessage 'ENTRÉE AUDIO' 'Microphone indisponible' $reply.error '#Ambre'
+            } else { Set-FFMessage 'À VÉRIFIER' 'Action interrompue' $reply.error '#Ambre' }
         } elseif ($job.Mode -eq 'list') {
             Stop-Freefall ''
             Set-FFWindows $reply.windows
@@ -204,7 +204,7 @@ function Update-Freefall {
         } else { throw 'Freefall' }
     } catch {
         Stop-Freefall ''
-        Set-FFMessage 'INDISPONIBLE' 'Aucune réponse de Freefall' 'Vérifie le moteur local et les permissions Windows.' '#E0B15A'
+        Set-FFMessage 'INDISPONIBLE' 'Aucune réponse de Freefall' 'Vérifie le moteur local et les permissions Windows.' '#Ambre'
     }
 }
 $script:FFTimer.Add_Tick({ Update-Freefall })

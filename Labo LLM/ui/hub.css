@@ -1,9 +1,9 @@
 /* HUB IA — cadre commun, navigation tactile et conversations */
 :root {
   color-scheme: dark;
-  --bg: #101316; --bg2: #16191C; --panel: #16191C; --panel2: #262C31;
-  --line: #262C31; --line2: #3A4249; --text: #E9EDF0; --accent: #C6CED4;
-  --muted: #C6CED4; --dim: #98A3AC; --radius: 15px;
+  --bg: var(--c-creux); --bg2: var(--c-carte); --panel: var(--c-carte); --panel2: var(--c-trait);
+  --line: var(--c-trait); --line2: var(--c-bord); --text: var(--c-texte); --accent: var(--c-doux);
+  --muted: var(--c-doux); --dim: var(--c-gris); --radius: 15px;
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
   --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px);
   --screen: 100dvh;
@@ -15,7 +15,7 @@ button, .btn, a { touch-action: manipulation }
 button, .btn { justify-content: center; border-radius: 10px }
 .page { margin: auto; overflow-wrap: anywhere }
 .navlist a { font-size: 13px; padding: 9px 10px }
-.navlist a.on { color: var(--accent); background: #C6CED418; font-weight: 600 }
+.navlist a.on { color: var(--accent); background: rgba(var(--c-doux-rgb),.094); font-weight: 600 }
 .navlist a .ic { color: var(--accent) }
 .navlist .sep { font-size: 10px; padding-top: 10px }
 .embedded .brand { display: none }
@@ -29,16 +29,16 @@ button, .btn { justify-content: center; border-radius: 10px }
 .home-title { justify-content: space-between; gap: 8px; margin: 0 0 18px }
 .home-title h1 { font-size: 27px; letter-spacing: -.8px; line-height: 1.15; margin: 5px 0 0 }
 .eyebrow { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 1.6px }
-.live-link { gap: 8px; color: #6FD6BB; font-size: 12px; font-weight: 600; background: #6FD6BB10; padding: 7px 12px; border-radius: 24px }
+.live-link { gap: 8px; color: var(--c-menthe); font-size: 12px; font-weight: 600; background: rgba(var(--c-menthe-rgb),.063); padding: 7px 12px; border-radius: 24px }
 .launch { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px }
 .launch a { gap: 12px; font-weight: 600; background: var(--panel2); color: var(--text); border-radius: 15px; padding: 15px; height: 100%; border: 1px solid var(--line2); text-decoration: none }
 .launch .symbol { color: var(--accent) }
-.launch a.lead { background: radial-gradient(ellipse at 100% 100%, #C6CED455, transparent 70%), linear-gradient(115deg,#3A4249,#262C31); border-color: #3A4249 }
-.launch .lead .symbol:first-child { width: 30px; height: 30px; color: #C6CED4 }
+.launch a.lead { background: radial-gradient(ellipse at 100% 100%, rgba(var(--c-doux-rgb),.333), transparent 70%), linear-gradient(115deg,var(--c-bord),var(--c-trait)); border-color: var(--c-bord) }
+.launch .lead .symbol:first-child { width: 30px; height: 30px; color: var(--c-doux) }
 .launch .lead .symbol:last-child { margin-left: auto }
 .launch a:hover { border-color: var(--accent) }
 .lead b { font-size: 16px }
-.lead small { display: block; font-size: 12px; color: #E9EDF0; font-weight: 400; margin-top: 3px }
+.lead small { display: block; font-size: 12px; color: var(--c-texte); font-weight: 400; margin-top: 3px }
 .machine { font-size: 13px; margin: 20px 0 10px; color: var(--muted) }
 .metrics { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px }
 .metrics .tile { padding: 13px 12px 23px }
@@ -62,7 +62,7 @@ button, .btn { justify-content: center; border-radius: 10px }
 .conv-fil { height: 100%; padding: 15px 2px; overscroll-behavior: contain; gap: 14px }
 .conv-it { flex: none; overflow-wrap: anywhere }
 .conv-it .msg { padding: 12px 15px; border-radius: 18px; line-height: 1.55 }
-.conv-it .msg.user { background: #3A4249; border-color: #3A4249; border-bottom-right-radius: 5px; width: fit-content; margin-left: auto; max-width: 88% }
+.conv-it .msg.user { background: var(--c-bord); border-color: var(--c-bord); border-bottom-right-radius: 5px; width: fit-content; margin-left: auto; max-width: 88% }
 .conv-it .msg.assistant { background: transparent; padding: 2px; border: none }
 #cv-bottom { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); border-radius: 50%; box-shadow: var(--shadow) }
 .conv-saisie { padding: 5px; border-radius: 23px; border: 1px solid var(--line2); background: var(--panel) }
@@ -131,10 +131,10 @@ button, .btn { justify-content: center; border-radius: 10px }
   #dock { display: grid !important; grid-template-columns: repeat(5,1fr); flex: none; padding: 4px 4px max(4px,var(--bottom)); background: var(--bg) }
   #dock a, #dock button { position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--dim); background: none; border: 0; text-decoration: none; padding: 5px 0; border-radius: 12px }
   #dock .symbol { width: 23px; height: 23px }
-  #dock [aria-current], #dock button.selected, #more [aria-current] { color: #C6CED4; background: #C6CED419 }
+  #dock [aria-current], #dock button.selected, #more [aria-current] { color: var(--c-doux); background: rgba(var(--c-doux-rgb),.098) }
   #dock i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); position: absolute; top: 3px; left: 65% }
   #more { width: 100%; max-width: 100%; max-height: calc(var(--screen) - var(--top) - 12px); margin: auto 0 0; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 24px 24px 0 0; padding: 14px max(16px,var(--right)) calc(18px + var(--bottom)) max(16px,var(--left)); overscroll-behavior: contain }
-  #more::backdrop { background: #101316b8; backdrop-filter: blur(6px) }
+  #more::backdrop { background: rgba(var(--c-creux-rgb),.72); backdrop-filter: blur(6px) }
   #more h2 { margin: 0; font-size: 18px }
   .destinations { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; margin-top: 15px }
   .destinations a { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; padding: 14px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow-wrap: anywhere }
@@ -152,9 +152,9 @@ button, .btn { justify-content: center; border-radius: 10px }
   .conv-titre { color: #fff; font-size: 17px; font-weight: 650; line-height: 1.3;
     white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
   .typing .conv-titre { -webkit-line-clamp: 1 }
-  #cv-sous { font-size: 13px; color: #C6CED4; margin-top: 2px }
+  #cv-sous { font-size: 13px; color: var(--c-doux); margin-top: 2px }
   .conv > .conv-head { background: var(--bg); padding-top: 3px }
-  .eyebrow { color: #E9EDF0; font-size: 12px }
+  .eyebrow { color: var(--c-texte); font-size: 12px }
   .conv-head button { font-size: 13px; padding: 6px 10px }
   .conv-saisie textarea { max-height: max(44px,min(128px,calc(var(--screen) * .28))) }
   .typing #dock { display: none !important }
@@ -191,7 +191,7 @@ button, .btn { justify-content: center; border-radius: 10px }
   #r-lb thead { display: none }
   #r-lb tr { display: grid; grid-template-columns: 30px 21px minmax(0,calc(50% - 51px)) minmax(0,1fr); padding: 14px; align-items: center; gap: 7px 0 }
   #r-lb tr + tr { border-top: 1px solid var(--line2) }
-  #r-lb tr:has(:checked) { background: #C6CED414 }
+  #r-lb tr:has(:checked) { background: rgba(var(--c-doux-rgb),.08) }
   #r-lb tr td, #r-lb tr td:nth-child(3) { padding: 0; min-width: 0 !important; border: 0; white-space: normal; overflow-wrap: anywhere }
   #r-lb td:nth-child(3) { grid-column: 3/-1 }
   #r-lb td:nth-child(5) { grid-column: 1/-1; grid-row: 2; padding: 6px 0 8px; border-bottom: 1px solid var(--line) }
@@ -276,27 +276,27 @@ dialog.modal-bg::backdrop { background:transparent }
   .typing .sandbox:has(#p-in:focus) { display:grid; grid-template-rows:minmax(0,1fr) }
   .typing .sandbox:has(#p-in:focus) .sandbox-body { height:100%; min-height:0; margin:0 }
 }
-.expert-hint { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #3A4249; border-radius: 12px; background: #262C31; color: #E9EDF0; line-height: 1.55; font-size: 13px }
+.expert-hint { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--c-bord); border-radius: 12px; background: var(--c-trait); color: var(--c-texte); line-height: 1.55; font-size: 13px }
 #q-expert { margin: 12px 0 0 }
-.expert-hint b, .expert-hint a { color: #E9EDF0 }
+.expert-hint b, .expert-hint a { color: var(--c-texte) }
 .expert-hint a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
 button[data-sp] { font-size: 13px; padding: 8px 12px }
-button[data-sp].on { color: #fff; background: #3A4249; border-color: #C6CED4 }
-button[data-sp="★ Expert"] { border-color: #C6CED4 }
+button[data-sp].on { color: #fff; background: var(--c-bord); border-color: var(--c-doux) }
+button[data-sp="★ Expert"] { border-color: var(--c-doux) }
 
 /* Résultats Expert */
 .expert-entry, .review-tools, .review-head, .review-row summary, .review-list button { display:flex; align-items:center; justify-content:space-between; gap:12px }
-.expert-entry { background:#20252A; border:1px solid #3A4249; padding:13px 15px; border-radius:15px; margin:12px 0; color:var(--text); text-decoration:none }
+.expert-entry { background:var(--c-relief); border:1px solid var(--c-bord); padding:13px 15px; border-radius:15px; margin:12px 0; color:var(--text); text-decoration:none }
 .expert-entry span { display:grid; gap:4px; min-width:0; flex:1 }
-.expert-entry small { color:#C6CED4 }
+.expert-entry small { color:var(--c-doux) }
 .expert-entry b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px }
-.expert-entry strong { color:#6FD6BB; font-variant-numeric:tabular-nums; font-size:20px }
+.expert-entry strong { color:var(--c-menthe); font-variant-numeric:tabular-nums; font-size:20px }
 .expert-entry svg { width:18px }
 .review { margin-bottom:16px }
 .review-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:16px }
-.review-metric { display:grid; gap:5px; background:#16191C; padding:14px; border-radius:12px; color:var(--text); text-decoration:none }
-.review-metric strong { font-size:clamp(18px,2.4vw,25px); letter-spacing:-.4px; color:#6FD6BB }
-.review-metric:last-child strong { color:#E9EDF0 }
+.review-metric { display:grid; gap:5px; background:var(--c-carte); padding:14px; border-radius:12px; color:var(--text); text-decoration:none }
+.review-metric strong { font-size:clamp(18px,2.4vw,25px); letter-spacing:-.4px; color:var(--c-menthe) }
+.review-metric:last-child strong { color:var(--c-texte) }
 .review-metric span, .review-row b { font-size:13px; overflow-wrap:anywhere }
 .review small,.review p,.review-head { font-size:13px; color:var(--muted); line-height:1.55 }
 .review p { margin:5px 0 0 }
@@ -307,11 +307,11 @@ button[data-sp="★ Expert"] { border-color: #C6CED4 }
 .review-row[open] b::before { content:"⌄ " }
 .review-row small { display:block }
 .review-numbers { display:grid; grid-template-columns:repeat(2,64px); text-align:right; font-variant-numeric:tabular-nums }
-.review-numbers strong { color:#6FD6BB }
+.review-numbers strong { color:var(--c-menthe) }
 .review-head { margin:16px 0 8px }
 .review-list { display:grid; gap:7px; padding:0 0 14px }
 .review-list button { text-align:left; font-size:13px; white-space:normal; overflow-wrap:anywhere; min-width:0 }
-.review-list code { color:#6FD6BB; white-space:normal }
+.review-list code { color:var(--c-menthe); white-space:normal }
 @media(max-width:700px) {
   .review-metric { padding:10px }
   .review small, .review p,.review-head,.review-metric span { font-size:12px }

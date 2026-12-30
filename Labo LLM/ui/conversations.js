@@ -1,6 +1,6 @@
 "use strict";
 /* Les pièces jointes et le brouillon restent dans cette page, jamais sur disque. */
-const CV = { timer: null, draft: null, focus: false, resourcesOpen: false };
+const CV = { timer: null, draft: null, focus: false };
 const convNormalize = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const convCopyIcon = '<svg aria-hidden="true" class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1v1"/></svg>';
 
@@ -117,7 +117,7 @@ function convSearch(el, fil) {
     if (visible) { field.focus(); refresh(); }
     else {
       clearMark(); current = null; matches = []; field.value = query = "";
-      open.focus({preventScroll:true});
+      (open.checkVisibility?.() === false ? $("#cv-plus",el) : open).focus({preventScroll:true});
     }
   }
   open.onclick = () => toggle(true);
@@ -146,11 +146,7 @@ PAGES.conv = async (el) => {
     <div class="conv-head">
       <div class="cv-identity"><div class="conv-titre" id="cv-titre"></div><div class="small dim" id="cv-sous"></div></div>
       <button id="cv-stop" class="danger" title="Arrêter la réponse" aria-label="Arrêter la réponse" hidden><span></span></button>
-      <button id="cv-task" class="ghost" title="Créer une tâche pour ce projet" aria-label="Créer une tâche pour ce projet">${icon("suivi")}</button>
-      <button id="cv-find" class="ghost" title="Rechercher dans les messages" aria-label="Rechercher dans les messages" aria-controls="cv-search" aria-expanded="false">${icon("catalog")}</button>
-      <button id="cv-close">Fermer</button>
-      <button id="cv-focus" aria-label="Masquer la navigation" aria-pressed="false">${icon("expand")}</button></div>
-    <div class="cv-workbar"><button id="cv-memory">${icon("notes")}Mémoire</button><button id="cv-live">${icon("expand")}Aperçu en direct</button><button id="cv-modifs" hidden>${icon("edit")}Modifications</button></div>
+      <button id="cv-plus" class="ghost" title="Outils de la discussion" aria-label="Outils de la discussion" aria-haspopup="dialog" aria-controls="cv-feuille">${icon("more")}</button></div>
     <div id="cv-search" role="search" aria-label="Messages de cette conversation" hidden>
       <input id="cv-query" type="search" placeholder="Messages…" aria-label="Chercher dans les messages" autocomplete="off" spellcheck="false">
       <span id="cv-count" role="status" class="num small"></span>
@@ -158,13 +154,17 @@ PAGES.conv = async (el) => {
       <button id="cv-next" class="ghost" aria-label="Message suivant">${icon("down")}</button>
       <button id="cv-end-search" class="ghost" aria-label="Fermer la recherche">${icon("close")}</button>
     </div>
+    <div id="cv-feuille" class="cv-feuille" role="group" aria-label="Outils de la discussion">
+    <div class="cv-workbar"><button id="cv-memory">${icon("notes")}Mémoire</button><button id="cv-live">${icon("expand")}Aperçu en direct</button><button id="cv-modifs" hidden>${icon("edit")}Modifications</button>
+      <button id="cv-find" aria-controls="cv-search" aria-expanded="false">${icon("catalog")}Rechercher</button>
+      <button id="cv-task">${icon("suivi")}Créer une tâche</button>
+      <button id="cv-focus" aria-pressed="false">${icon("expand")}<span>Plein écran</span></button>
+      <button id="cv-close">${icon("close")}Fermer</button></div>
     <section class="cv-resources" aria-label="Contexte et ressources du PC">
       <div class="cv-context">
         <div class="cv-context-line"><span>Contexte</span><strong id="cv-ctx">—</strong><span id="cv-context-pct" hidden></span></div>
         <progress id="cv-context-meter" aria-label="Part du contexte utilisée" hidden></progress>
       </div>
-      <button id="cv-resource-toggle" type="button" aria-controls="cv-pc-metrics" aria-expanded="${CV.resourcesOpen}">
-        Ressources PC ${icon("down")}</button>
       <dl id="cv-pc-metrics" class="cv-pc-metrics">
         <div><dt>RAM</dt><dd id="cv-ram">—</dd></div>
         <div><dt>CPU</dt><dd id="cv-cpu">—</dd></div>
@@ -173,9 +173,10 @@ PAGES.conv = async (el) => {
       </dl>
     </section>
     </div>
+    </div>
     <div class="thread"><div class="conv-fil" id="cv-fil" role="log" aria-label="Messages" aria-live="off"></div>
       <button id="cv-bottom" aria-label="Dernier message" hidden>${icon("down")}</button></div>
-    <div class="conv-saisie"><div class="cv-status small" id="cv-status" role="status" hidden></div><div id="cv-imgs" class="row" style="gap:6px"></div>
+    <div class="conv-saisie"><button id="cv-accord" class="cv-accord" aria-haspopup="dialog" hidden><span class="dot warn"></span><span><b>Qwen attend ton accord</b><small></small></span><em>Voir</em></button><div class="cv-status small" id="cv-status" role="status" hidden></div><div id="cv-imgs" class="row" style="gap:6px"></div>
       <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-end">
         <button class="conv-photo" aria-label="Joindre des fichiers">${icon("clip")}</button><input type="file" id="cv-file" multiple hidden>
         <textarea id="cv-in" autocomplete="off" aria-label="Message pour Qwen" rows="1" placeholder="Écris à Qwen…"></textarea>
@@ -187,7 +188,19 @@ PAGES.conv = async (el) => {
   const layout=$(".conv",el);
   let pane, stopMessages, correcting=false;
   // Quitter la page arrête la lecture du fil et l’écoute des messages de l’aperçu.
-  CV.leave = () => { clearInterval(CV.timer); closePane(); files.close(); CV.leave = CV.tick = null; };
+  const depart = new AbortController();
+  CV.leave = () => { depart.abort(); clearInterval(CV.timer); couper(); closePane(); files.close(); CV.leave = CV.tick = null; };
+  // Petit écran : une ligne en haut, le reste dans une feuille qui monte du bas. Écran large : tout reste visible.
+  const feuille = $("#cv-feuille",el), plus = $("#cv-plus",el);
+  function disposer() {
+    if (compact.matches && feuille.showPopover) feuille.setAttribute("popover","auto"); else feuille.removeAttribute("popover");
+    layout.classList.toggle("feuille", feuille.hasAttribute("popover"));
+  }
+  const replier = () => { if (feuille.hasAttribute("popover") && feuille.matches(":popover-open")) feuille.hidePopover(); };
+  disposer();
+  compact.addEventListener("change", disposer, {signal:depart.signal});
+  plus.onclick = () => feuille.togglePopover();
+  feuille.addEventListener("click", e => { if (e.target.closest("button")) replier(); }, true);   // avant l’action, qui peut ouvrir une fenêtre
   const files = modifsPanel(layout, () => st), filesButton = $("#cv-modifs", el);
   const showFiles = (tour, chemin) => { closePane(); files.open(tour, chemin).catch(fail); };   // une seule chose à la fois à droite
   filesButton.onclick = () => files.active() ? files.close() : showFiles(st.modifs - 1);
@@ -236,17 +249,9 @@ PAGES.conv = async (el) => {
   const send = $("#cv-send"), jump = $("#cv-bottom"), photos = $("#cv-imgs"), photo = $(".conv-photo",el);
   const status = $("#cv-status"), nearBottom = () => fil.scrollHeight - fil.clientHeight - fil.scrollTop < 48;
   const bottom = () => { fil.scrollTop = fil.scrollHeight; jump.hidden = true; };
-  const resourceToggle = $("#cv-resource-toggle", el);
   const contextMeter = $("#cv-context-meter", el);
   const contextPct = $("#cv-context-pct", el);
   const contextCard = $(".cv-context", el);
-  resourceToggle.onclick = () => {
-    const follow = nearBottom() && !search.active();
-    CV.resourcesOpen = !CV.resourcesOpen;
-    resourceToggle.setAttribute("aria-expanded", String(CV.resourcesOpen));
-    if (follow) bottom();
-    else fil.onscroll();
-  };
   fil.onscroll = () => {
     jump.hidden = nearBottom();
     if (jump.hidden) jump.classList.remove("cv-unread");
@@ -256,8 +261,7 @@ PAGES.conv = async (el) => {
     const follow = nearBottom();
     const full = CV.focus = $(".conv", el).classList.toggle("focus");
     focus.setAttribute("aria-pressed", String(full));
-    focus.setAttribute("aria-label", full ? "Afficher la navigation" : "Masquer la navigation");
-    focus.innerHTML = icon(full ? "shrink" : "expand");
+    focus.innerHTML = icon(full ? "shrink" : "expand") + `<span>${full ? "Afficher la navigation" : "Plein écran"}</span>`;
     if (follow) bottom();
     else fil.onscroll();
   };
@@ -389,11 +393,11 @@ PAGES.conv = async (el) => {
   const nodes = new Map();
   const vue = it => {
     switch (it.kind) {
-      case "user": return `<div class="msg user">${it.images && !it.media?.length ? `<div class="small" style="color:#c4b5fd">🖼 ${it.images} image${it.images > 1 ? "s" : ""}</div>` : ""}${esc(it.text)}</div>`;
+      case "user": return `<div class="msg user">${it.images && !it.media?.length ? `<div class="small" style="color:var(--c-lilas)">🖼 ${it.images} image${it.images > 1 ? "s" : ""}</div>` : ""}${esc(it.text)}</div>`;
       case "text": return `<div class="msg assistant">${md(it.text || "")}${it.done ? "" : ` <span class="loader"></span>`}</div>`;
       case "thinking": return `<details class="conv-reflex"><summary>${it.done ? "Réflexion" : "Qwen réfléchit…"}</summary><div class="dim">${esc(it.text)}</div></details>`;
       case "tool": return `<details class="conv-outil ${it.error ? "err" : ""}"><summary><b>${esc(it.name)}</b> <span class="dim">${esc(it.resume)}</span> ${it.result == null ? `<span class="loader"></span>` : it.error ? "✗" : "✓"}</summary>${it.result ? `<pre>${esc(it.result)}</pre>` : ""}</details>${/^\[\[installer:(documents|voix|archives)\]\]/.test(it.result || "") ? `<div class="conv-piece manque"><span><b>Lecture à installer</b><small>Gratuit, installé sur le PC</small></span><button data-inst="${it.result.match(/:(\w+)/)[1]}">Installer</button></div>` : ""}`;
-      case "perm": return `<div class="card conv-perm"><div>Qwen veut utiliser <b>${esc(it.tool)}</b></div><div class="dim small mono">${esc(it.resume)}</div>
+      case "perm": return `<div class="card conv-perm"><div>Qwen veut utiliser <b>${esc(it.tool)}</b></div><div class="dim small mono">${esc(it.resume)}</div>${modifsApercu(it)}
         ${it.answered ? `<div class="small" style="margin-top:6px">→ ${esc({ oui: "autorisé", toujours: "autorisé (toujours)", non: "refusé" }[it.answered] || it.answered)}</div>`
           : `<div class="row" style="margin-top:8px"><button class="primary" data-r="oui">Autoriser</button><button data-r="toujours">Toujours</button><button class="danger" data-r="non">Refuser</button></div>`}</div>`;
       case "modifs": return modifsCard(it);
@@ -446,12 +450,43 @@ PAGES.conv = async (el) => {
     }
     if (grid.childElementCount) ($(".msg.user",n) || n).append(grid);
   }
+  // Outils et réflexions qui se suivent : un seul groupe, replié dès la deuxième action.
+  function ranger(n, it) {
+    if (it.kind !== "tool" && it.kind !== "thinking") return fil.append(n);
+    let g = fil.lastElementChild;
+    if (!g?.classList.contains("cv-actions")) {
+      g = h(`<div class="cv-actions"><button class="cv-actions-tete" aria-expanded="false"><span></span>${icon("down")}</button><div class="cv-actions-corps"></div></div>`);
+      $("button",g).onclick = () => {
+        const follow = nearBottom();
+        $("button",g).setAttribute("aria-expanded", String(g.classList.toggle("ouvert")));
+        if (follow) bottom(); else fil.onscroll();
+      };
+      fil.append(g);
+    }
+    $(".cv-actions-corps",g).append(n);
+  }
+  function resumer(g) {
+    const outils = $$(".conv-it",g).map(n => n.item).filter(i => i?.kind === "tool");
+    g.classList.toggle("groupe", outils.length > 1);
+    if (outils.length < 2) return;
+    const noms = new Map(), encours = outils.findLast(o => o.result == null), rates = outils.filter(o => o.error).length;
+    for (const o of outils) noms.set(o.name, (noms.get(o.name) || 0) + 1);
+    const duree = outils.reduce((s, o) => s + (o.duree || 0), 0);
+    setHTML($(".cv-actions-tete > span",g), `<b>${outils.length} actions</b> ${rates ? `<em>${rates} en erreur</em> · ` : ""}${encours ? `<span class="loader"></span> ${esc(encours.name)} <i>${esc(encours.resume)}</i>`
+      : `<i>${esc([...noms].map(([n, k]) => k > 1 ? `${n} ×${k}` : n).join(", "))}</i>${duree >= 1 ? ` · ${F.dur(duree)}` : ""}`}`);
+  }
   function update(it) {
     let n = nodes.get(it.id);
+    if (it.suite != null) {
+      // suite d’un texte déjà affiché : s’il manque un morceau, tout est redemandé
+      const texte = n?.item?.text == null ? null : n.item.text + it.suite;
+      if (texte?.length !== it.total) { manque = true; return; }
+      it.text = texte;
+    }
     if (!n) {
       n = h('<div class="conv-it"></div>');
       nodes.set(it.id, n);
-      fil.append(n);
+      ranger(n, it);
     }
     const opened = $("details",n)?.open, live = n;
     n = h('<div class="conv-it"></div>');
@@ -462,7 +497,7 @@ PAGES.conv = async (el) => {
       const copy = h(`<button class="ghost cv-copy" aria-label="Copier ${it.kind === "user" ? "le message" : "la réponse"}">${convCopyIcon}<span>Copier</span></button>`);
       copy.onclick = () => convCopy(live.item.text);
       n.append(copy);
-      const memo=h('<button class="ghost cv-copy cv-remember">Mémoriser</button>');
+      const memo=h(`<button class="ghost cv-copy cv-remember" aria-label="Mémoriser" title="Garder dans la mémoire du projet">${icon("notes")}<span>Mémoriser</span></button>`);
       memo.onclick=()=>remember(live.item.text);
       n.append(memo);
     }
@@ -479,7 +514,31 @@ PAGES.conv = async (el) => {
     });
     live.item = it;
     convPatch(live,n);
+    const g = live.closest(".cv-actions");
+    if (g) resumer(g);
   }
+  // Accord demandé : toujours visible au-dessus de la saisie, puis changements et décision dans une seule fenêtre.
+  const accord = $("#cv-accord",el);
+  let decision = null;
+  const attentes = () => [...nodes.values()].map(n => n.item).filter(i => i?.kind === "perm" && !i.answered);
+  function montrerAccord() {
+    const liste = attentes(), it = liste[0];
+    accord.hidden = !it;
+    if (it) $("small",accord).textContent = `${it.tool} · ${it.resume}${liste.length > 1 ? ` · ${liste.length} demandes` : ""}`;
+    if (decision && (!it || it.id !== decision.id)) decision.close();
+    else if (decision && it.v !== decision.v) { decision.v = it.v; $(".cv-decision",decision.dlg).replaceWith(contenuAccord(it)); }
+  }
+  const contenuAccord = it => h(`<div class="cv-decision"><p>Qwen veut utiliser <b>${esc(it.tool)}</b></p><p class="mono small">${esc(it.resume)}</p>${modifsApercu(it) || ""}</div>`);
+  accord.onclick = async () => {
+    const it = attentes()[0];
+    if (!it || decision) return;
+    const rep = await modal({ title:"Ton accord", body:contenuAccord(it), wide:true,
+      buttons:[{label:"Refuser", kind:"danger", value:"non"}, {label:"Toujours", value:"toujours"}, {label:"Autoriser", kind:"primary", value:"oui"}],
+      onOpen:dlg => { dlg.classList.add("cv-accord-dlg"); decision = {id:it.id, v:it.v, dlg, close:() => dlg.dispatchEvent(new Event("cancel", {cancelable:true}))}; } });
+    decision = null;
+    if (!rep || !el.isConnected) return montrerAccord();
+    try { await api.post("/conv/permission", { item:it.id, rep }); tick(); } catch (e) { fail(e); }
+  };
   function applyState(d) {
     updateResources(d);
     if (d.etat === "arrete" || d.dossier !== draft.project || (draft.session && draft.session !== d.session) || d.v < st.v) return render();
@@ -491,8 +550,10 @@ PAGES.conv = async (el) => {
         if (d.first && id >= d.first) break;
         n.remove(); nodes.delete(id);
       }
+      for (const g of $$(".cv-actions",fil)) if ($(".conv-it",g)) resumer(g); else g.remove();
     }
     for (const it of d.items) update(it);
+    montrerAccord();
     if (d.items.length || d.first !== st.first) search.refresh();
     if(pane&&d.etat==="erreur"&&correcting){
       correcting=false;
@@ -544,9 +605,36 @@ PAGES.conv = async (el) => {
       if (contextPct.textContent !== percentUsed) contextPct.textContent = percentUsed;
     }
   }
+  // Réponse en continu : le PC envoie chaque ajout dès qu’il existe. Si ce flux ne passe pas, la lecture régulière prend le relais.
+  let flux = null, recu = 0, essai = 0, manque = false, file = [], image = 0, cout = 0, dessine = 0;
+  const vivant = () => flux && performance.now() - recu < 20000;
+  function couper() { flux?.close(); flux = null; file = []; cancelAnimationFrame(image); image = 0; }
+  function suivre(depuis = st.v) {
+    if (flux || !window.EventSource || closing || hubHidden || document.hidden || performance.now() < essai) return;
+    const f = flux = new EventSource("/api/conv/flux?v=" + depuis);
+    recu = performance.now() - 14000;            // six secondes pour s’ouvrir
+    f.onopen = f.onmessage = f.onerror = null;
+    const signe = () => { recu = performance.now(); };
+    f.onopen = signe;
+    f.addEventListener("vie", signe);
+    f.onmessage = e => { if (f !== flux) return; signe(); file.push(JSON.parse(e.data)); image ||= requestAnimationFrame(dessiner); };
+    f.onerror = () => { if (f !== flux) return; couper(); essai = performance.now() + 5000; tick(); };
+  }
+  function dessiner() {
+    image = 0;
+    if (!el.isConnected || closing) return;
+    // Une très longue réponse coûte plus cher à dessiner : lui laisser quatre fois ce temps, pour que le doigt reste prioritaire.
+    if (performance.now() - dessine < Math.min(400, cout * 4)) { image = requestAnimationFrame(dessiner); return; }
+    const recus = file, debut = performance.now();
+    file = [];
+    for (const d of recus) { applyState(d); if (!el.isConnected) return; }
+    dessine = performance.now(); cout = dessine - debut;
+    if (manque) { manque = false; couper(); suivre(0); }
+  }
   async function tick() {
     if(!el.isConnected){closePane();return}
-    if (pending || closing || hubHidden || document.hidden) return;
+    if (pending || closing || hubHidden || document.hidden || vivant()) return;
+    couper();
     pending = true;
     let d;
     try { d = await api.get("/conv/state?v=" + st.v); }
@@ -554,14 +642,18 @@ PAGES.conv = async (el) => {
       if (el.isConnected) { offline = true; enableSend(); }
       return;
     } finally { pending = false; }
+    if (vivant()) return;               // le flux s’est ouvert entre-temps : il a plus récent
     if (el.isConnected && !closing && (offline || d.v !== st.v || d.items.length)) applyState(d);
+    if (el.isConnected) suivre();
   }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) couper(); }, {signal:depart.signal});
   applyState(st);
+  suivre();
   onLive(() => { if (el.isConnected) updateResources(st); });
   // Au repos, une lecture sur trois suffit. Un envoi, un retour sur la page ou une réponse relance le suivi.
   let rest = 0;
   CV.tick = tick;
-  CV.timer = setInterval(() => { if (st.occupe || st.etat !== "pret" || offline || ++rest % 3 === 0) tick(); }, 900);
+  CV.timer = setInterval(() => { if (hubHidden) couper(); if (st.occupe || st.etat !== "pret" || offline || ++rest % 3 === 0) tick(); }, 900);
 };
 
 async function convChoix(el) {

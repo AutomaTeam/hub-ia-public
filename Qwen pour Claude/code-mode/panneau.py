@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from queue import Empty, Queue
+import json
 import sys
 import threading
 import time
@@ -12,13 +13,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mini_agents as agents
 import veille
 
-BG, CARD, FIELD, TEXT, DIM, MINT, BLUE = "#091119", "#111d28", "#0c1721", "#e5f0f6", "#a0b8c6", "#69e8c8", "#73cfff"
+C = json.loads((Path(__file__).resolve().parent.parent / "hub" / "couleurs.json").read_text(encoding="utf-8"))   # communes au Hub
+BG, CARD, FIELD, TEXT, DIM, MINT, BLUE = (C[n] for n in ("Fond", "Carte", "Rail", "Texte", "Gris", "Menthe", "Glace"))
 LABELS = {"plan": "Plan", "relecture": "Relecture", "tests": "Tests", "synthese": "Synthèse",
           "data": "JSON & lore", "doc": "Documentation", "refactor": "Refactor"}
 
 
 def button(parent, text, cmd, accent=False):
-    return tk.Button(parent, text=text, command=cmd, bg=MINT if accent else "#1b3341",
+    return tk.Button(parent, text=text, command=cmd, bg=MINT if accent else C["Relief"],
                      fg=BG if accent else TEXT, activebackground=BLUE, activeforeground=BG,
                      relief="flat", borderwidth=0, padx=14, pady=7, cursor="hand2", font=("Segoe UI", 10, "bold"))
 
@@ -29,9 +31,9 @@ def label(parent, text, size=10, color=TEXT, bold=False):
 
 
 def editor(parent, lines):
-    return tk.Text(parent, bg=FIELD, fg=TEXT, insertbackground=MINT, selectbackground="#435692",
+    return tk.Text(parent, bg=FIELD, fg=TEXT, insertbackground=MINT, selectbackground=C["MentheFonce"],
                    font=("Consolas", 11), relief="flat", wrap="word", height=lines, width=20, padx=12, pady=9,
-                   undo=True, highlightcolor=BLUE, highlightbackground="#303b57", highlightthickness=1)
+                   undo=True, highlightcolor=BLUE, highlightbackground=C["Trait"], highlightthickness=1)
 
 
 class Panel:
@@ -97,7 +99,7 @@ class Panel:
         style.theme_use("clam")
         style.configure("Treeview", background=CARD, fieldbackground=CARD, foreground=TEXT,
                         rowheight=34, font=("Segoe UI",10), borderwidth=0)
-        style.map("Treeview", background=[("selected", "#13403d")], foreground=[("selected", TEXT)])
+        style.map("Treeview", background=[("selected", C["MentheFond"])], foreground=[("selected", TEXT)])
         history = tk.Frame(body, bg=CARD)
         history.grid(row=1, column=0, sticky="nsew")
         self.list = ttk.Treeview(history, show="tree", selectmode="browse", height=4)
@@ -108,7 +110,7 @@ class Panel:
         self.list.config(yscrollcommand=queue_scroll.set)
         self.list.bind("<<TreeviewSelect>>", self.show)
         self.list.tag_configure("Terminé", foreground=MINT)
-        self.list.tag_configure("Erreur", foreground="#ffb394")
+        self.list.tag_configure("Erreur", foreground=C["Corail"])
         self.output = editor(body, 5)
         self.output.grid(row=1, column=1, sticky="nsew", padx=(14,0))
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.output.yview)
@@ -129,7 +131,7 @@ class Panel:
 
     def update_count(self, event=None):
         n = len(self.input.get("1.0", "end-1c"))
-        self.count.config(text=f"{n} / 3 600", fg=DIM if n <= agents.LIMIT else "#ffb394")
+        self.count.config(text=f"{n} / 3 600", fg=DIM if n <= agents.LIMIT else C["Corail"])
 
     def launch(self, event=None):
         text = self.input.get("1.0", "end-1c").strip()

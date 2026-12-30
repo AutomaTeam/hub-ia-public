@@ -58,7 +58,7 @@ $Ui.BtnAtelier.Add_Click({
     if ($procs.Count) {
         if (-not (Confirm-Action "Fermer l'Atelier Agent ? (comme avec la croix de sa fenêtre)")) { return }
         foreach ($pr in $procs) { [void]$pr.CloseMainWindow() }
-        Show-Toast "Fermeture de l'Atelier demandée." 'Cyan'
+        Show-Toast "Fermeture de l'Atelier demandée." 'Bleu'
     } else {
         if (-not (Test-Path $AtelierExe)) { Show-Toast "Atelier introuvable : $AtelierExe" 'Rouge'; return }
         Start-Process -FilePath $AtelierExe -ArgumentList '--start-all' -WorkingDirectory (Split-Path $AtelierExe)
@@ -80,18 +80,20 @@ $Ui.BtnJournal.Add_Click({
 
 
 # raccourcis clavier (onglet Applis & reglages)
-$Touches = @(@('Ctrl+K', 'Rechercher un outil ou un modèle'), @('Ctrl+N', 'Nouvelle discussion'), @('Ctrl+R', 'Reprendre la dernière conversation'), @('Ctrl+F', 'Rechercher dans toutes les conversations'), @('Ctrl+D', 'Démarrer le serveur Qwen'),
-    @('Ctrl+0', 'Revenir à la discussion ouverte'), @('Ctrl+1 à 9', 'Ouvrir une page (son numéro s''affiche au survol)'), @('Ctrl+Tab', 'Page suivante, avec Maj pour revenir'), @('Ctrl+W', 'Masquer la discussion ou réduire le Hub'), @('F5', 'Actualiser'))
-$g = $Ui.RaccourcisGrid
-foreach ($w in @('Auto', '*')) { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($w -eq '*') { [Windows.GridLength]::new(1, 'Star') } else { [Windows.GridLength]::Auto }); $g.ColumnDefinitions.Add($cd) }
-for ($n = 0; $n -lt $Touches.Count; $n++) {
-    $g.RowDefinitions.Add((New-Object Windows.Controls.RowDefinition))
-    $kb = New-Object Windows.Controls.Border; $kb.Background = Get-Brosse '#20252A'; $kb.BorderBrush = Get-Brosse '#262C31'; $kb.BorderThickness = 1; $kb.CornerRadius = 6
-    $kb.Padding = '8,2'; $kb.Margin = '0,0,12,7'; $kb.HorizontalAlignment = 'Left'; $kb.VerticalAlignment = 'Center'
-    $kt = New-Object Windows.Controls.TextBlock; $kt.Text = $Touches[$n][0]; $kt.FontSize = 12; $kt.FontFamily = 'Cascadia Mono, Consolas'; $kt.Foreground = Get-Brosse '#E9EDF0'; $kb.Child = $kt
-    [Windows.Controls.Grid]::SetRow($kb, $n); [void]$g.Children.Add($kb)
-    $dt = New-Object Windows.Controls.TextBlock; $dt.Text = $Touches[$n][1]; $dt.Foreground = Get-Brosse '#C6CED4'; $dt.TextWrapping = 'Wrap'; $dt.VerticalAlignment = 'Center'; $dt.Margin = '0,0,0,7'
-    [Windows.Controls.Grid]::SetRow($dt, $n); [Windows.Controls.Grid]::SetColumn($dt, 1); [void]$g.Children.Add($dt)
+Add-Apres {
+    $Touches = @(@('Ctrl+K', 'Tout chercher et agir : discussions, pages, commandes, question'), @('Ctrl+N', 'Nouvelle discussion'), @('Ctrl+R', 'Reprendre la dernière conversation'), @('Ctrl+F', 'Chercher dans la discussion'), @('Ctrl+Maj+F', 'Chercher dans toutes les discussions'), @('Ctrl+B', 'Replier ou montrer la barre de gauche'), @('Ctrl+D', 'Démarrer le serveur Qwen'),
+        @('Ctrl+0', 'Revenir à la discussion ouverte'), @('Ctrl+1 à 9', 'Ouvrir une page (son numéro s''affiche au survol)'), @('Ctrl+Tab', 'Page suivante, avec Maj pour revenir'), @('Ctrl+W', 'Masquer la discussion ou réduire le Hub'), @('F5', 'Actualiser'))
+    $g = $Ui.RaccourcisGrid
+    foreach ($w in @('Auto', '*')) { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($w -eq '*') { [Windows.GridLength]::new(1, 'Star') } else { [Windows.GridLength]::Auto }); $g.ColumnDefinitions.Add($cd) }
+    for ($n = 0; $n -lt $Touches.Count; $n++) {
+        $g.RowDefinitions.Add((New-Object Windows.Controls.RowDefinition))
+        $kb = New-Object Windows.Controls.Border; $kb.Background = Get-Brosse '#Relief'; $kb.BorderBrush = Get-Brosse '#Trait'; $kb.BorderThickness = 1; $kb.CornerRadius = 6
+        $kb.Padding = '8,2'; $kb.Margin = '0,0,12,7'; $kb.HorizontalAlignment = 'Left'; $kb.VerticalAlignment = 'Center'
+        $kt = New-Object Windows.Controls.TextBlock; $kt.Text = $Touches[$n][0]; $kt.FontSize = 12; $kt.FontFamily = 'Cascadia Mono, Consolas'; $kt.Foreground = Get-Brosse '#Texte'; $kb.Child = $kt
+        [Windows.Controls.Grid]::SetRow($kb, $n); [void]$g.Children.Add($kb)
+        $dt = New-Object Windows.Controls.TextBlock; $dt.Text = $Touches[$n][1]; $dt.Foreground = Get-Brosse '#Doux'; $dt.TextWrapping = 'Wrap'; $dt.VerticalAlignment = 'Center'; $dt.Margin = '0,0,0,7'
+        [Windows.Controls.Grid]::SetRow($dt, $n); [Windows.Controls.Grid]::SetColumn($dt, 1); [void]$g.Children.Add($dt)
+    }
 }
 
 # ---------- comportement du hub ----------
@@ -101,6 +103,13 @@ $Ui.CbZone.Add_Click({ $script:HP.zone = [bool]$Ui.CbZone.IsChecked; Save-HubPre
 $Ui.CbNotifs.Add_Click({ $script:HP.notifs = [bool]$Ui.CbNotifs.IsChecked; Save-HubPrefs })
 $Ui.CbEssai.IsChecked = $HP.essai; Set-FonctionsEssai $HP.essai
 $Ui.CbEssai.Add_Click({ Set-FonctionsEssai ([bool]$Ui.CbEssai.IsChecked); Save-HubPrefs })
+$Ui.CbDeveloppeur.IsChecked = $HP.developpeur
+$Ui.CbDeveloppeur.Add_Click({
+    $script:HP.developpeur = [bool]$Ui.CbDeveloppeur.IsChecked; Save-HubPrefs
+    Show-Toast $(if ($HP.developpeur) { 'Mode développeur : Qwen peut modifier le programme du Hub, dès la prochaine discussion.' } else { 'Le programme du Hub est de nouveau protégé, dès la prochaine discussion.' }) $(if ($HP.developpeur) { 'Jaune' } else { 'Vert' })
+})
+$Ui.CbRecharge.IsChecked = $HP.recharge
+$Ui.CbRecharge.Add_Click({ $script:HP.recharge = [bool]$Ui.CbRecharge.IsChecked; Save-HubPrefs })
 $Ui.CbRelance.IsChecked = $HP.relance
 $Ui.CbRelance.Add_Click({ $script:HP.relance = [bool]$Ui.CbRelance.IsChecked; Save-HubPrefs })
 
@@ -109,6 +118,7 @@ $script:MenageA = [datetime]::MinValue
 function Clear-Journaux {
     if ($ModeTest -or ((Get-Date) - $script:MenageA).TotalHours -lt 24) { return }
     $script:MenageA = Get-Date
+    [void](Limit-Journal $JournalErreurs)
     $fic = @(Get-ChildItem -LiteralPath (Join-Path $LaboDonnees 'journaux') -Filter 'llama-server-*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
     foreach ($f in @($fic | Select-Object -Skip 20 | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-14) })) {
         try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin') } catch {}

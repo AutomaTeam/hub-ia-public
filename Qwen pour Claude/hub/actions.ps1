@@ -32,12 +32,15 @@ function Start-Serveur {
         $quoi = if ($lab.tuner -and $lab.tuner.status -eq 'en cours') { "réglage en cours : $($lab.tuner.model)" } elseif ($lab.current) { "test en cours : $($lab.current.model)" } else { "modèle chargé : $($lab.engine.model)" }
         if (-not (Confirm-Action "Le Labo LLM utilise la carte graphique ($quoi). Les deux se partageraient la mémoire vidéo : tout serait plus lent et le chargement de Qwen pourrait échouer.`n`nDémarrer le serveur Qwen quand même ?")) { return }
     }
+    Start-ServeurHub -Redemarrer:(Test-ServeurRalenti $e)
+    Show-Toast "Démarrage du serveur : $($Modeles[$P.modele].nom), contexte $($Contextes[[string]$P.contexte].court) ($DelaiServeur)." 'Bleu'
+}
+function Start-ServeurHub([switch]$Redemarrer) {
     $a = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`" -Action Server -Modele $($P.modele) -ReflexionMax $($P.reflexion) -Effort normal -Contexte $($P.contexte) -CacheExperts -1 -AppliquerReglages"
-    if (Test-ServeurRalenti $e) { $a += ' -Redemarrer' }
+    if ($Redemarrer) { $a += ' -Redemarrer' }
     $script:ArretVouluA = Get-Date
     $pr = Start-Process powershell.exe -ArgumentList $a -WindowStyle Hidden -PassThru -RedirectStandardOutput $DemarrageLog
     [IO.File]::WriteAllText($DemarrageEtat, [string]$pr.Id)
-    Show-Toast "Démarrage du serveur : $($Modeles[$P.modele].nom), contexte $($Contextes[[string]$P.contexte].court) ($DelaiServeur)." 'Cyan'
 }
 
 function Stop-Serveur([switch]$Silencieux, [switch]$Attendre) {
@@ -121,3 +124,29 @@ function Open-Chat {
     else { Show-Toast "Le serveur Qwen n'est pas démarré : Démarrer (onglet Serveur Qwen), puis réessaie." 'Jaune' }
 }
 $Ui.BtnChat.Add_Click({ Open-Chat })
+
+
+# Le bouton lit l'état du moteur (voix.ps1) à l'ouverture et à chaque clic : « Assistant vocal », « Installer » ou « Réparer ».
+function Update-BoutonVoix {
+    $Ui.IndiceVocalLocal.Text = Get-LibelleVoix (Get-EtatVoix (Join-Path $Ici 'voix') (Join-Path $Ici '..\Données\AssistantVocal'))
+}
+$Ui.BtnVocalLocal.Add_Click({
+    $voixDir = Join-Path $Ici 'voix'
+    $baseVoix = Join-Path $Ici '..\Données\AssistantVocal'
+    if ((Get-EtatVoix $voixDir $baseVoix) -eq 'pret') {
+        try {
+            [void](Start-Process -FilePath (Join-Path $baseVoix 'runtime\pythonw.exe') -WorkingDirectory $voixDir -ArgumentList 'assistant.py' -WindowStyle Hidden -ErrorAction Stop)
+            Show-Toast 'Assistant vocal local en cours de chargement…'
+        } catch { Show-Toast "Voix locale indisponible. Voir voix\README.md. $($_.Exception.Message)" 'Jaune' }
+    } else {
+        try {
+            switch (Start-InstallationVoix $voixDir $baseVoix (Get-ModeVoix $Machine)) {
+                'lance' { Show-Toast "Installation de la voix ouverte dans une fenêtre. Le bouton affichera l'état mis à jour à la prochaine ouverture." }
+                'en-cours' { Show-Toast 'Installation de la voix déjà en cours dans sa fenêtre.' 'Jaune' }
+            }
+        } catch { Show-Toast "Installation de la voix impossible : $($_.Exception.Message)" 'Rouge' }
+    }
+    Update-BoutonVoix
+})
+Update-BoutonVoix
+. (Join-Path $HubDir 'mise-a-jour.ps1')

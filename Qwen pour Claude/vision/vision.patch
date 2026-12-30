@@ -1,0 +1,197 @@
+diff --git a/tools/mtmd/CMakeLists.txt b/tools/mtmd/CMakeLists.txt
+index 460c96f..7c6411b 100644
+--- a/tools/mtmd/CMakeLists.txt
++++ b/tools/mtmd/CMakeLists.txt
+@@ -128,7 +128,14 @@ set_target_properties(mtmd PROPERTIES
+ set_source_files_properties(${MTMD_CORE_SOURCES}
+     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+ 
+-target_link_libraries     (mtmd PUBLIC ggml llama)
++if(HUB_IMPORTS)
++    target_include_directories(mtmd PRIVATE ../../include ../../ggml/include)
++    target_compile_definitions(mtmd PRIVATE GGML_SHARED)
++    target_link_directories(mtmd PRIVATE "${HUB_IMPORTS}")
++    target_link_libraries(mtmd PRIVATE ggml.lib ggml-base.lib llama.lib)
++else()
++    target_link_libraries(mtmd PUBLIC ggml llama)
++endif()
+ target_link_libraries     (mtmd PRIVATE Threads::Threads vendor::hash vendor::miniaudio vendor::wuffs vendor::sheredom)
+ target_include_directories(mtmd PUBLIC  .)
+ target_compile_features   (mtmd PRIVATE cxx_std_17)
+diff --git a/tools/mtmd/mtmd-model.cpp b/tools/mtmd/mtmd-model.cpp
+index d770d24..151810e 100644
+--- a/tools/mtmd/mtmd-model.cpp
++++ b/tools/mtmd/mtmd-model.cpp
+@@ -1584,7 +1584,7 @@ struct mtmd_model_loader {
+         }
+     }
+ 
+-    void load_tensors(mtmd_model & model, ggml_backend_buffer_type_t buft, bool no_alloc) {
++    void load_tensors(mtmd_model & model, ggml_backend_buffer_type_t buft, bool no_alloc, const mtmd_model * host) {
+         auto & hparams = model.hparams;
+         std::map<std::string, size_t> tensor_offset;
+         std::vector<ggml_tensor *> tensors_to_load;
+@@ -4740,7 +4740,20 @@ struct mtmd_model_loader {
+ 
+             // alloc memory and offload data
+             model.buf.reset(ggml_backend_alloc_ctx_tensors_from_buft(model.ctx_data.get(), buft));
++            if (!model.buf) { throw std::runtime_error("mmproj allocation failed"); }
+             ggml_backend_buffer_set_usage(model.buf.get(), GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
++            if (host) {
++                for (auto * t : tensors_to_load) {
++                    auto * src = ggml_get_tensor(host->ctx_data.get(), t->name);
++                    auto * dst = ggml_get_tensor(model.ctx_data.get(), t->name);
++                    if (!src || !dst || src->type != dst->type || !ggml_are_same_shape(src, dst) ||
++                        !ggml_is_contiguous(src) || !ggml_is_contiguous(dst)) {
++                        throw std::runtime_error("mmproj changed on disk");
++                    }
++                    ggml_backend_tensor_set(dst, src->data, 0, ggml_nbytes(src));
++                }
++                return;
++            }
+             // read the weight from file
+             if (!no_alloc) {
+                 size_t data_loaded = 0;
+@@ -4946,7 +4959,7 @@ mtmd_models mtmd_model_load(const char * fname, const mtmd_model_params & params
+         model->hparams.custom_image_min_tokens = params.image_min_tokens;
+         model->hparams.custom_image_max_tokens = params.image_max_tokens;
+         loader.load_hparams(*model, modality);
+-        loader.load_tensors(*model, buft, params.no_alloc);
++        loader.load_tensors(*model, buft, params.no_alloc, params.hub_host);
+         const std::string & def = model->hparams.gen_default_voice;
+         if (!def.empty() && model->gen_voices.find(def) == model->gen_voices.end()) {
+             throw std::runtime_error(mtmd_format("%s: default voice \"%s\" is not a predefined voice\n", __func__, def.c_str()));
+diff --git a/tools/mtmd/mtmd-model.h b/tools/mtmd/mtmd-model.h
+index 7dcec85..6e888ec 100644
+--- a/tools/mtmd/mtmd-model.h
++++ b/tools/mtmd/mtmd-model.h
+@@ -1723,6 +1723,7 @@ struct mtmd_model {
+ };
+ 
+ struct mtmd_model_params {
++    const mtmd_model * hub_host = nullptr;
+     // custom value provided by user, -1 if not set
+     int32_t image_min_tokens = -1;
+     int32_t image_max_tokens = -1;
+diff --git a/tools/mtmd/mtmd.cpp b/tools/mtmd/mtmd.cpp
+index 2c899af..5245e71 100644
+--- a/tools/mtmd/mtmd.cpp
++++ b/tools/mtmd/mtmd.cpp
+@@ -30,6 +30,9 @@
+ #include <climits>
+ #include <map>
+ #include <mutex>
++#include <chrono>
++#include <thread>
++#include <condition_variable>
+ #include <type_traits>
+ #include <vector>
+ 
+@@ -830,7 +833,50 @@ static llama_model * mtmd_voxcpm2_res_load(const char * fname, ggml_backend_dev_
+     return model;
+ }
+ 
++// Owned by one vision context. No pointer to a device tensor escapes encode().
++struct hub_vision_cache {
++    using clock = std::chrono::steady_clock;
++    mtmd_models weights;
++    std::unique_ptr<mtmd_backends> backend;
++    std::unique_ptr<mtmd_subcontext> encoder;
++    std::mutex guard;
++    std::condition_variable changed;
++    clock::time_point deadline{};
++    bool done = false;
++    std::thread timer;
++    void release() {
++        encoder.reset();
++        backend.reset();
++        weights = {};
++    }
++    void arm() {
++        deadline = clock::now() + std::chrono::seconds(3);
++        if (!timer.joinable()) {
++            timer = std::thread([this] {
++                std::unique_lock<std::mutex> lock(guard);
++                while (!done) {
++                    if (!encoder) { changed.wait(lock); continue; }
++                    const auto until = deadline;
++                    if (changed.wait_until(lock, until) == std::cv_status::timeout &&
++                        !done && encoder && clock::now() >= deadline) {
++                        release();
++                    }
++                }
++            });
++        }
++        changed.notify_one();
++    }
++    ~hub_vision_cache() {
++        { std::lock_guard<std::mutex> lock(guard); done = true; }
++        changed.notify_one();
++        if (timer.joinable()) { timer.join(); }
++    }
++};
+ struct mtmd_context {
++    hub_vision_cache hub_cache;
++    std::string hub_vision_path;
++    mtmd_subctx_params hub_params{};
++    mtmd_model_params hub_model_params{};
+     // must outlive the subcontexts below
+     mtmd_models models;
+     std::unique_ptr<mtmd_backends> backends; // shared by the subcontexts
+@@ -984,6 +1030,16 @@ struct mtmd_context {
+         };
+         if (models.v) {
+             ctx_v = std::make_unique<mtmd_subcontext>(*models.v, *backends, sctx_params);
++            if (!device && !no_alloc && !models.a && !models.gen_a &&
++                models.v->proj_type == PROJECTOR_TYPE_QWEN3VL && std::getenv("HUB_VISION_AUTO")) {
++                hub_vision_path = mmproj_fname;
++                hub_params = sctx_params;
++                hub_params.warmup = false;
++                hub_model_params.image_min_tokens = model_params.image_min_tokens;
++                hub_model_params.image_max_tokens = model_params.image_max_tokens;
++                hub_model_params.hub_host = models.v.get();
++                LOG_INF("Hub IA: vision GPU on demand enabled\n");
++            }
+         }
+         if (models.a) {
+             ctx_a = std::make_unique<mtmd_subcontext>(*models.a, *backends, sctx_params);
+@@ -2719,6 +2775,39 @@ static int32_t mtmd_encode_impl(mtmd_context * ctx, const mtmd_image_tokens * im
+         return 0;
+     }
+ 
++    // compute_mutex serializes this scope. Never leave GPU-owned buffers in the output.
++    if (!ctx->hub_vision_path.empty()) {
++        auto & cache = ctx->hub_cache;
++        std::lock_guard<std::mutex> lock(cache.guard);
++        auto dev = mtmd_select_device(true, nullptr);
++        size_t available = 0, total = 0;
++        if (dev) { ggml_backend_dev_memory(dev, &available, &total); }
++        const size_t weights = ggml_backend_buffer_get_size(ctx->models.v->buf.get());
++        if (dev && (cache.encoder || available > weights + 640ULL * 1024 * 1024)) {
++            try {
++                if (!cache.encoder) {
++                    cache.weights = mtmd_model_load(ctx->hub_vision_path.c_str(), ctx->hub_model_params,
++                                                    ggml_backend_dev_buffer_type(dev));
++                    if (!cache.weights.v) { throw std::runtime_error("missing vision model"); }
++                    cache.backend = std::make_unique<mtmd_backends>(dev, ctx->n_threads, cache.weights.v->max_nodes, nullptr, nullptr);
++                    cache.encoder = std::make_unique<mtmd_subcontext>(*cache.weights.v, *cache.backend, ctx->hub_params);
++                }
++                output.release_buffer();
++                out_embd.resize(output.n_elements);
++                if (!cache.encoder->encode_batch(ctx->n_threads, &image_tokens->batch_f32, out_embd, nullptr)) {
++                    throw std::runtime_error("vision encode failed");
++                }
++                cache.arm();
++                return 0;
++            } catch (const std::exception & e) {
++                cache.release();
++                LOG_WRN("Hub IA: vision CPU fallback: %s\n", e.what());
++            }
++        } else {
++            LOG_WRN("Hub IA: vision CPU fallback, insufficient GPU memory\n");
++        }
++    }
++
+     bool ok = sctx->encode_batch(ctx->n_threads,
+         &image_tokens->batch_f32,
+         out_embd, &output);

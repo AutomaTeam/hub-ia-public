@@ -1,11 +1,15 @@
 """Acces au Labo depuis le telephone par Tailscale (reseau prive des appareils de l'utilisateur).
 
 Un second serveur ecoute uniquement sur l'adresse Tailscale du PC (100.x.y.z), jamais sur le reseau local ni sur
-Internet. Il demande un code d'acces (reglages du Labo), puis pose un cookie de session. Certaines actions restent
-reservees au PC : reglages, suites personnalisees (elles peuvent executer du code), ouvrir un dossier, quitter.
+Internet. Il demande un code d'acces (reglages du Labo), puis enregistre l'appareil et pose un cookie de session.
+Le telephone n'a droit qu'aux routes de PERMIS : une route ajoutee au Labo lui est fermee tant qu'elle n'y est pas.
+Restent au PC : reglages, appareils, suites personnalisees (elles peuvent executer du code), ouvrir un dossier, quitter.
 """
+import hashlib
 import hmac
 import json
+import os
+import re
 import secrets
 import subprocess
 import threading
@@ -19,13 +23,25 @@ NO_WINDOW = 0x08000000
 COOKIE = "labo_session"
 SESSION_DAYS = 30
 
-# POST / DELETE refuses depuis le telephone
-BLOCKED = (("POST", "/api/settings"), ("POST", "/api/suites"), ("DELETE", "/api/suites/"), ("POST", "/api/open"),
-           ("POST", "/api/quit"), ("POST", "/api/ui/goto"), ("POST", "/api/judge/test"), ("POST", "/api/endpoint/models"), ("POST", "/api/remote/"))
+# Seules routes ouvertes au telephone. Tout le reste est refuse.
+PERMIS = {
+    "GET": re.compile("/api/(?:" + "|".join((
+        "ping", "system", "live", "godot-256k", "hub/status", "server", "hf/search", "hf/model", "downloads", "local", "suites",
+        "runs", r"runs/\d+", r"runs/\d+/export\.json", r"runs/\d+/log", "leaderboard", r"export\.csv", "engine",
+        "workspace", r"workspace/context/[0-9a-f]{20}", "lecture/etat",
+        "conv/projects", "conv/state", "conv/flux", r"conv/image/[a-f0-9]{32}", "conv/modifs", "conv/modifs/fichier", "conv/modifs/page")) + ")"),
+    "POST": re.compile("/api/(?:" + "|".join((
+        "nuit/vu", "server/use", "server/tune", "server/tune/cancel", "downloads", r"downloads/\d+/(?:pause|resume|cancel|remove)",
+        "capabilities", "local/delete", "jobs", r"jobs/\d+/cancel", "jobs/cancel_all", r"runs/\d+/tag", "engine/start", "engine/stop",
+        "chat", "workspace", "hub/stop", "lecture/installer",
+        "conv/open", "conv/send", "conv/file", "conv/permission", "conv/modifs/annuler", "conv/interrupt", "conv/close")) + ")"),
+    "DELETE": re.compile(r"/api/runs/\d+"),
+}
+APPAREILS = config.DATA_DIR / "telephones.json"     # jamais le jeton, seulement son empreinte
 
 _lock = threading.Lock()
 _ecoute = threading.RLock()     # ouverture et fermeture de l'acces : demarrage, reglages et surveillance se croisent
-_sessions = {}          # jeton -> expiration
+_appareils = None       # telephones enregistres, lus une fois
 _fails = {}             # adresse -> [nombre, debut]
 STATE = {"running": False, "ip": None, "dns": None, "port": config.APP_PORT, "error": None}
 _httpd = None
@@ -65,8 +81,60 @@ def status():
     return {**STATE, "enabled": bool(s.get("remote_enabled")), "url": url()}
 
 
-# -- sessions ------------------------------------------------------------------------------------------------------
-def check_code(addr, code):
+# -- appareils et sessions -----------------------------------------------------------------------------------------
+def _liste():
+    """Appareils encore valables. A appeler avec _lock."""
+    global _appareils
+    if _appareils is None:
+        try:
+            lus = json.loads(APPAREILS.read_text(encoding="utf-8"))
+            _appareils = [a for a in lus if isinstance(a, dict) and all(isinstance(a.get(k), str) for k in ("id", "nom", "empreinte"))
+                          and all(isinstance(a.get(k), (int, float)) for k in ("cree", "vu", "expire"))]
+        except (OSError, ValueError, TypeError):
+            _appareils = []
+    now = time.time()
+    if any(a["expire"] <= now for a in _appareils):
+        _appareils = [a for a in _appareils if a["expire"] > now]
+        _garder()
+    return _appareils
+
+
+def _garder():
+    tmp = APPAREILS.with_suffix(".tmp")
+    tmp.write_text(json.dumps(_appareils, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, APPAREILS)
+
+
+def _empreinte(jeton):
+    return hashlib.sha256(jeton.encode("utf-8", "replace")).hexdigest()
+
+
+def nom_appareil(agent):
+    """Nom lisible tire du navigateur : « iPhone », « Android · Chrome »…"""
+    a = str(agent or "")
+    genre = next((n for cle, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Macintosh", "Mac"),
+                                   ("Windows", "PC Windows"), ("Linux", "Linux")) if cle in a), "Appareil")
+    nav = next((n for cle, n in (("Edg", "Edge"), ("Firefox", "Firefox"), ("FxiOS", "Firefox"), ("CriOS", "Chrome"), ("Chrome", "Chrome")) if cle in a), "")
+    return genre + (f" · {nav}" if nav else "")
+
+
+def appareils():
+    with _lock:
+        return [{k: a[k] for k in ("id", "nom", "cree", "vu", "expire")} for a in sorted(_liste(), key=lambda a: -a["vu"])]
+
+
+def revoquer(ident):
+    """Telephone perdu ou prete : lui seul doit saisir le code a nouveau."""
+    global _appareils
+    with _lock:
+        reste = [a for a in _liste() if a["id"] != ident]
+        if len(reste) == len(_appareils):
+            raise ValueError("appareil déjà retiré")
+        _appareils = reste
+        _garder()
+
+
+def check_code(addr, code, agent=""):
     now = time.time()
     with _lock:
         n, t0 = _fails.get(addr, [0, now])
@@ -78,7 +146,9 @@ def check_code(addr, code):
         if good and hmac.compare_digest(str(code).strip(), good):
             _fails.pop(addr, None)
             tok = secrets.token_urlsafe(32)
-            _sessions[tok] = now + SESSION_DAYS * 86400
+            _liste().append({"id": secrets.token_hex(6), "nom": nom_appareil(agent), "empreinte": _empreinte(tok),
+                             "cree": now, "vu": now, "expire": now + SESSION_DAYS * 86400})
+            _garder()
             return tok
         _fails[addr] = [n + 1, t0]
     time.sleep(1.0)
@@ -93,28 +163,36 @@ def session_ok(cookie_header):
             tok = v
     if not tok:
         return False
+    e = _empreinte(tok)
     with _lock:
-        exp = _sessions.get(tok)
-        if exp and exp > time.time():
-            return True
-        _sessions.pop(tok, None)
+        for a in _liste():
+            if hmac.compare_digest(a["empreinte"], e):
+                if time.time() - a["vu"] > 600:
+                    a["vu"] = time.time()
+                    try:
+                        _garder()
+                    except OSError:
+                        pass            # la date sera notee la prochaine fois : ne pas couper le telephone pour cela
+                return True
     return False
 
 
 def forget_sessions():
     """Nouveau code ou acces coupe : les telephones deja connectes doivent saisir le code a nouveau."""
+    global _appareils
     with _lock:
-        _sessions.clear()
+        _appareils = []
+        _garder()
 
 
 LOGIN_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d1019">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0D1012">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="HUB IA"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/hub.webmanifest"><link rel="apple-touch-icon" href="/icone.png"><title>HUB IA · Connexion</title>
-<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:center;background:#0d1019;color:#e7e9f0;font:16px system-ui,-apple-system,sans-serif}
-form{background:#1a1f2e;border:1px solid #2a3148;border-radius:16px;padding:28px 24px;width:min(340px,88vw)}h1{font-size:20px;margin:0 0 6px}
-p{color:#8b93a7;font-size:14px;margin:0 0 18px}input{width:100%;box-sizing:border-box;font-size:24px;letter-spacing:6px;text-align:center;padding:12px;border-radius:10px;border:1px solid #353d58;background:#151925;color:#fff}
-button{margin-top:14px;width:100%;padding:13px;border:0;border-radius:10px;background:#9baaff;color:#0d1019;font-size:16px;font-weight:600}#e{color:#ff6b81;font-size:14px;min-height:20px;margin-top:10px}</style></head>
+<style>/*couleurs*/:root{--c-fond:#0D1012;--c-rail:#0A0D0F;--c-carte:#181D21;--c-trait:#2D343B;--c-bord:#414A52;--c-texte:#E9EDF0;--c-gris:#98A3AC;--c-menthe:#6FD6BB;--c-menthe-encre:#07241F;--c-corail:#F08A84}/*fin couleurs*/*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:center;background:var(--c-fond);color:var(--c-texte);font:16px system-ui,-apple-system,sans-serif}
+form{background:var(--c-carte);border:1px solid var(--c-trait);border-radius:16px;padding:28px 24px;width:min(340px,88vw)}h1{font-size:20px;margin:0 0 6px}
+p{color:var(--c-gris);font-size:14px;margin:0 0 18px}input{width:100%;box-sizing:border-box;font-size:24px;letter-spacing:6px;text-align:center;padding:12px;border-radius:10px;border:1px solid var(--c-bord);background:var(--c-rail);color:var(--c-texte)}
+button{margin-top:14px;width:100%;padding:13px;border:0;border-radius:10px;background:var(--c-menthe);color:var(--c-menthe-encre);font-size:16px;font-weight:600}#e{color:var(--c-corail);font-size:14px;min-height:20px;margin-top:10px}</style></head>
 <body><form id="f"><h1>HUB IA</h1><p>Saisis le code affiché sur ton PC dans Applis &amp; réglages, ou scanne le QR code.</p>
 <input id="c" aria-label="Code d’accès" required inputmode="numeric" autocomplete="one-time-code" maxlength="12" autofocus><button>Se connecter</button><div id="e" role="alert"></div></form>
 <script>const q=new URLSearchParams(location.hash.slice(1)),qc=q.get("code")||"",qp=q.get("p")||"";
@@ -161,7 +239,7 @@ def make_handler(base):
                     self.send_json({"error": "origine refusée"}, 403)
                     return False
                 try:
-                    tok = check_code(self.client_address[0], self.body().get("code", ""))
+                    tok = check_code(self.client_address[0], self.body().get("code", ""), self.headers.get("User-Agent"))
                 except PermissionError as e:
                     self.send_json({"error": str(e)}, 403)
                     return False
@@ -181,7 +259,7 @@ def make_handler(base):
                 else:
                     self.send_bytes(LOGIN_PAGE.encode("utf-8"), "text/html; charset=utf-8", cache="no-store")
                 return False
-            if any(method == m and (path == p or (p.endswith("/") and path.startswith(p))) for m, p in BLOCKED):
+            if path.startswith("/api/") and not PERMIS[method].fullmatch(path):
                 self.send_json({"error": "action réservée au PC (pas depuis le téléphone)"}, 403)
                 return False
             return True

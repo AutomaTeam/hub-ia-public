@@ -29,17 +29,17 @@ function Update-Avis {
     return $diff
 }
 
-$AnimPulse = New-Object Windows.Media.Animation.DoubleAnimation(1.0, 0.25, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(650)))
-$AnimPulse.AutoReverse = $true; $AnimPulse.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+$SeuilVram = 97   # % : au-delà, la mémoire graphique déborde dans celle du PC et Qwen ralentit
 $script:Pulsant = $false
 function Set-Pastille([string]$couleur, [string]$texte, [bool]$pulse = $false) {
     $Ui.PillDot.Fill = Get-Brosse $Couleurs[$couleur]
     $Ui.PillText.Text = if ($texte -match 'Qwen|Port') { $texte } else { "Qwen · $($texte.ToLower())" }
     $Ui.RailServer.ToolTip = "Serveur Qwen   ·   $texte   (Ctrl+7)"
+    if ($NavQwen) { $NavQwen.Text = ($texte -replace '^Qwen\s*·?\s*', '').ToLower(); $NavQwen.Foreground = Get-Brosse $Couleurs[$couleur]; $NavEntree['serveur'].ToolTip = $Ui.RailServer.ToolTip }
     $script:CouleurServeur = $Couleurs[$couleur]
     Update-IconeHub
     if ($pulse -ne $script:Pulsant) {
-        $Ui.PillDot.BeginAnimation([Windows.UIElement]::OpacityProperty, $(if ($pulse) { $AnimPulse } else { $null }))
+        if ($pulse) { [QwenUi.Natif]::Eclairer($Ui.PillDot) }
         $script:Pulsant = $pulse
     }
 }
@@ -66,7 +66,7 @@ function Update-Etat {
         $Ui.SrvSous.Text = $(if ($e.StartMsg) { $e.StartMsg } else { "Chargement du modèle ($DelaiServeur)…" })
     } elseif ($llama) {
         if ($e.Busy) {
-            Set-Pastille 'Violet' 'Qwen répond' $true
+            Set-Pastille $(if ($e.NDecoded -gt 0) { 'Vert' } else { 'Bleu' }) 'Qwen répond' $true
             $Ui.SrvTitre.Text = 'En marche  ·  Qwen répond'
             $Ui.SrvSous.Text = $(if ($e.NDecoded -gt 0) { "$($e.NDecoded) tokens écrits pour cette réponse…" } else { 'Lecture de la demande…' })
         } else {
@@ -93,7 +93,7 @@ function Update-Etat {
         $Ui.VDepuis.Text = $(if ($d.TotalHours -ge 1) { '{0} h {1:00} min' -f [Math]::Floor($d.TotalHours), $d.Minutes } else { '{0} min' -f [Math]::Floor($d.TotalMinutes) }) + ('  ·  {0:N1} Go de RAM' -f ($e.RamSrv / 1GB))
         $fen = Get-Fenetre $e.NCtx
         $taille = $e.NPrompt + $e.NDecoded
-        Set-Barre $Ui.ConvBar ($taille / $fen) $(if ($taille / $fen -ge 0.8) { $Couleurs.Rouge } elseif ($taille / $fen -ge 0.55) { $Couleurs.Jaune } else { '#6FD6BB' })
+        Set-Barre $Ui.ConvBar ($taille / $fen) $(if ($taille / $fen -ge 0.8) { $Couleurs.Rouge } elseif ($taille / $fen -ge 0.55) { $Couleurs.Jaune } else { '#Menthe' })
         $Ui.ConvPct.Text = '{0:N0} %' -f [Math]::Min(100, 100.0 * $taille / $fen)
         $Ui.ConvTxt.Text = $(if ($taille -gt 0) { '{0:N0} tokens sur {1:N0}' -f $taille, $fen } else { 'Aucune conversation chargee' })
     } else {
@@ -115,20 +115,20 @@ function Update-Etat {
     $Ui.VramTxt.ToolTip = if ($null -ne $e.VramFree) { "$($e.VramFree) Mio de VRAM libres selon le pilote" } else { 'VRAM libre indisponible' }
     if ($e.VramTotal) {
         $f = $e.VramUsed / $e.VramTotal
-        Set-Barre $Ui.VramBar $f $(if ($f -ge 0.97) { $Couleurs.Jaune } else { '#6FD6BB' })
-        $Ui.VramTxt.Text = ('{0:N1} / {1:N1} Go  ·  calcul {2} %' -f ($e.VramUsed / 1024), ($e.VramTotal / 1024), $e.GpuUtil) + $(if ($null -ne $e.GpuTemp) { '  ·  {0} {1}C' -f $e.GpuTemp, [char]0x00B0 } else { '' })
+        Set-Barre $Ui.VramBar $f $(if (100 * $f -ge $SeuilVram) { $Couleurs.Jaune } else { '#Menthe' })
+        $Ui.VramTxt.Text = ('{0:N1} / {1:N1} Go · calcul {2,3} %' -f ($e.VramUsed / 1024), ($e.VramTotal / 1024), $e.GpuUtil) + $(if ($null -ne $e.GpuTemp) { ' · {0} {1}C' -f $e.GpuTemp, [char]0x00B0 } else { '' })
     } else { $Ui.VramTxt.Text = $(if ($Machine.backend -eq 'cpu') { 'pas de carte graphique utilisée (processeur seul)' } else { 'mesure indisponible' }) }
     if ($e.Ram) {
         $u = $e.Ram.Total - $e.Ram.Libre
         Set-Barre $Ui.RamBar ($u / $e.Ram.Total)
-        $Ui.RamTxt.Text = '{0:N0} / {1:N0} Go{2}' -f ($u / 1GB), ($e.Ram.Total / 1GB), $(if ($llama) { '  ·  serveur {0:N1} Go' -f ($e.RamSrv / 1GB) } else { '' })
+        $Ui.RamTxt.Text = '{0,3:N0} / {1:N0} Go{2}' -f ($u / 1GB), ($e.Ram.Total / 1GB), $(if ($llama) { ' · serveur {0:N1} Go' -f ($e.RamSrv / 1GB) } else { '' })
     }
     # dernieres reponses
     Update-Requetes @($e.Reqs | Select-Object -Last 5)
     Update-Graphes $e
     # Claude Desktop
     if ($e.Desktop) {
-        $Ui.DeskTxt.Text = 'Branché sur Qwen local (mode léger : outils réduits).'; $Ui.DeskTxt.Foreground = Get-Brosse $Couleurs.Violet
+        $Ui.DeskTxt.Text = 'Branché sur Qwen local (mode léger : outils réduits).'; $Ui.DeskTxt.Foreground = Get-Brosse $Couleurs.Bleu
         $Ui.BtnDesktop.Content = 'Rebrancher sur le compte Anthropic'
     } else {
         $Ui.DeskTxt.Text = 'Sur le compte Anthropic (normal). Les sessions de ce lanceur ne le touchent pas.'; $Ui.DeskTxt.Foreground = Get-Brosse $Couleurs.Gris
@@ -150,12 +150,14 @@ function Update-Requetes($reqs) {
         param($ligne, $col, $txt, $coul, $gras)
         $tb = New-Object Windows.Controls.TextBlock
         $tb.Text = $txt; $tb.Foreground = Get-Brosse $coul; $tb.Margin = '0,3,8,3'
+        $tb.TextAlignment = 'Right'
         if ($gras) { $tb.FontSize = 11; $tb.FontWeight = 'SemiBold' }
+        else { $tb.FontFamily = 'Cascadia Mono, Consolas'; $tb.FontSize = 12; $tb.Text = $txt.Replace([char]0x202F, [char]0xA0) }   # l'espace fine manque dans cette police
         [Windows.Controls.Grid]::SetRow($tb, $ligne); [Windows.Controls.Grid]::SetColumn($tb, $col)
         [void]$g.Children.Add($tb)
     }
     $g.RowDefinitions.Add((New-Object Windows.Controls.RowDefinition))
-    $i = 0; foreach ($h in 'Conversation', 'Lus', 'Lecture', 'Écriture') { & $ajout 0 $i $h '#C6CED4' $true; $i++ }
+    $i = 0; foreach ($h in 'Conversation', 'Lus', 'Lecture', 'Écriture') { & $ajout 0 $i $h '#Doux' $true; $i++ }
     if ($reqs.Count -eq 0) {
         $g.RowDefinitions.Add((New-Object Windows.Controls.RowDefinition))
         $tb = New-Object Windows.Controls.TextBlock; $tb.Text = 'Pas encore de réponse depuis le démarrage du serveur.'; $tb.Foreground = Get-Brosse $Couleurs.Gris; $tb.Margin = '0,4,0,0'
@@ -168,9 +170,9 @@ function Update-Requetes($reqs) {
         $lect = if ($x.pms -gt 0) { '{0:N0} tok/s' -f ($x.pn / $x.pms * 1000) } else { '-' }
         $ecr = if ($x.gms -gt 0 -and $x.gn -gt 1) { '{0:N1} tok/s' -f ($x.gn / $x.gms * 1000) } else { '-' }
         & $ajout $r 0 $(if ($x.ntok) { '{0:N0}' -f $x.ntok } else { '-' }) $Couleurs.Texte $false
-        & $ajout $r 1 ('{0:N0}' -f $x.pn) $(if ($x.pn -gt 8000) { $Couleurs.Jaune } else { '#C6CED4' }) $false
-        & $ajout $r 2 $lect '#C6CED4' $false
-        & $ajout $r 3 $ecr $Couleurs.Violet $false
+        & $ajout $r 1 ('{0:N0}' -f $x.pn) $(if ($x.pn -gt 8000) { $Couleurs.Jaune } else { '#Doux' }) $false
+        & $ajout $r 2 $lect '#Doux' $false
+        & $ajout $r 3 $ecr $Couleurs.Vert $false
         $r++
     }
 }

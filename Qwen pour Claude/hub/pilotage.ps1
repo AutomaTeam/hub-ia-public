@@ -159,15 +159,21 @@ $Ui.AMemorySave.Add_Click({
         if (-not $Sync.Etat.Labo) { Start-LaboFond; throw 'Démarrage du Labo. Réessaie dans quelques secondes.' }
         $row = Get-MemoireLocale $script:MemoFolder
         if ([string]$row.memory -cne $script:MemoOriginal -or ($row.remember -ne $false) -ne $script:MemoPartage) { throw 'Mémoire modifiée ailleurs. Copie ton brouillon et rouvre la fiche.' }
-        $projet = (Invoke-RestMethod "$LaboUrl/api/workspace" -TimeoutSec 2).projects | Where-Object { $_.dossier -eq $script:MemoFolder } | Select-Object -First 1
-        if (-not $projet -or [int]$projet.rev -ne [int]$row.rev) { throw 'Le suivi a changé ou le projet est indisponible. Réessaie.' }
-        $payload = @{op='memory'; id=$projet.id; rev=[int]$row.rev; memory=$Ui.AMemoryEdit.Text.Trim(); remember=[bool]$Ui.AMemoryShare.IsChecked}
-        $null = Invoke-Labo 'workspace' $payload
-        $script:MemoOriginal = $payload.memory; $script:MemoPartage = $payload.remember
-        $Ui.AMemoryStatus.Text = 'Enregistré  ·  ' + (Get-Date -Format 'HH:mm:ss')
-        Update-Pilotage $Sync.Etat
+        $Ui.AMemoryStatus.Text = 'Enregistrement…'
+        $corps = @{op='memory'; id=''; rev=[int]$row.rev; memory=$Ui.AMemoryEdit.Text.Trim(); remember=[bool]$Ui.AMemoryShare.IsChecked}
+        Add-AttenteSuivi ([QwenUi.Natif]::Http("$LaboUrl/api/workspace", $null, 3000)) { param($t, $err, $x)
+            $projet = if (-not $err) { ($t | ConvertFrom-Json).projects | Where-Object { $_.dossier -eq $x.dossier } | Select-Object -First 1 }
+            if (-not $projet -or [int]$projet.rev -ne $x.corps.rev) { $Ui.AMemoryStatus.Text = 'Le suivi a changé ou le projet est indisponible. Réessaie.'; return }
+            $x.corps.id = $projet.id
+            Invoke-Labo 'workspace' $x.corps { param($r, $corps) Complete-MemoirePilotage $corps } { param($err) $Ui.AMemoryStatus.Text = $err }
+        } @{ dossier = $script:MemoFolder; corps = $corps }
     } catch { $Ui.AMemoryStatus.Text = $_.Exception.Message }
 })
+function Complete-MemoirePilotage($corps) {
+    $script:MemoOriginal = $corps.memory; $script:MemoPartage = $corps.remember
+    $Ui.AMemoryStatus.Text = 'Enregistré  ·  ' + (Get-Date -Format 'HH:mm:ss')
+    Update-Pilotage $Sync.Etat
+}
 
 $script:FixOff = Join-Path $DonneesDir 'MiniAgents\corrections.off'
 $Ui.AFixOn.Add_Click({

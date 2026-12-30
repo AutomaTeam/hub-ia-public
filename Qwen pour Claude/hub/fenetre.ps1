@@ -2,38 +2,53 @@
 # (charge par qwen-lanceur.ps1, dans son etendue : memes variables et fonctions)
 
 # ---------- fenetre ----------
-# styles communs au hub et a la fenetre de conversation (hub\conversation.ps1)
-$StylesXaml = [IO.File]::ReadAllText((Join-Path $HubDir 'styles.xaml'), [Text.Encoding]::UTF8)
-[xml]$Xaml = ([IO.File]::ReadAllText((Join-Path $HubDir 'fenetre.xaml'), [Text.Encoding]::UTF8)).Replace('__STYLES__', $StylesXaml).Replace('<!--AGENTS-->', [IO.File]::ReadAllText((Join-Path $HubDir 'agents.xaml'))).Replace('<!--FREEFALL-->', [IO.File]::ReadAllText((Join-Path $HubDir 'freefall.xaml')))
-$Win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $Xaml))
+# $Win vient de coque.ps1. Le contenu reste hors de la fenetre pendant le chargement (Complete-CoqueHub le pose).
+$ContenuHub = [Windows.Markup.XamlReader]::Parse("<Grid $EspacesXaml UseLayoutRounding=`"True`" SnapsToDevicePixels=`"True`"><Grid.Resources>$StylesXaml</Grid.Resources>$CorpsXaml</Grid>")
+$Win.Resources = $ContenuHub.Resources
 $Ui = @{}
-foreach ($n in $Xaml.SelectNodes('//*[@*[local-name()="Name"]]')) {
-    $nom = $n.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml')
-    if ($nom) { $Ui[$nom] = $Win.FindName($nom) }
+foreach ($m in [regex]::Matches($CorpsXaml, 'x:Name="(\w+)"')) {
+    $nom = $m.Groups[1].Value
+    if (-not $Ui[$nom]) { $Ui[$nom] = $ContenuHub.FindName($nom) }
 }
-# Barre latérale : 264 points avec les discussions, 70 (icônes seules) quand la fenêtre est étroite.
-$zone = [Windows.SystemParameters]::WorkArea
-$Win.Width = [Math]::Min($Win.Width, $zone.Width)
-$Win.Height = [Math]::Min($Win.Height, $zone.Height)
+# Barre latérale : 264 points avec les discussions, 70 (icônes seules) quand elle est repliée (Ctrl+B) ou la fenêtre étroite.
+# Dans une fenêtre étroite, l'ouvrir la pose par-dessus la page, le temps de choisir une discussion.
 function Update-FormatHub {
-    $compact = $Win.ActualWidth -lt 1120
+    $etroit = $Win.ActualWidth -lt 1120
+    if (-not $etroit) { $script:RailPose = $false }
+    $compact = if ($etroit) { -not $script:RailPose } else { [bool]$HP.railPlie }
     $rail = if ($compact) { 70 } else { 264 }
+    $dessus = $script:RailPose -and $Ui.Page4.Visibility -ne 'Visible'      # la page web du Labo passerait devant
+    $Ui.HubRail.Margin = if ($dessus) { '0,0,-194,0' } else { '0' }
+    [Windows.Controls.Panel]::SetZIndex($Ui.HubRail, $(if ($dessus) { 5 } else { 0 }))
     $court = $Win.ActualHeight -lt 745
-    $pile = $Win.ActualWidth - $rail -lt 950   # largeur qui reste pour la page
+    $pile = $Win.ActualWidth - $(if ($dessus) { 70 } else { $rail }) -lt 950   # largeur qui reste pour la page
     $format = "$compact/$court/$pile"
     if ($script:FormatHub -eq $format) { return }
     $script:FormatHub = $format
     $script:RailCompact = $compact
     $Ui.HubRail.Width = $rail
-    $Ui.ZonePages.Margin = if ($compact) { '6,8,6,6' } else { '16,12,16,10' }
-    foreach ($n in 'HubIdentite','IndiceNouvelle','IndiceRecherche','PillText','RailChatLabel','RailChatPoint','ConvListe','IndiceListe') { $Ui[$n].Visibility = if ($compact) { 'Collapsed' } else { 'Visible' } }
+    $aide = if ($compact) { 'Montrer les discussions' } else { 'Replier la barre' }
+    $Ui.BtnPlier.ToolTip = "$aide (Ctrl+B)"; [Windows.Automation.AutomationProperties]::SetName($Ui.BtnPlier, $aide)
+    $Ui.BtnPlier.Margin = if ($compact) { '0,0,9,0' } else { '0' }; $Ui.BtnPlier.Parent.Margin = if ($compact) { '0,2,0,14' } else { '10,2,0,14' }
+    $Ui.ZonePages.Margin = if ($etroit) { '6,8,6,6' } else { '16,12,16,10' }
+    foreach ($n in 'HubIdentite','HubSigne','IndiceNouvelle','IndiceVocalLocal','IndiceRecherche','PillText','RailChatLabel','RailChatPoint','ConvListe','IndiceListe') { $Ui[$n].Visibility = if ($compact) { 'Collapsed' } else { 'Visible' } }
     foreach ($n in 'RailChatIcone','ListeIcone') { $Ui[$n].Visibility = if ($compact) { 'Visible' } else { 'Collapsed' } }
     $Ui.RailChat.Padding = if ($compact) { '13,8' } else { '10,8' }
-    foreach ($n in 'BtnNouvelle','BtnRecherche') { $Ui[$n].Padding = if ($compact) { '18,10' } else { '12,10' } }
-    $NavRb['outils'].HorizontalContentAlignment = if ($compact) { 'Center' } else { 'Left' }
-    foreach ($btn in $NavRb.Values) { $btn.Margin = if ($court) { '0,0,0,1' } else { '0,0,0,4' } }
+    foreach ($n in 'BtnNouvelle','BtnVocalLocal','BtnRecherche') { $Ui[$n].Padding = if ($compact) { '18,10' } else { '12,10' } }
+    $Ui.RailServer.Visibility = if ($compact) { 'Visible' } else { 'Collapsed' }   # l'état de Qwen est écrit à côté de son nom
+    foreach ($btn in $NavEntree.Values) { $btn.HorizontalContentAlignment = if ($compact) { 'Center' } else { 'Left' }; $btn.Margin = if ($court) { '0,0,0,1' } else { '0,0,0,4' } }
     Update-Conversations -Force   # la discussion ouverte passe de la liste à l'icône, ou l'inverse
-    $Ui.NavPlus.HorizontalContentAlignment = if ($compact) { 'Center' } else { 'Left' }
+    if ($script:Apres.Count) { return }   # les autres pages : a la fin de l'ouverture
+    Update-FormatPages $pile
+}
+function Switch-RailHub {
+    if ($Win.ActualWidth -lt 1120) { $script:RailPose = -not $script:RailPose } else { $HP.railPlie = -not $HP.railPlie; Save-HubPrefs }
+    Update-FormatHub
+}
+function Close-RailPose { if ($script:RailPose) { $script:RailPose = $false; Update-FormatHub } }
+$Ui.BtnPlier.Add_Click({ Switch-RailHub })
+$Ui.ZonePages.Add_PreviewMouseDown({ Close-RailPose })
+function Update-FormatPages([bool]$pile) {
     $Ui.PerfLibelleGodot.Text = if ($pile) { 'Optimisation' } else { 'Optimisation Godot' }
     foreach ($n in 0,1,3,4) {
         $g = $Ui["Split$n"]
@@ -46,19 +61,26 @@ function Update-FormatHub {
         [Windows.Controls.Grid]::SetRow($g.Children[1],$(if ($pile) { 1 } else { 0 }))
     }
 }
-$Win.Add_SizeChanged({ Update-FormatHub })
+Add-Apres { if ($script:FormatHub) { Update-FormatPages ($script:FormatHub -like '*/True') } }
+$Win.Add_SizeChanged({ if ($script:HubPret) { Update-FormatHub } })
 $script:BrossesHub = @{}
 $script:ConvertisseurHub = [Windows.Media.BrushConverter]::new()
 function Get-Brosse([string]$hex) {
     if ($script:BrossesHub.ContainsKey($hex)) { return $script:BrossesHub[$hex] }
-    $paint = $script:ConvertisseurHub.ConvertFromString($hex)
+    $paint = $script:ConvertisseurHub.ConvertFromString([QwenUi.Natif]::Couleur($hex))
     if ($paint.CanFreeze) {
         $paint.Freeze()
         if ($script:BrossesHub.Count -lt 256) { $script:BrossesHub[$hex] = $paint }
     }
     return $paint
 }
-$Couleurs = @{ Vert = '#6FD6BB'; Jaune = '#E0B15A'; Rouge = '#F08A84'; Violet = '#C6CED4'; Gris = '#98A3AC'; Cyan = '#C6CED4'; Texte = '#E9EDF0' }
+# Élément actif de la barre de gauche : fond clair et trait menthe (style FilRail). « Outils » et « Réglages » le font seuls.
+function Set-RailActif($bouton, [bool]$actif) {
+    $bouton.Background = Get-Brosse $(if ($actif) { '#Relief' } else { '#00000000' })
+    $bouton.BorderBrush = Get-Brosse $(if ($actif) { '#Menthe' } else { '#00000000' })
+}
+# Bleu : Qwen lit, réfléchit ou se sert d'un outil. Vert : il écrit, ou il est prêt. Jaune : il attend ton accord. Rouge : erreur.
+$Couleurs = @{ Bleu = '#Glace'; Vert = '#Menthe'; Jaune = '#Ambre'; Rouge = '#Corail'; Gris = '#Gris'; Texte = '#Texte' }
 
 # icone : fenetre + logo (image 256 px du .ico)
 if (Test-Path $IconeFichier) {
@@ -69,18 +91,12 @@ if (Test-Path $IconeFichier) {
         $Ui.Logo.Source = $grand; $Win.Icon = $grand
     } catch {}
 }
-# barre de titre sombre (Windows 11) de la couleur du fond
-$Win.Add_SourceInitialized({
-    $h = (New-Object Windows.Interop.WindowInteropHelper $Win).Handle
-    $v = 1; [void][QwenUi.Natif]::DwmSetWindowAttribute($h, 20, [ref]$v, 4)
-    $c = 0x0014120F; [void][QwenUi.Natif]::DwmSetWindowAttribute($h, 35, [ref]$c, 4)
-})
-
 function Show-Toast([string]$msg, [string]$couleur = 'Texte') {
     if (-not $Win.IsVisible -and $script:Tray) { $script:Tray.ShowBalloonTip(5000, 'HUB IA', $msg, $(if ($couleur -eq 'Rouge') { 'Warning' } else { 'Info' })); return }
     $Ui.Toast.Text = "$((Get-Date).ToString('HH:mm'))   $msg"
     $Ui.Toast.Foreground = Get-Brosse $Couleurs[$couleur]
     $Ui.ToastBox.Visibility = 'Visible'
+    [QwenUi.Natif]::Annoncer($Ui.Toast, $msg, ($couleur -eq 'Rouge'))
     $script:ToastFin = (Get-Date).AddSeconds(12)
 }
 function Confirm-Action([string]$msg, [string]$titre = 'HUB IA') {

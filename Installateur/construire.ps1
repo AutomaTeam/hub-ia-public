@@ -1,24 +1,31 @@
 ﻿# Fabrique « Installer Hub IA.exe » (IExpress, fourni avec Windows) a partir des fichiers suivis par git.
-#   construire.ps1 [-Sortie <dossier>] [-Llama b13604]   -> <dossier>\Installer Hub IA.exe (par defaut : Installateur\sortie)
+#   construire.ps1 [-Sortie <dossier>] [-Llama b13604] [-SansExe]   -> <dossier>\Installer Hub IA.exe et Hub-IA-update.zip
+#   (par defaut : Installateur\sortie ; -SansExe : le paquet de mise a jour seulement, sans IExpress)
 # -Llama : version de llama.cpp essayee ; a donner depuis une copie du depot, qui n'a pas le dossier Données.
 # Le paquet ne contient que le programme : ni donnees (modeles, resultats, journaux), ni reglages, ni conversations,
 # ni l'Atelier Agent. Une verification refuse de construire si un chemin ou un nom personnel s'y trouve.
 # L'exe n'est pas signe : Windows SmartScreen affichera « Windows a protege votre ordinateur » > Informations
 # complementaires > Executer quand meme.
-param([string]$Sortie = '', [string]$Llama = '')
+param([string]$Sortie = '', [string]$Llama = '', [switch]$SansExe)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $Racine = Split-Path $PSScriptRoot -Parent
 if (-not $Sortie) { $Sortie = Join-Path $PSScriptRoot 'sortie' }
 $Version = (Get-Date).ToString('yyyy.MM.dd')
+# version.txt du depot si elle est du jour ou plus recente (2e version du jour, version preparee d'avance)
+$f = Join-Path $Racine 'version.txt'
+if (Test-Path -LiteralPath $f) {
+    $v = [IO.File]::ReadAllText($f).Trim()
+    if ($v -match '^\d{4}\.\d{2}\.\d{2}(\.\d+)?$' -and [string]::CompareOrdinal($v.Substring(0, 10), $Version) -ge 0) { $Version = $v }
+}
 $Travail = Join-Path $env:TEMP ('hub-ia-construction-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $Paquet = Join-Path $Travail 'paquet'
 [void](New-Item -ItemType Directory -Path $Paquet -Force)
 
 # 1. fichiers du programme (suivis par git), sans ce qui est propre a ce PC
 $exclus = @('\.lnk$', '^Qwen pour Claude/bench-resultats\.txt$', '^Qwen pour Claude/qwen-terminal-settings\.json$',
-            '^Labo LLM/outils/', '^Labo LLM/banc_agent/', '^Labo LLM/(GODOT-256K|PLAN-GROS-CONTEXTE)\.md$',   # essais propres a ce PC
+            '^Labo LLM/outils/', '^Labo LLM/banc_(agent|relecture)/', '^Labo LLM/(GODOT-256K|PLAN-GROS-CONTEXTE)\.md$',   # essais propres a ce PC
             '^Installateur/construire\.ps1$', '^Installateur/tuto/', '^Installateur/(publier\.py|README-public\.md)$', '^Installateur/lisez-moi-public\.txt$')
 Push-Location $Racine
 try {
@@ -65,7 +72,22 @@ foreach ($f in @(Get-ChildItem -LiteralPath $Paquet -Recurse -File)) {
 }
 if ($trouve.Count) { throw "Données personnelles dans le paquet, rien n'est construit :`n" + ($trouve -join "`n") }
 
-# 3. zip du programme + assistant, puis exe IExpress
+# 3. manifeste (verifie par l'assistant et par maj-hub.ps1), puis paquet de mise a jour
+$manifeste = @(Get-ChildItem -LiteralPath $Paquet -Recurse -File -Force | ForEach-Object {
+    [pscustomobject]@{ chemin = $_.FullName.Substring((Get-Item -LiteralPath $Paquet).FullName.Length + 1); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+})
+[IO.File]::WriteAllText((Join-Path $Paquet 'manifest-sha256.json'), (ConvertTo-Json -InputObject $manifeste -Compress))
+if (-not (Test-Path -LiteralPath $Sortie)) { [void](New-Item -ItemType Directory -Path $Sortie -Force) }
+$maj = Join-Path (Resolve-Path -LiteralPath $Sortie).ProviderPath 'Hub-IA-update.zip'
+if (Test-Path -LiteralPath $maj) { Remove-Item -LiteralPath $maj -Force }
+[IO.Compression.ZipFile]::CreateFromDirectory($Paquet, $maj, 'Optimal', $false)
+if ($SansExe) {
+    Remove-Item -LiteralPath $Travail -Recurse -Force -ErrorAction SilentlyContinue
+    "$n fichiers, version $Version -> $maj"
+    return
+}
+
+# 4. zip du programme + assistant, puis exe IExpress
 $exe = Join-Path $Travail 'exe'
 [void](New-Item -ItemType Directory -Path $exe -Force)
 [IO.Compression.ZipFile]::CreateFromDirectory($Paquet, (Join-Path $exe 'hubia.zip'), 'Optimal', $false)
@@ -73,7 +95,6 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.ps1') -Destination (Joi
 [IO.File]::WriteAllText((Join-Path $exe 'lancer.cmd'),
     "@echo off`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"%~dp0install.ps1`" -Paquet `"%~dp0hubia.zip`"`r`n",
     (New-Object Text.ASCIIEncoding))
-if (-not (Test-Path -LiteralPath $Sortie)) { [void](New-Item -ItemType Directory -Path $Sortie -Force) }
 $cible = Join-Path $Sortie 'Installer Hub IA.exe'
 $cibleTmp = Join-Path $Travail 'hubia-setup.exe'          # IExpress n'aime pas les espaces dans le nom de sortie
 $sed = @"
@@ -125,4 +146,4 @@ $p = Start-Process (Join-Path $env:WINDIR 'System32\iexpress.exe') -ArgumentList
 if (-not (Test-Path -LiteralPath $cibleTmp)) { throw "IExpress n'a pas produit l'installateur (code $($p.ExitCode)) ; fichiers gardés dans $Travail." }
 Move-Item -LiteralPath $cibleTmp -Destination $cible -Force
 Remove-Item -LiteralPath $Travail -Recurse -Force -ErrorAction SilentlyContinue
-"$n fichiers, version $Version -> $cible ($([Math]::Round((Get-Item -LiteralPath $cible).Length / 1MB, 1)) Mo)"
+"$n fichiers, version $Version -> $cible ($([Math]::Round((Get-Item -LiteralPath $cible).Length / 1MB, 1)) Mo) et $maj"

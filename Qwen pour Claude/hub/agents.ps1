@@ -1,28 +1,19 @@
 ﻿# Tableau de bord des mini-agents CPU.
 $script:MiniOff = Join-Path $DonneesDir 'MiniAgents\auto.off'
 $script:MiniModel = Join-Path $ModelesDir 'godot-qwen2.5-coder-3b-q4_k_m\qwen2.5-coder-3b-instruct.Q4_K_M.gguf'
-$script:MiniHist = @{ Cpu=@(); Ram=@(); Gpu=@(); Vram=@() }
 $script:MiniNames = @{ plan='Plan'; relecture='Relecture'; tests='Tests'; synthese='Synthèse'; data='JSON & lore'; doc='Doc'; refactor='Refactor' }
 $script:MiniFrom = @{ manual='Manuel'; qwen='Qwen'; watch='Veille' }
 $script:MiniPhases = @{ running='Calcul'; queued='En attente'; cancelled='Annulée'; error='Erreur'; done='Terminée' }
-$script:MiniColors = @{ running='#C6CED4'; queued='#E0B15A'; cancelled='#98A3AC'; error='#F08A84'; done='#6FD6BB' }
+$script:MiniColors = @{ running='#Glace'; queued='#Gris'; cancelled='#Gris'; error='#Corail'; done='#Menthe' }
 $script:MiniSignature = '-'
 $script:MiniLast = $null
 
-function Set-CourbeAgents($key, $percent) {
-    $values = $script:MiniHist[$key]
-    $xs = @(); $ys = @()
-    if ($null -ne $percent -and $values.Count) {
-        if ($values.Count -eq 1) { $xs = 0,3; $ys = @(31-0.30*$values[0])*2 }
-        else {
-            $n = $values.Count; $step = 220.0 / ($n-1)
-            $xs = New-Object double[] $n; $ys = New-Object double[] $n
-            for ($i=0; $i -lt $n; $i++) { $xs[$i] = $step*$i; $ys[$i] = 31-0.30*$values[$i] }
-        }
-    }
-    $line, $area = [QwenUi.Natif]::Courbe([double[]]$xs, [double[]]$ys, 32)
-    $Ui["A${key}Line"].Points = $line
-    $Ui["A${key}Area"].Points = $area
+# Cadrans du PC (cadran.cs). Au-delà de $SeuilVram (etat.ps1), la mémoire graphique déborde dans celle du PC et Qwen ralentit nettement.
+$script:Cadrans = @{}
+foreach ($k in 'Cpu', 'Ram', 'Gpu', 'Vram') {
+    $script:Cadrans[$k] = [Activator]::CreateInstance([QwenUi.Natif+Cadran], @(($k -eq 'Vram'), [double]$(if ($k -eq 'Vram') { $SeuilVram } else { 0 })))
+    $script:Cadrans[$k].ToolTip = if ($k -eq 'Vram') { "Mémoire de la carte graphique. Le trait jaune marque $SeuilVram % : au-delà, elle déborde dans la mémoire du PC et Qwen ralentit nettement." } else { '60 derniers relevés' }
+    $Ui["A${k}Zone"].Child = $script:Cadrans[$k]
 }
 
 function Add-LigneAgent($job) {
@@ -31,16 +22,16 @@ function Add-LigneAgent($job) {
     $time = [DateTimeOffset]::FromUnixTimeSeconds([long][Math]::Floor($job.stamp)).LocalDateTime.ToString('HH:mm:ss')
     $duration = if ($job.phase -notin 'running','queued') { '{0:N1} s' -f $job.seconds } else { '—' }
     $values = @($time, $script:MiniNames[$job.role], $script:MiniFrom[$job.source], $script:MiniPhases[$job.phase], $duration)
-    $widths = @('70','1.2*','0.9*','80','53')
+    $widths = @('70','1.2*','0.9*','80','64')
     for ($i=0; $i -lt 5; $i++) {
         $col = New-Object Windows.Controls.ColumnDefinition; $col.Width = $widths[$i]
         $row.ColumnDefinitions.Add($col)
         $t = New-Object Windows.Controls.TextBlock
         $t.Text = $values[$i]; $t.TextTrimming = 'CharacterEllipsis'; $t.VerticalAlignment='Center'
-        $t.Foreground = Get-Brosse '#98A3AC'
-        if ($i -eq 1) { $t.FontWeight='SemiBold'; $t.Foreground=Get-Brosse '#E9EDF0' }
+        $t.Foreground = Get-Brosse '#Gris'
+        if ($i -eq 1) { $t.FontWeight='SemiBold'; $t.Foreground=Get-Brosse '#Texte' }
         if ($i -eq 3) { $t.Foreground=Get-Brosse $script:MiniColors[$job.phase] }
-        if ($i -in 0,4) { $t.FontFamily='Consolas'; $t.FontSize=12 }
+        if ($i -in 0,4) { $t.FontFamily='Cascadia Mono, Consolas'; $t.FontSize=12 }
         if ($i -eq 4) { $t.TextAlignment='Right' }
         [Windows.Controls.Grid]::SetColumn($t,$i); [void]$row.Children.Add($t)
     }
@@ -52,6 +43,7 @@ function Update-AgentsHub($e) {
     if ($Sync.ProjetCarte.dossier -ne $P.dossiers[0]) { $Sync.ProjetCarte = @{ dossier=$P.dossiers[0]; dir=(Get-DossierRelecture) } }
     Start-RelectureRepos
     Start-Renfort
+    if (-not $ModeTest) { Show-ConstatsFond }
     if (!$Win.IsVisible -or $Win.WindowState -eq 'Minimized') { return }
     $pct = @{ Cpu=$e.Cpu; Gpu=$e.GpuUtil; Ram=$null; Vram=$null }
     if ($e.Ram.Total) { $pct.Ram = 100*(1-$e.Ram.Libre/$e.Ram.Total) }
@@ -60,15 +52,8 @@ function Update-AgentsHub($e) {
     if ($fresh) {
         $script:MiniLast = $e
         foreach ($k in $pct.Keys) {
-            if ($null -eq $pct[$k]) { continue }
-            $v = @($script:MiniHist[$k]) + @($pct[$k])
-            if ($v.Count -gt 60) { $v = $v[-60..-1] }
-            $script:MiniHist[$k] = $v
-        }
-    }
-    if ($fresh) {
-        foreach ($k in $pct.Keys) {
-            $Ui["A$k"].Text = if ($null -ne $pct[$k]) { '{0:N0} %' -f $pct[$k] } else { '—' }
+            $script:Cadrans[$k].Ajouter($(if ($null -ne $pct[$k]) { [double]$pct[$k] } else { [double]::NaN }))
+            $Ui["A$k"].Text = if ($null -ne $pct[$k]) { '{0,3:N0} %' -f $pct[$k] } else { '—' }
         }
     }
     $rows = @($e.Mini | Where-Object { $_ })
@@ -105,17 +90,16 @@ function Update-AgentsHub($e) {
     $Ui.AWatchInfo.Text = if (-not $monitors.Count) { 'Choisis un dossier pour faire relire les changements enregistrés.' } elseif ($monitors.phase -contains 'deferred') { 'Veille suspendue. Les changements seront regroupés avant la prochaine relecture.' } elseif ($monitors.phase -contains 'indexing') { 'Inventaire des sources en cours…' } else { "$(($monitors | Measure-Object files -Sum).Sum) fichiers suivis  ·  Contrôle toutes les 30 s après chaque avis" }
     $Ui.AWatchOpen.Content = if ($monitors.Count) { 'Voir la veille' } else { 'Configurer la veille' }
     $info = @{
-        Cpu = "$($Machine.coeurs) cœurs  ·  $($Machine.logiques) threads"
+        Cpu = "$($Machine.coeurs) cœurs · $($Machine.logiques) threads"
         Ram = ('{0:N1} Go libres sur {1:N0}' -f ($e.Ram.Libre/1GB), ($e.Ram.Total/1GB))
-        Gpu = if ($null -ne $e.GpuTemp) { "$($e.GpuTemp) °C  ·  " + ($Machine.gpu.nom -replace '^NVIDIA GeForce ','') } else { $Machine.gpu.nom }
-        Vram = if ($null -ne $e.VramFree) { '{0:N0} Mio libres sur {1:N0} Gio' -f $e.VramFree, ($e.VramTotal/1024) }
+        Gpu = if ($null -ne $e.GpuTemp) { "$($e.GpuTemp) °C · " + ($Machine.gpu.nom -replace '^NVIDIA GeForce ','') } else { $Machine.gpu.nom }
+        Vram = if ($null -ne $e.VramFree) { '{0:N1} Go libres sur {1:N0}' -f ($e.VramFree/1024), ($e.VramTotal/1024) }
                else { '{0:N1} Go utilisés sur {1:N0}' -f ($e.VramUsed/1024), ($e.VramTotal/1024) }
     }
-    foreach ($k in $pct.Keys) {
-
-        $Ui["A${k}Info"].Text = if ($null -ne $pct[$k]) { $info[$k] } else { 'Mesure indisponible' }
-        if ($fresh -or $Ui["A${k}Line"].Points.Count -ne $script:MiniHist[$k].Count) { Set-CourbeAgents $k $pct[$k] }
-    }
+    foreach ($k in $pct.Keys) { $Ui["A${k}Info"].Text = if ($null -ne $pct[$k]) { $info[$k] } else { 'Mesure indisponible' } }
+    $plein = $script:Cadrans.Vram.AuSeuil
+    $Ui.AVramInfo.Foreground = Get-Brosse $(if ($plein) { '#Ambre' } else { '#Gris' })
+    if ($plein) { $Ui.AVramInfo.Text = 'Pleine · ' + $Ui.AVramInfo.Text }
     foreach ($n in 1,2) {
         $task = $running | Where-Object slot -eq $n | Select-Object -First 1
         $Ui["ASlot$n"].Text = if ($task) { $script:MiniNames[$task.role] } elseif ($ready) { 'Disponible' } else { 'Hors ligne' }

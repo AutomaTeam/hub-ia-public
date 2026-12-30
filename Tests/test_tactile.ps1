@@ -88,7 +88,13 @@ $c.Blocs = @{}
 # mesures natives comparees aux outils de Windows et de NVIDIA
 $N = [QwenUi.Natif]
 $tcp = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalAddress -in '127.0.0.1', '0.0.0.0' | Select-Object -First 6
-foreach ($x in $tcp) { Assert-Vrai ($N::EcouteurPort($x.LocalPort) -in @(Get-NetTCPConnection -State Listen -LocalPort $x.LocalPort).OwningProcess) "port $($x.LocalPort)" }
+$compares = 0
+foreach ($x in $tcp) {
+    $lu = $N::EcouteurPort($x.LocalPort); $qui = @(Get-NetTCPConnection -State Listen -LocalPort $x.LocalPort -ErrorAction SilentlyContinue).OwningProcess
+    if (-not $qui) { continue }   # programme fermé entre les deux lectures : rien à comparer
+    Assert-Vrai ($lu -in $qui) "port $($x.LocalPort)"; $compares++
+}
+Assert-Vrai ($compares -gt 0) 'au moins un port comparé'
 Assert-Vrai ($N::EcouteurPort(1) -eq 0) 'port libre'
 $os = Get-CimInstance Win32_OperatingSystem; $ram = $N::Ram()
 Assert-Vrai ([Math]::Abs($ram[1] - $os.TotalVisibleMemorySize * 1KB) -lt 1MB -and [Math]::Abs($ram[0] - $os.FreePhysicalMemory * 1KB) -lt 2GB) 'RAM'

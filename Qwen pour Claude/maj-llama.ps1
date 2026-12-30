@@ -38,7 +38,7 @@ $Options = @('--model', '--alias', '--host', '--port', '--jinja', '--flash-attn'
     '--parallel', '--batch-size', '--cache-ram', '--threads', '--ubatch-size', '--load-mode', '--reasoning', '--reasoning-budget',
     '--log-file', '--slot-save-path', '--fit', '--fit-target', '-ngl', '--n-cpu-moe', '--spec-type', '--spec-draft-n-max',
     '--spec-draft-n-ubatch', '-ctkd', '-ctvd', '--mmproj', '--no-mmproj-offload', '--reasoning-effort', '--ui-config-file',
-    '--moe-cache-mib', '--moe-cache-cpu-share')
+    '--moe-cache-mib', '--moe-cache-cpu-share', '--spec-ngram-mod-n-min', '--spec-ngram-mod-n-max', '--image-max-tokens')
 
 # programme en ligne de commande : sortie et erreurs en texte (en PowerShell 5, 2>&1 avec 'Stop' ferait de stderr une erreur)
 function Invoke-Natif([string]$exe, [string[]]$a) {

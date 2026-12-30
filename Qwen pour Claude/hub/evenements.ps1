@@ -3,7 +3,7 @@
 
 # ---------- evenements : notifications et arret automatique ----------
 $script:ArretVouluA = [datetime]::MinValue; $script:EtatPrec = ''; $script:ArreteDepuis = $null
-$script:TravailDebut = $null; $script:DernierOccupe = $null; $script:InactifDepuis = $null; $script:ResteArret = $null
+$script:TravailDebut = $null; $script:DernierOccupe = $null; $script:InactifDepuis = $null; $script:ResteArret = $null; $script:SauvVueA = Get-Date
 function Test-FilLaboVisible {
     return ($Win.IsVisible -and $Win.IsActive -and $Win.WindowState -ne 'Minimized' -and
         $Ui.LabWeb.IsVisible -and $script:VueLabo.Source.Fragment -eq '#/conv')
@@ -30,6 +30,7 @@ function Watch-FilLabo($fil) {
 }
 function Watch-Evenements($e) {
     Watch-FilLabo $e.FilLabo
+    $e.Cache = Read-CacheMoteur $e.EtatMoteur
     $llama = $e.Owner -and $e.OwnerName -eq 'llama-server'
     $pret = $llama -and $e.Props -and -not $e.Starting
     $etat = if ($pret) { 'pret' } elseif ($e.Starting -or $llama) { 'demarrage' } else { 'arrete' }
@@ -71,6 +72,8 @@ function Watch-Evenements($e) {
             $script:InactifDepuis = $null; $script:ResteArret = $null
         }
     } else { $script:InactifDepuis = $null; $script:ResteArret = $null }
+    if (-not $ModeTest) { Step-RechargeCarte $e $maintenant }
+    if (-not $ModeTest -and ($maintenant - $script:SauvVueA).TotalSeconds -ge 60) { $script:SauvVueA = $maintenant; Step-SauvegardeAuto $maintenant }
 }
 
 # arret sans passer par le hub : plantage (code de sortie anormal) -> relance si le hub l'avait lance (3 fois / 30 min)
@@ -102,6 +105,11 @@ function Watch-Plantage([datetime]$maintenant) {
 }
 
 # ---------- raccourcis clavier ----------
+function Search-Hub([switch]$Partout) {
+    if ($Partout) { Start-Session 'chercher'; return }
+    if (-not $Ui.ChatHost.IsVisible -and -not $Ui.LectureHost.IsVisible) { Show-FilChat; $Ui.ChatHost.UpdateLayout() }   # discussion tout juste créée : en place avant d'y mettre le curseur
+    Set-RechercheFil $true
+}
 $Win.Add_PreviewKeyDown({ param($s, $ev)
     if ($ev.Key -eq 'F5') { Update-Conversations -Force; $script:SigModeles = ''; Update-Modeles; if ($Ui.Page3.Visibility -eq 'Visible') { Update-Nettoyage }; $script:SigLabo = ''; Show-Toast 'Actualisé.'; $ev.Handled = $true; return }
     if ($ev.Key -eq 'Tab' -and [Windows.Input.Keyboard]::Modifiers -in 'Control','Control, Shift','Shift, Control') {
@@ -109,6 +117,8 @@ $Win.Add_PreviewKeyDown({ param($s, $ev)
         $ev.Handled = $true
         return
     }
+    # Ctrl+F cherche dans la discussion, Ctrl+Maj+F dans toutes
+    if ($ev.Key -eq 'F' -and [Windows.Input.Keyboard]::Modifiers -in 'Control, Shift','Shift, Control') { if (-not $ev.IsRepeat) { Search-Hub -Partout }; $ev.Handled = $true; return }
     if ([Windows.Input.Keyboard]::Modifiers -ne 'Control') { return }
     $fait = $true
     switch ([string]$ev.Key) {
@@ -119,7 +129,8 @@ $Win.Add_PreviewKeyDown({ param($s, $ev)
         { $_ -in 'D0','NumPad0' } { Show-FilChat }
         'N'       { if (!$ev.IsRepeat) { Start-Session 'new' } }
         'R'       { if ($script:NbConv -gt 0) { Start-Session 'continue' } }
-        'F'       { if ($Ui.ChatHost.IsVisible) { Set-RechercheFil $true } else { Start-Session 'chercher' } }
+        'F'       { Search-Hub }
+        'B'       { if (-not $ev.IsRepeat) { Switch-RailHub } }
         'D'       { if ($Ui.BtnDemarrer.IsEnabled) { Start-Serveur } }
         'W'       {
             if (!$ev.IsRepeat) {

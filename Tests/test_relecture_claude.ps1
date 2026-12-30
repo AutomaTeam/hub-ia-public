@@ -25,7 +25,9 @@ class Faux {
         if (!diff.Contains("ligne_ajoutee")) r += " DIFF";
         if (!t.Contains("RELECTEUR")) r += " CONSIGNE";
         Console.WriteLine("{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"x\"}");
-        Console.WriteLine("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"" + r + "\"}");
+        // une entorse aux options se voit dans le titre du constat
+        string c = "```json\\n{\\\"constats\\\":[{\\\"titre\\\":\\\"" + r + "\\\",\\\"gravite\\\":\\\"important\\\",\\\"fichier\\\":\\\"a.py\\\",\\\"ligne\\\":2,\\\"probleme\\\":\\\"p\\\",\\\"correction\\\":\\\"c\\\",\\\"sur\\\":true}]}\\n```";
+        Console.WriteLine("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"" + (mode == "illisible" ? "desole" : c) + "\"}");
         return 0;
     }
 }
@@ -44,7 +46,16 @@ class Faux {
         return @{ log = $log; code = $LASTEXITCODE; rapport = $(if (Test-Path $f) { [IO.File]::ReadAllText($f) } else { '' }) }
     }
     $r = Relire 'connecte'
-    if ($r.code -ne 0 -or $r.rapport -notmatch '(?m)^RAPPORT\s*$') { throw "Relecture : $($r.code) $($r.rapport) $($r.log)" }
+    $j = if (Test-Path "$dir\connecte.md.json") { [IO.File]::ReadAllText("$dir\connecte.md.json") | ConvertFrom-Json }
+    if ($r.code -ne 0 -or $j.source -ne 'claude' -or @($j.constats).Count -ne 1 -or $j.constats[0].titre -cne 'RAPPORT' -or $r.rapport -notmatch 'RAPPORT') { throw "Relecture : $($r.code) $($r.rapport) $($r.log)" }
+    # deja relu : rien n'est renvoye a Claude, et l'index comme la branche de l'utilisateur n'ont pas bouge
+    $r = Relire 'encore'
+    if ($r.code -ne 0 -or $r.rapport -or $r.log -notmatch 'HUB_RIEN_A_RELIRE') { throw "Deja relu : $($r.log)" }
+    if ((& git -C $projet rev-list --count HEAD) -ne '1' -or (& git -C $projet diff --cached --name-only)) { throw 'Depot de l utilisateur modifie' }
+    [IO.File]::WriteAllText((Join-Path $projet 'a.py'), "a = 1`nligne_ajoutee = 3`n")
+    # reponse illisible : une erreur, jamais « aucun probleme », et le changement reste a relire
+    $r = Relire 'illisible'
+    if ($r.code -ne 1 -or $r.rapport) { throw "Reponse illisible acceptee : $($r.rapport)" }
     if (-not @(Get-ChildItem (Join-Path $dir '.claude-qwen\relectures') -Filter '*-claude.md').Count) { throw 'Copie du rapport absente' }
     foreach ($m in 'absent', 'expire') {
         $r = Relire $m
@@ -52,12 +63,9 @@ class Faux {
     }
 
     # --- cache : une conversation d'essai part avant une vraie, même plus récente
-    $e = $null
-    $ast = [Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$e)
+    . (Join-Path $PSScriptRoot 'fonctions-qwen.ps1')
     foreach ($n in 'Test-ConversationEssai', 'Limit-CacheConversations') {
-        $def = $ast.Find({ param($x) $x -is [Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $n }, $true)
-        if (-not $def) { throw "$n introuvable" }
-        . ([scriptblock]::Create($def.Extent.Text))
+        . ([scriptblock]::Create((Get-FonctionQwen $n)))
     }
     $QwenConfigDir = Join-Path $dir 'config'; $KvDir = Join-Path $QwenConfigDir 'cache-conversations'
     [void][IO.Directory]::CreateDirectory($KvDir)

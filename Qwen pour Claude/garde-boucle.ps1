@@ -9,7 +9,8 @@
 #      -> refusee (tant que Qwen ne change pas d'approche ou ne modifie pas un fichier) ;
 #   B. une commande qui revient 7 fois dans les 12 dernieres, meme avec des modifications entre elles
 #      (boucle "je corrige, je teste, ca rate") -> refusee UNE fois, avec un rappel de soupconner le test ;
-#   C. une commande qui arrete des programmes par NOM (taskkill /IM, Stop-Process -Name, pkill...) -> refusee.
+#   C. une commande qui arrete des programmes par NOM (taskkill /IM, Stop-Process -Name, pkill...) -> refusee ;
+#   D. une ecriture dans le programme du Hub ou ses reglages -> refusee (garde-fichiers.ps1).
 # "Presque identique" : memes mots a 70 % au moins (Jaccard), une fois retire le "cd <dossier> &&" du debut.
 # Chaque refus est ajoute a garde-boucle.log (a cote de ce script) et commence par [garde-boucle] : la fenetre
 # de chat du hub le repere pour l'afficher.
@@ -94,6 +95,9 @@ function Test-GardeBoucle($etat, [string]$outil, $entree) {
 
 function New-GardeEtat { return @{ hist = (New-Object Collections.ArrayList); dernierB = -1000; n = 0 } }
 
+$GardeFichiersScript = Join-Path $PSScriptRoot 'garde-fichiers.ps1'
+if (Test-Path -LiteralPath $GardeFichiersScript) { . $GardeFichiersScript }
+
 if ($Bibliotheque) { return }
 
 # ------------------------------------------------------------------ hook
@@ -117,11 +121,16 @@ try {
         Get-ChildItem $dir -Filter *.json -ErrorAction SilentlyContinue |
             Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-2) } | Remove-Item -Force -ErrorAction SilentlyContinue
     }
-    $refus = Test-GardeBoucle $etat ([string]$evt.tool_name) $evt.tool_input
+    $refus = $null
+    if (Get-Command Test-GardeFichiers -ErrorAction SilentlyContinue) {
+        $config = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.claude-qwen' }
+        try { $refus = Test-GardeFichiers ([string]$evt.tool_name) $evt.tool_input ([string]$evt.cwd) (Split-Path $PSScriptRoot -Parent) $config ($env:HUB_DEVELOPPEUR -eq '1') } catch { }
+    }
+    if (-not $refus) { $refus = Test-GardeBoucle $etat ([string]$evt.tool_name) $evt.tool_input }
     [IO.File]::WriteAllText($fichier, ($etat | ConvertTo-Json -Depth 5 -Compress))
     if ($refus) {
         $log = Join-Path $PSScriptRoot 'garde-boucle.log'
-        $cmd = ([string]$evt.tool_input.command) -replace '\s+', ' '
+        $cmd = ([string]$(if ($evt.tool_input.command) { $evt.tool_input.command } else { $evt.tool_input.file_path })) -replace '\s+', ' '
         if ($cmd.Length -gt 160) { $cmd = $cmd.Substring(0, 160) + '...' }
         Add-Content -Path $log -Encoding UTF8 -Value ("{0}  {1}  {2}  {3}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $session.Substring(0, [Math]::Min(8, $session.Length)), $refus.Substring(15, 40), $cmd)
         $sortie = @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'deny'; permissionDecisionReason = $refus } } | ConvertTo-Json -Depth 4 -Compress

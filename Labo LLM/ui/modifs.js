@@ -4,6 +4,23 @@
 const MODIFS_COULEUR = {Nouveau:"add", "Supprimé":"del", "Modifié":"mod"};
 const modifsCompte = f => (f.plus ? `<i class="add">+${f.plus}</i>` : "") + (f.moins ? `<i class="del">−${f.moins}</i>` : "");
 
+// lignes d’un fichier : numéro, signe, texte ; mêmes couleurs dans le panneau et dans une demande d’accord
+const modifsLignes = lignes => lignes.map(([g, a, b, debut, milieu, fin]) =>
+  `<div class="${{"+":"plus", "-":"moins", "@":"saut"}[g] || ""}"><i>${g === "-" ? a : b}</i><u>${g === "@" ? "" : g}</u><span>${esc(debut)}${milieu ? `<mark>${esc(milieu)}</mark>` : ""}${esc(fin)}</span></div>`).join("");
+
+// demande d’accord : ce que Qwen veut changer, avant d’autoriser. Jusqu’à 30 lignes, tout ; au-delà, les 24 premières et un bouton
+function modifsApercu(it) {
+  const p = it.apercu;
+  if (!p) return "";
+  if (p.attente) return `<p class="mf-note">Préparation de l’aperçu…</p>`;
+  const long = p.lignes.length > 30, corps = l => `<div class="mf-body mf-diff" tabindex="0" aria-label="Changements proposés">${modifsLignes(l)}</div>`;
+  const compte = [p.nouveau && "<i>Nouveau fichier</i>", modifsCompte(p)].filter(Boolean).join(" ");
+  const coupe = p.total > p.lignes.length ? `<p class="mf-note mod">Seules les ${F.n(p.lignes.length, 0)} premières lignes sur ${F.n(p.total, 0)} sont envoyées ici. Tout est visible sur le PC.</p>` : "";
+  const tout = titre => `<details class="mf-tout"><summary>${titre}</summary>${corps(p.lignes)}${coupe}</details>`;
+  return `<div class="mf-apercu">${compte ? `<div class="mf-compte">${compte}</div>` : ""}${p.message ? `<p class="mf-note">${esc(p.message)}</p>` : ""}${
+    !p.lignes.length ? "" : it.answered ? tout("Revoir les changements") : long ? corps(p.lignes.slice(0, 24)) + tout(`Afficher les ${F.n(p.lignes.length, 0)} lignes`) : corps(p.lignes)}</div>`;
+}
+
 // carte sous la réponse de Qwen
 function modifsCard(it) {
   if (it.refus) return `<div class="conv-note">Les modifications de fichiers ne seront pas affichées pour ce dossier : ${esc(it.refus)}</div>`;
@@ -157,8 +174,7 @@ function modifsPanel(layout, etat) {
         lignes = t.slice(0, max).map((l, i) => [" ", i + 1, i + 1, l, "", ""]);
         if (t.length > max) note(`Seules les ${F.n(max, 0)} premières lignes sont affichées.`);
       }
-      body.innerHTML = lignes.map(([g, a, b, debut, milieu, fin]) =>
-        `<div class="${{"+":"plus", "-":"moins", "@":"saut"}[g] || ""}"><i>${g === "-" ? a : b}</i><u>${g === "@" ? "" : g}</u><span>${esc(debut)}${milieu ? `<mark>${esc(milieu)}</mark>` : ""}${esc(fin)}</span></div>`).join("");
+      body.innerHTML = modifsLignes(lignes);
     }
   }
   async function undo(bouton) {

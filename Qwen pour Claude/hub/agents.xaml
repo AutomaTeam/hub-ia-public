@@ -1,13 +1,13 @@
 ﻿    <ScrollViewer Grid.Row="2" x:Name="Page6" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <ScrollViewer.Resources>
         <Style x:Key="AHint" TargetType="TextBlock">
-          <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#98A3AC"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+          <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#Gris"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
         <Style x:Key="ALigne" TargetType="Border">
-          <Setter Property="BorderBrush" Value="#20252A"/><Setter Property="BorderThickness" Value="0,1,0,0"/><Setter Property="Padding" Value="0,13"/>
+          <Setter Property="BorderBrush" Value="#Relief"/><Setter Property="BorderThickness" Value="0,1,0,0"/><Setter Property="Padding" Value="0,13"/>
         </Style>
         <Style x:Key="APad" TargetType="TextBox" BasedOn="{StaticResource HubField}">
-          <Setter Property="BorderBrush" Value="#262C31"/><Setter Property="Padding" Value="12,9"/>
+          <Setter Property="BorderBrush" Value="#Trait"/><Setter Property="Padding" Value="12,9"/>
         </Style>
       </ScrollViewer.Resources>
       <StackPanel Margin="0,0,0,6">
@@ -21,40 +21,24 @@
         <Border Style="{StaticResource Card}">
           <UniformGrid Columns="4">
             <StackPanel Margin="0,0,14,0">
-              <DockPanel><TextBlock x:Name="ACpu" DockPanel.Dock="Right" FontWeight="SemiBold" Text="—"/><TextBlock Text="CPU" Style="{StaticResource AHint}"/></DockPanel>
-              <Viewbox Height="26" Stretch="Fill" Margin="0,8" ToolTip="60 derniers relevés">
-                <Canvas Width="220" Height="32" ClipToBounds="True">
-                  <Polygon x:Name="ACpuArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="ACpuLine" Stroke="#6FD6BB" StrokeThickness="1.5" StrokeLineJoin="Round"/>
-                </Canvas>
-              </Viewbox>
-              <TextBlock x:Name="ACpuInfo" Style="{StaticResource AHint}" FontSize="11" Text="Mesure en attente"/>
+              <DockPanel><TextBlock x:Name="ACpu" DockPanel.Dock="Right" Style="{StaticResource Chiffre}" FontSize="16" Text="—"/><TextBlock Text="CPU" Style="{StaticResource AHint}"/></DockPanel>
+              <Border x:Name="ACpuZone" Margin="0,8"/>
+              <TextBlock x:Name="ACpuInfo" Style="{StaticResource Mesure}" FontSize="11" Text="Mesure en attente"/>
             </StackPanel>
             <StackPanel Margin="14,0,14,0">
-              <DockPanel><TextBlock x:Name="ARam" DockPanel.Dock="Right" FontWeight="SemiBold" Text="—"/><TextBlock Text="RAM" Style="{StaticResource AHint}"/></DockPanel>
-              <Viewbox Height="26" Stretch="Fill" Margin="0,8" ToolTip="60 derniers relevés">
-                <Canvas Width="220" Height="32" ClipToBounds="True">
-                  <Polygon x:Name="ARamArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="ARamLine" Stroke="#6FD6BB" StrokeThickness="1.5" StrokeLineJoin="Round"/>
-                </Canvas>
-              </Viewbox>
-              <TextBlock x:Name="ARamInfo" Style="{StaticResource AHint}" FontSize="11" Text="Mesure en attente"/>
+              <DockPanel><TextBlock x:Name="ARam" DockPanel.Dock="Right" Style="{StaticResource Chiffre}" FontSize="16" Text="—"/><TextBlock Text="RAM" Style="{StaticResource AHint}"/></DockPanel>
+              <Border x:Name="ARamZone" Margin="0,8"/>
+              <TextBlock x:Name="ARamInfo" Style="{StaticResource Mesure}" FontSize="11" Text="Mesure en attente"/>
             </StackPanel>
             <StackPanel Margin="14,0,14,0">
-              <DockPanel><TextBlock x:Name="AGpu" DockPanel.Dock="Right" FontWeight="SemiBold" Text="—"/><TextBlock Text="GPU" Style="{StaticResource AHint}"/></DockPanel>
-              <Viewbox Height="26" Stretch="Fill" Margin="0,8" ToolTip="60 derniers relevés">
-                <Canvas Width="220" Height="32" ClipToBounds="True">
-                  <Polygon x:Name="AGpuArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="AGpuLine" Stroke="#6FD6BB" StrokeThickness="1.5" StrokeLineJoin="Round"/>
-                </Canvas>
-              </Viewbox>
-              <TextBlock x:Name="AGpuInfo" Style="{StaticResource AHint}" FontSize="11" Text="Mesure en attente"/>
+              <DockPanel><TextBlock x:Name="AGpu" DockPanel.Dock="Right" Style="{StaticResource Chiffre}" FontSize="16" Text="—"/><TextBlock Text="GPU" Style="{StaticResource AHint}"/></DockPanel>
+              <Border x:Name="AGpuZone" Margin="0,8"/>
+              <TextBlock x:Name="AGpuInfo" Style="{StaticResource Mesure}" FontSize="11" Text="Mesure en attente"/>
             </StackPanel>
             <StackPanel Margin="14,0,0,0">
-              <DockPanel><TextBlock x:Name="AVram" DockPanel.Dock="Right" FontWeight="SemiBold" Text="—"/><TextBlock Text="VRAM" Style="{StaticResource AHint}"/></DockPanel>
-              <Viewbox Height="26" Stretch="Fill" Margin="0,8" ToolTip="60 derniers relevés">
-                <Canvas Width="220" Height="32" ClipToBounds="True">
-                  <Polygon x:Name="AVramArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="AVramLine" Stroke="#6FD6BB" StrokeThickness="1.5" StrokeLineJoin="Round"/>
-                </Canvas>
-              </Viewbox>
-              <TextBlock x:Name="AVramInfo" Style="{StaticResource AHint}" FontSize="11" Text="Mesure en attente"/>
+              <DockPanel><TextBlock x:Name="AVram" DockPanel.Dock="Right" Style="{StaticResource Chiffre}" FontSize="16" Text="—"/><TextBlock Text="VRAM" Style="{StaticResource AHint}"/></DockPanel>
+              <Border x:Name="AVramZone" Margin="0,8"/>
+              <TextBlock x:Name="AVramInfo" Style="{StaticResource Mesure}" FontSize="11" Text="Mesure en attente"/>
             </StackPanel>
           </UniformGrid>
         </Border>
@@ -66,7 +50,7 @@
               </StackPanel>
               <StackPanel>
                 <TextBlock Text="Agent de fond" FontSize="16" FontWeight="SemiBold"/>
-                <TextBlock x:Name="ARenfortStatus" Foreground="#C6CED4" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="ARenfortStatus" Foreground="#Doux" Margin="0,4,0,0" TextWrapping="Wrap"/>
                 <TextBlock x:Name="ARenfortInfo" Style="{StaticResource AHint}" Margin="0,3,0,0" TextWrapping="Wrap" />
               </StackPanel>
             </DockPanel>
@@ -74,7 +58,7 @@
               <Button x:Name="ARenfortSend" Style="{StaticResource Btn}" Content="Confier" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"/>
               <Grid>
                 <TextBox x:Name="ARenfortText" Style="{StaticResource APad}" MaxLength="6000" AutomationProperties.Name="Mission à confier" ToolTip="Mission à confier sur le projet actif. Entrée pour envoyer."/>
-                <TextBlock Text="Confier une mission : cherche pourquoi la sauvegarde échoue…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="#98A3AC" TextTrimming="CharacterEllipsis">
+                <TextBlock Text="Confier une mission : cherche pourquoi la sauvegarde échoue…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="#Gris" TextTrimming="CharacterEllipsis">
                   <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
                     <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=ARenfortText}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                 </TextBlock>
@@ -182,7 +166,7 @@
                   <Button x:Name="AObsPrev" Style="{StaticResource BtnNu}" Content="‹" ToolTip="Version plus récente"/>
                   <TextBlock x:Name="AObsCount" Style="{StaticResource AHint}" Margin="6,0" VerticalAlignment="Center"/>
                   <Button x:Name="AObsNext" Style="{StaticResource BtnNu}" Content="›" ToolTip="Version plus ancienne"/>
-                  <Button x:Name="AObsRestore" Style="{StaticResource Btn}" Content="Restaurer l’original" Foreground="#E0B15A" Margin="6,0,4,0" IsEnabled="False"/>
+                  <Button x:Name="AObsRestore" Style="{StaticResource Btn}" Content="Restaurer l’original" Foreground="#Ambre" Margin="6,0,4,0" IsEnabled="False"/>
                 </StackPanel>
                 <TextBlock x:Name="AObsTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
               </DockPanel>
@@ -208,12 +192,12 @@
             </DockPanel>
             <TextBlock x:Name="ANext" Style="{StaticResource AHint}" Margin="0,3,0,12" TextWrapping="Wrap"/>
             <UniformGrid Columns="2" Margin="0,0,0,8">
-              <DockPanel Margin="0,0,14,0"><TextBlock x:Name="ASlotTime1" DockPanel.Dock="Right" Style="{StaticResource AHint}"/><StackPanel><TextBlock x:Name="ASlot1" Text="Disponible" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ASlotInfo1" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel></DockPanel>
-              <DockPanel Margin="14,0,0,0"><TextBlock x:Name="ASlotTime2" DockPanel.Dock="Right" Style="{StaticResource AHint}"/><StackPanel><TextBlock x:Name="ASlot2" Text="Disponible" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ASlotInfo2" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel></DockPanel>
+              <DockPanel Margin="0,0,14,0"><TextBlock x:Name="ASlotTime1" DockPanel.Dock="Right" Style="{StaticResource Mesure}"/><StackPanel><TextBlock x:Name="ASlot1" Text="Disponible" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ASlotInfo1" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel></DockPanel>
+              <DockPanel Margin="14,0,0,0"><TextBlock x:Name="ASlotTime2" DockPanel.Dock="Right" Style="{StaticResource Mesure}"/><StackPanel><TextBlock x:Name="ASlot2" Text="Disponible" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ASlotInfo2" Style="{StaticResource AHint}" Margin="0,2,0,0"/></StackPanel></DockPanel>
             </UniformGrid>
-            <Border x:Name="AColumns" Margin="0,6,5,4" BorderBrush="#262C31" BorderThickness="0,0,0,1" Padding="0,0,0,8">
+            <Border x:Name="AColumns" Margin="0,6,5,4" BorderBrush="#Trait" BorderThickness="0,0,0,1" Padding="0,0,0,8">
               <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="53"/></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
                 <TextBlock Text="Heure" Style="{StaticResource AHint}"/><TextBlock Grid.Column="1" Text="Rôle" Style="{StaticResource AHint}"/>
                 <TextBlock Grid.Column="2" Text="Source" Style="{StaticResource AHint}"/><TextBlock Grid.Column="3" Text="État" Style="{StaticResource AHint}"/>
                 <TextBlock Grid.Column="4" Text="Durée" Style="{StaticResource AHint}" TextAlignment="Right"/>
@@ -228,17 +212,17 @@
             <TextBlock x:Name="APerfPriority" Style="{StaticResource AHint}" Margin="0,0,0,12"/>
             <UniformGrid Columns="3">
               <StackPanel Margin="0,0,16,0" ToolTip="Dernière réponse terminée d’au moins 32 jetons, comparée à la médiane des réponses de contexte proche.">
-                <TextBlock Text="Débit" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfSpeed" Text="—" FontSize="20" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="APerfMedian" Style="{StaticResource AHint}" Text="Étalonnage"/>
+                <TextBlock Text="Débit" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfSpeed" Text="—" Style="{StaticResource Chiffre}" FontSize="20" HorizontalAlignment="Left" Margin="0,3"/><TextBlock x:Name="APerfMedian" Style="{StaticResource AHint}" Text="Étalonnage"/>
               </StackPanel>
               <StackPanel Margin="0,0,16,0" ToolTip="Taille des fichiers et symboles indexés. Limite de 12 Mo.">
-                <TextBlock Text="Index en RAM" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfRam" Text="—" FontSize="20" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="APerfTerms" Style="{StaticResource AHint}"/>
+                <TextBlock Text="Index en RAM" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfRam" Text="—" Style="{StaticResource Chiffre}" FontSize="20" HorizontalAlignment="Left" Margin="0,3"/><TextBlock x:Name="APerfTerms" Style="{StaticResource AHint}"/>
               </StackPanel>
               <StackPanel ToolTip="Les contrôles de fond attendent 2 minutes de plus si le débit chute de plus de 25 % sous la référence.">
-                <TextBlock Text="Agents CPU" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfJobs" Text="0 / 2" FontSize="20" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="APerfQueue" Style="{StaticResource AHint}"/>
+                <TextBlock Text="Agents CPU" Style="{StaticResource AHint}"/><TextBlock x:Name="APerfJobs" Text="0 / 2" Style="{StaticResource Chiffre}" FontSize="20" HorizontalAlignment="Left" Margin="0,3"/><TextBlock x:Name="APerfQueue" Style="{StaticResource AHint}"/>
               </StackPanel>
             </UniformGrid>
             <Viewbox Height="42" Stretch="Fill" Margin="0,14,0,0" ToolTip="Débit des dix dernières réponses comparables, en jetons par seconde">
-              <Canvas Width="184" Height="42" ClipToBounds="True"><Polygon x:Name="APerfArea" Fill="#6FD6BB" Opacity="0.08"/><Polyline x:Name="APerfTrend" Stroke="#6FD6BB" StrokeThickness="0.9" StrokeLineJoin="Round"/></Canvas>
+              <Canvas Width="184" Height="42" ClipToBounds="True"><Polygon x:Name="APerfArea" Fill="#Menthe" Opacity="0.08"/><Polyline x:Name="APerfTrend" Stroke="#Menthe" StrokeThickness="0.9" StrokeLineJoin="Round"/></Canvas>
             </Viewbox>
           </StackPanel>
         </Expander>

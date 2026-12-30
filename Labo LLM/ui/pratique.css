@@ -3,21 +3,21 @@
 .pr-card header,.pr-details button { display:flex; align-items:center; justify-content:space-between; gap:12px }
 .pr-card header a { display:block; font-size:15px; color:var(--text); font-weight:650; overflow-wrap:anywhere; margin-bottom:5px }
 .pr-card strong { color:var(--accent2); white-space:nowrap; font-size:22px; font-variant-numeric:tabular-nums }
-.pr-card small { font-size:12px; font-weight:500; color:#98A3AC }
+.pr-card small { font-size:12px; font-weight:500; color:var(--c-gris) }
 .pr-tiles { margin-top:16px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
-.pr-tiles .pr-tile { display:grid; align-content:start; text-align:left; justify-content:stretch; padding:12px; white-space:normal; gap:5px; background:var(--panel2); border:1px solid var(--line2); border-radius:12px; --tone:#C6CED4 }
-.pr-tiles .pr-tile:nth-child(2) { --tone:#6FD6BB }
-.pr-tiles .pr-tile:nth-child(3) { --tone:#E0B15A }
+.pr-tiles .pr-tile { display:grid; align-content:start; text-align:left; justify-content:stretch; padding:12px; white-space:normal; gap:5px; background:var(--panel2); border:1px solid var(--line2); border-radius:12px; --tone:var(--c-doux) }
+.pr-tiles .pr-tile:nth-child(2) { --tone:var(--c-menthe) }
+.pr-tiles .pr-tile:nth-child(3) { --tone:var(--c-ambre) }
 .pr-tile>span:first-child { color:var(--tone); font-weight:600 }
 .pr-tile b { font-size:20px; font-variant-numeric:tabular-nums }
 .pr-tile[aria-expanded=true], .pr-tile:enabled:hover { border-color:var(--tone) }
-.pr-track { height:4px; background:#101316; border-radius:3px; margin:4px 0 }
+.pr-track { height:4px; background:var(--c-creux); border-radius:3px; margin:4px 0 }
 .pr-track i { display:block; background:var(--tone); height:100%; border-radius:3px }
 .pr-details { padding-top:10px }
 .pr-details button { width:100%; border:0; border-top:1px solid var(--line2); border-radius:0; padding:12px 4px; white-space:normal; text-align:left; background:transparent }
 .pr-details button:hover { background:var(--panel2) }
 .pr-details span { flex:1 }
-.pr-details b { font-size:12px; color:#E9EDF0 }
+.pr-details b { font-size:12px; color:var(--c-texte) }
 @media(max-width:500px){
   .pr-grid .pr-card { padding:12px }
   .pr-card header { flex-wrap:wrap; gap:5px }
@@ -28,13 +28,13 @@
   .pr-tile small { font-size:11px }
 }
 
-.pr-protocol { color:#C6CED4; font-size:12px; overflow-wrap:anywhere; margin:4px 0 }
-.pr-step { display:grid; gap:4px; background:#101316; border-left:3px solid var(--accent2); color:var(--accent2); padding:10px 12px; border-radius:8px; margin:8px 0 }
+.pr-protocol { color:var(--c-doux); font-size:12px; overflow-wrap:anywhere; margin:4px 0 }
+.pr-step { display:grid; gap:4px; background:var(--c-creux); border-left:3px solid var(--accent2); color:var(--accent2); padding:10px 12px; border-radius:8px; margin:8px 0 }
 .pr-step.pr-error { border-color:var(--warn); color:var(--warn) }
-.pr-step code { white-space:pre-wrap; font:12px/1.5 var(--mono); color:#E9EDF0; overflow-wrap:anywhere }
-.pr-step span { color:#98A3AC; margin-top:3px; font-size:12px }
+.pr-step code { white-space:pre-wrap; font:12px/1.5 var(--mono); color:var(--c-texte); overflow-wrap:anywhere }
+.pr-step span { color:var(--c-gris); margin-top:3px; font-size:12px }
 .pr-response { margin-top:10px; white-space:pre-wrap; overflow-wrap:anywhere }
-.pr-response b { padding-left:6px; color:#E9EDF0 }
+.pr-response b { padding-left:6px; color:var(--c-texte) }
 .modal #modal-heading[tabindex="-1"]:focus { outline:none }
 
 /* Godot reste indépendant du profil Outils, MCP et Python. */

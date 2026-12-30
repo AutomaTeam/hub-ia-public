@@ -5,17 +5,17 @@
 .find-button .symbol { width: 18px; height: 18px }
 #finder { width: min(590px, 94vw); max-width: 100%; padding: 0; overflow: hidden; margin: 10vh auto auto;
   background: var(--bg2); border: 1px solid var(--line2); border-radius: 19px; color: var(--text);
-  box-shadow: 0 20px 70px #101316ab }
+  box-shadow: 0 20px 70px rgba(var(--c-creux-rgb),.67) }
 #finder[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; max-height: min(680px,78dvh) }
-#finder::backdrop { background: #101316ac; backdrop-filter: blur(7px) }
+#finder::backdrop { background: rgba(var(--c-creux-rgb),.675); backdrop-filter: blur(7px) }
 .finder-field { display: flex; align-items: center; gap: 11px; padding: 9px 14px; border-bottom: 1px solid var(--line) }
 .finder-field input { border: 0; flex: 1; min-width: 0; font-size: 17px; padding: 10px 0; box-shadow: none }
 .finder-field button { padding: 5px; background: transparent; border: 0; color: var(--muted) }
 #choices { overflow-y: auto; overscroll-behavior: contain; padding: 6px }
 #choices button { width: 100%; text-align: left; gap: 14px; justify-content: flex-start; border: 1px solid transparent;
   white-space: normal; padding: 10px 13px; background: transparent; border-radius: 12px }
-#choices button[aria-selected=true] { border-color: #3A4249; background: #262C31 }
-#choices button:hover { background: #262C31 }
+#choices button[aria-selected=true] { border-color: var(--c-bord); background: var(--c-trait) }
+#choices button:hover { background: var(--c-trait) }
 #choices button .symbol { color: var(--accent) }
 #choices button .symbol:last-child { height: 16px; margin-left: auto }
 #choices strong, #choices small { display: block; overflow-wrap: anywhere }
@@ -25,8 +25,8 @@
 #more .find-button { background: var(--panel2); margin: 12px 0 0; width: 100%; border-radius: 10px; font-size: 15px }
 #more .find-button kbd { display: none }
 #offline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
-  color: #E0B15A; background: #272117; border-bottom: 1px solid #4A3F28; font-weight: 500; font-size: 13px }
-#offline button { color: inherit; background: transparent; border-color: #4A3F28; padding: 4px 10px }
+  color: var(--c-ambre); background: var(--c-ambre-fond); border-bottom: 1px solid var(--c-ambre-bord); font-weight: 500; font-size: 13px }
+#offline button { color: inherit; background: transparent; border-color: var(--c-ambre-bord); padding: 4px 10px }
 #offline[hidden] { display: none }
 .embedded #offline { left: 220px }
 .retry-page { max-width: 420px; margin: 12vh auto 0; padding: 24px; text-align: center }
@@ -35,12 +35,12 @@
 .home-actions { display: flex; gap: 6px; align-items: center }
 .home-actions button { padding: 8px; background: transparent; border: 0; color: var(--muted); display: none }
 .home-actions a { white-space: nowrap }
-.home-actions .live-link.off { background: #E0B15A15; color: #E0B15A }
+.home-actions .live-link.off { background: rgba(var(--c-ambre-rgb),.082); color: var(--c-ambre) }
 .server-line { display: flex; gap: 9px; align-items: center; margin: 18px 0 10px; min-width: 0 }
 .server-line .machine { flex: 1; margin: 0; font-size: 13px; line-height: 1.4 }
 .time-window { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px }
 .time-window button { font-size: 12px; min-height: 30px; padding: 4px 8px; border: 0; background: transparent; color: var(--muted); border-radius: 7px }
-.time-window button[aria-pressed=true] { background: #3A4249; color: #E9EDF0 }
+.time-window button[aria-pressed=true] { background: var(--c-bord); color: var(--c-texte) }
 .home-live h2, .home-activity h2 { margin: 0 }
 .home-live > .row, .home-activity > .row { margin-bottom: 12px }
 .home-live .chart { min-height: 144px }
@@ -85,7 +85,7 @@ a.tile:hover { border-color: var(--accent) }
   .typing .finder-foot { display: none }
 }
 /* Comparaison sur des mesures communes, tableau détaillé défilable. */
-.common-summary { margin-top: 16px; border: 1px solid #3A4249; padding: 18px; border-radius: var(--radius); background: linear-gradient(110deg,#262C31,#16191C) }
+.common-summary { margin-top: 16px; border: 1px solid var(--c-bord); padding: 18px; border-radius: var(--radius); background: linear-gradient(110deg,var(--c-trait),var(--c-carte)) }
 .common-summary > strong { font-size: 17px }
 .common-summary > div { margin-top: 6px }
 .common-scores a { display: grid; grid-template-columns: minmax(0,1fr) minmax(130px,1fr); align-items: center; gap: 12px; color: var(--text); font-weight: 550; padding-top: 11px }

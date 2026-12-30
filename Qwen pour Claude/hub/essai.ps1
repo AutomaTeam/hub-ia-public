@@ -5,9 +5,6 @@
 $script:EssaiEtape = 0
 function Show-HubEssai {
     New-Item -ItemType Directory -Force $Test | Out-Null
-    $Tray.Visible = $false
-    $Win.Title = 'HUB IA (essai)'
-    $Win.WindowStartupLocation = 'Manual'; $Win.Left = -4000; $Win.Top = 40; $Win.ShowActivated = $false; $Win.ShowInTaskbar = $false
     $Win.Show()
 }
 function Save-ImageElement($el, [string]$fichier) {
@@ -16,7 +13,7 @@ function Save-ImageElement($el, [string]$fichier) {
     if ($w -lt 2 -or $h -lt 2) { return }
     $rtb = New-Object Windows.Media.Imaging.RenderTargetBitmap($w, $h, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
     $fond = New-Object Windows.Media.DrawingVisual
-    $dc = $fond.RenderOpen(); $dc.DrawRectangle((Get-Brosse '#0F1214'), $null, (New-Object Windows.Rect(0, 0, $w, $h))); $dc.Close()
+    $dc = $fond.RenderOpen(); $dc.DrawRectangle((Get-Brosse '#Fond'), $null, (New-Object Windows.Rect(0, 0, $w, $h))); $dc.Close()
     $rtb.Render($fond); $rtb.Render($el)
     $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
     $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($rtb))
@@ -33,6 +30,7 @@ function Save-ImagePage([string]$cle, [string]$fichier) {
 function Step-Test {
     $script:EssaiEtape++
     try {
+        Complete-Apres
         if ($script:EssaiEtape -eq 3 -and $TestScript) { . $TestScript }
         if ($script:EssaiEtape -eq 6) {
             Set-FonctionsEssai $true

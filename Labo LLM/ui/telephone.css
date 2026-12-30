@@ -1,0 +1,47 @@
+/* Au doigt : chaque commande fait au moins 44 points. Chargé en dernier. */
+.r-plus { display: none }
+@media (max-width:760px), (pointer:coarse) and (max-height:520px) {
+  .workspace :is(button, .btn, select, input:not([type=checkbox], [type=radio]), summary),
+  .workspace .ws-list-filter .ws-search input, summary { min-height: 44px }
+  .workspace :is(button, .btn) { min-width: 44px }
+  summary { display: flex; align-items: center }
+  :is(.conv-outil, .conv-reflex) > summary { display: block; line-height: 44px }
+  label.chk, .workspace .ws-tools label { min-height: 44px }
+  :is(.ws-progress, .ws-box > header) a, .workspace .ws-foot, .ws-conv-row .ws-plan { display: inline-flex; align-items: center; min-height: 44px }
+  .cv-actions.groupe .cv-actions-tete { min-height: 44px }
+  #pg .home-actions .live-link, #activity-link { display: inline-flex; align-items: center; min-height: 44px }
+  #pg .time-window button, #p-temp { min-height: 44px }
+
+  /* Résultats : nom et score, vitesse, taille ; le reste à la demande */
+  #r-lb tr:not(.ouvert) .r-sec { display: none }
+  #r-lb tr:not(.ouvert) td:nth-child(4) { grid-row: 3 }
+  #r-lb tr:not(.ouvert) .r-tg { grid-row: 3; grid-column: 4; padding-right: 0 }
+  #r-lb .r-plus { display: block; grid-column: 1 / -1; min-width: 0 !important }
+  #r-lb .r-plus button { width: 100%; gap: 6px; color: var(--c-doux); font-size: 13px }
+  #r-lb .r-plus .symbol { width: 15px; height: 15px }
+  #r-lb .r-plus [aria-expanded=true] .symbol { transform: rotate(180deg) }
+  #r-lb tr { padding: 6px 14px 0 4px; gap: 2px 0; grid-template-columns: 44px 21px minmax(0,calc(50% - 65px)) minmax(0,1fr) }
+  /* toute la case de gauche coche le modèle */
+  #r-lb td:first-child { display: grid; place-items: center; min-height: 44px }
+  #r-lb :is(td:nth-child(5), td[data-label], .r-plus) { margin-left: 10px }
+  #r-lb td[data-label]:nth-child(n+6):nth-child(even), #r-lb tr:not(.ouvert) .r-tg { margin-left: 0 }
+  #r-hist button { min-width: 44px }
+  #r-tout { width: 100% }
+}
+
+/* Accord demandé pendant qu’on est sur une autre page */
+#mission { position: fixed; z-index: 60; left: max(10px, var(--left)); right: max(10px, var(--right)); bottom: calc(72px + var(--bottom)); max-width: 460px; margin-inline: auto;
+  display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px; border: 1px solid var(--c-ambre-bord); border-radius: 18px; background: var(--c-ambre-fond);
+  color: var(--c-texte); text-decoration: none; box-shadow: var(--shadow) }
+#mission > span:nth-child(2) { min-width: 0; flex: 1; display: grid }
+#mission b { color: var(--c-ambre); font-size: 14px }
+#mission small { color: var(--c-doux); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#mission em { font-style: normal; font-weight: 600; font-size: 14px }
+#dock .accord:after { content: ""; position: absolute; top: 3px; right: 24%; width: 7px; height: 7px; border-radius: 50%; background: var(--c-ambre) }
+@media (min-width: 761px) { #mission { bottom: 22px } }
+
+/* Réglages : téléphones enregistrés */
+.appareil { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--c-trait) }
+.appareil span { display: grid; min-width: 0 }
+.appareil small { color: var(--c-gris); font-size: 12px }
+.r-graphes > summary { margin-top: 16px }

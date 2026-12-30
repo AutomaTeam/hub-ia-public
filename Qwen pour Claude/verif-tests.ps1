@@ -11,6 +11,8 @@
 #   3. Python : dossier tests/ avec des test_*.py -> python -B -m unittest discover -s tests ;
 #              sinon des test_*.py a la racine -> python -B -m unittest discover -s . ;
 #   pas de tests trouves -> pas de lancement de tests.
+# Accord (tests-approuves.ps1) : la commande du fichier .qwen-tests est toujours montree avant, une fois par projet ; les
+# tests Godot et Python le sont aussi, sauf si le niveau choisi laisse deja Qwen lancer ces commandes. Sans accord, rien n'est lance.
 # Au plus $MaxRenvois renvois par message de l'utilisateur (etat dans %TEMP%\qwen-verif-tests\<session>.json) :
 # ensuite Qwen peut terminer, avec un avertissement. Chaque renvoi est ajoute a verif-tests.log et commence par [verif-tests].
 # Quand les tests passent (ou qu'il n'y en a pas) et que Qwen a modifie des fichiers dans ce tour, il est renvoye UNE
@@ -21,11 +23,26 @@ param([switch]$Bibliotheque)   # -Bibliotheque : charge seulement les fonctions 
 $MaxRenvois = 3
 $DelaiSec = 240     # le hook a 300 s dans les reglages
 
+# Qwen a vraiment fini (rien ne le renvoie au travail) : ses changements deviennent une version Git (git-auto.ps1)
+function Save-FinTour($evt) {
+    $f = Join-Path $PSScriptRoot 'git-auto.ps1'
+    if (-not (Test-Path -LiteralPath $f)) { return }
+    try { . $f -Bibliotheque; Save-FinReponseGit $evt } catch { }
+}
+
+$TestsApprouvesScript = Join-Path $PSScriptRoot 'tests-approuves.ps1'
+if (Test-Path -LiteralPath $TestsApprouvesScript) { . $TestsApprouvesScript }
+# 'oui', 'non' ou 'demander'
+function Get-DroitTests($c, [string]$dossier, [string]$niveau) {
+    if (-not $c.fichier -and $niveau -notin 'manual', 'acceptEdits', 'plan') { return 'oui' }
+    return Get-AccordTests $dossier $c.texte
+}
+
 function Get-VerifCommande([string]$dossier) {
     $f = Join-Path $dossier '.qwen-tests'
     if (Test-Path -LiteralPath $f) {
         $l = Get-Content -LiteralPath $f -Encoding UTF8 | Where-Object { $_.Trim() -and -not $_.Trim().StartsWith('#') } | Select-Object -First 1
-        if ($l) { return @{ exe = 'cmd.exe'; args = @('/d', '/c', $l.Trim()); texte = $l.Trim() } }
+        if ($l) { return @{ exe = 'cmd.exe'; args = @('/d', '/c', $l.Trim()); texte = $l.Trim(); fichier = $true } }
     }
     $gd = Join-Path $dossier 'tests\lancer_tests.gd'
     if ((Test-Path -LiteralPath (Join-Path $dossier 'project.godot')) -and (Test-Path -LiteralPath $gd)) {
@@ -166,6 +183,16 @@ try {
     $journal = Join-Path $PSScriptRoot 'verif-tests.log'
 
     $c = Get-VerifCommande $dossier
+    $avis = @{}
+    if ($c) {
+        $droit = Get-DroitTests $c $dossier ([string]$env:HUB_PERMISSIONS)
+        if ($droit -eq 'demander') {
+            # la fenetre de discussion lit cette demande a la fin de la reponse (hub\tests-projet.ps1)
+            [IO.File]::WriteAllText((Join-Path $etatDir "$sid.demande.json"), (@{ dossier = $dossier; commande = $c.texte } | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
+            $avis = @{ systemMessage = "[verif-tests] Tests du projet non lances, ton accord est demande dans le Hub : $($c.texte)" }
+        }
+        if ($droit -ne 'oui') { Add-Content -LiteralPath $journal -Encoding UTF8 -Value "$(Get-Date -Format s) $sid $dossier : tests non lances, accord : $droit ($($c.texte))"; $c = $null }
+    }
     $r = if ($c) { Invoke-VerifTests $c $dossier } else { @{ code = 0 } }
     if ($r.code -eq 0) {
         if ($c) { Add-Content -LiteralPath $journal -Encoding UTF8 -Value "$(Get-Date -Format s) $sid $dossier : tests OK ($($c.texte))" }
@@ -174,8 +201,11 @@ try {
             $etat.revue = $tour.id
             [IO.File]::WriteAllText($fichier, ($etat | ConvertTo-Json -Compress))
             Add-Content -LiteralPath $journal -Encoding UTF8 -Value "$(Get-Date -Format s) $sid $dossier : relecture des cas limites demandee"
-            Write-VerifSortie @{ decision = 'block'; reason = $TexteCasLimites }
+            Write-VerifSortie (@{ decision = 'block'; reason = $TexteCasLimites } + $avis)
+            exit 0
         }
+        Save-FinTour $evt
+        if ($avis.Count) { Write-VerifSortie $avis }
         exit 0
     }
 
@@ -183,6 +213,7 @@ try {
     $resume = Get-VerifResume $r.sortie
     if ($renvois -ge $MaxRenvois) {
         Add-Content -LiteralPath $journal -Encoding UTF8 -Value "$(Get-Date -Format s) $sid $dossier : tests toujours en echec apres $MaxRenvois renvois, fin acceptee"
+        Save-FinTour $evt
         Write-VerifSortie @{ systemMessage = "[verif-tests] Attention : les tests du projet echouent toujours ($($c.texte)) apres $MaxRenvois tentatives de correction. Le travail n'est pas termine." }
         exit 0
     }

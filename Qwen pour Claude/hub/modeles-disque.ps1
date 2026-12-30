@@ -37,12 +37,12 @@ function Update-ListeDisque($e) {
         $noms = @($poids | ForEach-Object { $_.Name })
         $cle = @($Modeles.Keys | Where-Object { $noms -contains $Modeles[$_].fichier })[0]
         $bloc = New-Object Windows.Controls.Border
-        $bloc.BorderBrush = Get-Brosse '#20252A'; $bloc.BorderThickness = '0,1,0,0'
+        $bloc.BorderBrush = Get-Brosse '#Relief'; $bloc.BorderThickness = '0,1,0,0'
         $bloc.Padding = '2,12'
         $dp = New-Object Windows.Controls.DockPanel
         $btns = New-Object Windows.Controls.WrapPanel; $btns.Margin = '0,8,0,0'     # boutons sous le nom : place pour les noms longs
         $taille = New-Object Windows.Controls.TextBlock
-        $taille.Text = '{0:N1} Go' -f ((@($poids) | Measure-Object Length -Sum).Sum / 1GB); $taille.Foreground = Get-Brosse '#C6CED4'; $taille.VerticalAlignment = 'Center'
+        $taille.Text = '{0:N1} Go' -f ((@($poids) | Measure-Object Length -Sum).Sum / 1GB); $taille.Foreground = Get-Brosse '#Doux'; $taille.VerticalAlignment = 'Center'
         $droite = New-Object Windows.Controls.StackPanel; $droite.Orientation = 'Horizontal'; $droite.VerticalAlignment = 'Top'; $droite.Margin = '12,0,0,0'
         $btns.Visibility = 'Collapsed'     # rangés derrière « ••• »
         [Windows.Controls.DockPanel]::SetDock($droite, 'Right'); [void]$dp.Children.Add($droite); [void]$droite.Children.Add($taille)
@@ -72,11 +72,11 @@ function Update-ListeDisque($e) {
         [void]$ligne.Children.Add($nom)
         $inst = Join-Path $dir.FullName 'installed.json'
         if ((Test-Path $inst) -and (Select-String -LiteralPath $inst -Pattern '"Source"\s*:\s*"Labo LLM"' -Quiet)) {
-            [void]$ligne.Children.Add((New-Etiquette 'Labo' '#262C31' '#C6CED4'))
+            [void]$ligne.Children.Add((New-Etiquette 'Labo' '#Trait' '#Doux'))
             try { $nj = [string](Get-Content -LiteralPath $inst -Raw -Encoding UTF8 | ConvertFrom-Json).Name; if ($nj -and -not $cle) { $nom.Text = $nj } } catch {}
         }
-        if ($e -and $e.ModelFile -and $noms -contains $e.ModelFile) { [void]$ligne.Children.Add((New-Etiquette 'chargé' '#1D2B28' '#6FD6BB')) }
-        if ($cle -and $cle -eq $P.modele) { [void]$ligne.Children.Add((New-Etiquette 'choisi' '#3A4249' '#6FD6BB')) }
+        if ($e -and $e.ModelFile -and $noms -contains $e.ModelFile) { [void]$ligne.Children.Add((New-Etiquette 'chargé' '#MentheFond' '#Menthe')) }
+        if ($cle -and $cle -eq $P.modele) { [void]$ligne.Children.Add((New-Etiquette 'choisi' '#Bord' '#Menthe')) }
         $cap = Get-CapacitesModele $prem.FullName
         if ($cap.codeConfig) {
             $cm = New-Object Windows.Controls.Button
@@ -100,7 +100,7 @@ function Update-ListeDisque($e) {
             })
             [void]$btns.Children.Add($cm)
         }
-        if ($cap.vision) { [void]$ligne.Children.Add((New-Etiquette 'vision' '#20252A' '#C6CED4')) }
+        if ($cap.vision) { [void]$ligne.Children.Add((New-Etiquette 'vision' '#Relief' '#Doux')) }
         [void]$sp.Children.Add($ligne)
         $reg = ''
         if ($cle -and $Modeles[$cle].auto) {
@@ -170,7 +170,7 @@ $Ui.BtnMajLlama.Add_Click({
         Start-Cache "-File `"$MajScript`" -Action Verifier" { param($t, $code)
             Update-Modeles
             if ($code -ne 0) { Show-Toast "Vérification impossible : $($t -replace '^ERREUR : ', '')" 'Rouge' }
-            elseif ([string]$Ui.BtnMajLlama.Tag) { Show-Toast "llama.cpp $($Ui.BtnMajLlama.Tag) est disponible : bouton « Installer »." 'Cyan' }
+            elseif ([string]$Ui.BtnMajLlama.Tag) { Show-Toast "llama.cpp $($Ui.BtnMajLlama.Tag) est disponible : bouton « Installer »." 'Bleu' }
             else { Show-Toast 'llama.cpp est à jour.' 'Vert' } } 'Recherche d''une nouvelle version de llama.cpp…'
         return
     }
@@ -195,7 +195,7 @@ function Start-MajLlama([string]$version) {
     Remove-Item -LiteralPath $MajEtat -Force -ErrorAction SilentlyContinue
     Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$MajScript`" -Action Installer -Modele $mod" -WindowStyle Hidden
     $script:MajSuivi = $true; $script:MajMasque = ''
-    Show-Toast "Mise à jour de llama.cpp lancée : suivi ci-dessus (onglet Modèles & disque)." 'Cyan'
+    Show-Toast "Mise à jour de llama.cpp lancée : suivi ci-dessus (onglet Modèles & disque)." 'Bleu'
     Update-BoutonMaj ''; $Ui.BtnMajLlama.Content = 'Mise à jour en cours…'; $Ui.BtnMajLlama.IsEnabled = $false
 }
 # cadre de suivi (pendant la mise a jour, puis le resultat jusqu'a « OK »)
@@ -207,7 +207,7 @@ function Update-MajBox {
     $enCours = $m.statut -eq 'en cours'
     if ($enCours -and -not (Test-MajEnCours)) { $m.statut = 'erreur'; $m.message = 'La mise à jour s''est arrêtée sans finir.'; $enCours = $false }
     if ($enCours) {
-        $Ui.MajTitre.Text = "Mise à jour de llama.cpp : $($m.ancienne) → $($m.nouvelle)"; $Ui.MajTitre.Foreground = Get-Brosse $Couleurs.Cyan
+        $Ui.MajTitre.Text = "Mise à jour de llama.cpp : $($m.ancienne) → $($m.nouvelle)"; $Ui.MajTitre.Foreground = Get-Brosse $Couleurs.Bleu
         $Ui.MajSous.Text = [string]$m.phase + $(if ([double]$m.total -gt 1000) { '  ·  {0:N0} / {1:N0} Mo' -f ([double]$m.fait / 1MB), ([double]$m.total / 1MB) } else { '' })
         $Ui.MajBar.Visibility = 'Visible'; Set-Barre $Ui.MajBar $(if ([double]$m.total -gt 0) { [double]$m.fait / [double]$m.total } else { 0 })
         $Ui.BtnMajRetour.Visibility = 'Collapsed'; $Ui.BtnMajMasquer.Visibility = 'Collapsed'
@@ -247,7 +247,7 @@ function Update-Disque($e) {
     if (-not $e) { return }
     if ($e.Disque) {
         $u = $e.Disque.Total - $e.Disque.Libre
-        Set-Barre $Ui.DisqueBar ($u / $e.Disque.Total) $(if ($e.Disque.Libre -lt 50GB) { $Couleurs.Jaune } else { '#6FD6BB' })
+        Set-Barre $Ui.DisqueBar ($u / $e.Disque.Total) $(if ($e.Disque.Libre -lt 50GB) { $Couleurs.Jaune } else { '#Menthe' })
         $Ui.DisqueTxt.Text = '{0:N0} Go libres sur {1:N0} Go' -f ($e.Disque.Libre / 1GB), ($e.Disque.Total / 1GB)
     }
     $sig = if ($e.Tailles) { ($e.Tailles.Values -join ';') } else { 'calcul' }
@@ -262,7 +262,7 @@ function Update-Disque($e) {
     foreach ($l in $lignes) {
         $g.RowDefinitions.Add((New-Object Windows.Controls.RowDefinition))
         $a = New-Object Windows.Controls.TextBlock; $a.Text = $l[0]; $a.Foreground = Get-Brosse $Couleurs.Gris; $a.Margin = '0,2,0,2'
-        $b = New-Object Windows.Controls.TextBlock; $b.Text = $l[1]; $b.Foreground = Get-Brosse '#C6CED4'; $b.Margin = '0,2,0,2'
+        $b = New-Object Windows.Controls.TextBlock; $b.Text = $l[1]; $b.Foreground = Get-Brosse '#Doux'; $b.Margin = '0,2,0,2'
         [Windows.Controls.Grid]::SetRow($a, $r); [Windows.Controls.Grid]::SetRow($b, $r); [Windows.Controls.Grid]::SetColumn($b, 1)
         [void]$g.Children.Add($a); [void]$g.Children.Add($b)
         $r++

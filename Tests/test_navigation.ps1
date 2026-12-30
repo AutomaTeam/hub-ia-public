@@ -27,6 +27,10 @@ try {
     $script:P.dossiers = @($A, $B); $script:P.permissions = 'manual'; $script:P.web = $false
     Close-FilChat; Update-Projet
 
+    # Coque : remplacée par le contenu, liste remplie, fermeture de nouveau possible
+    Assert-Vrai ($script:HubPret -and $Win.Content -eq $ContenuHub -and $Ui.HubRail.ActualWidth -eq 264 -and $Ui.ConvListe.Children.Count -gt 0) 'contenu pose dans la coque'
+    Assert-Vrai (-not @($Ui.GetEnumerator() | Where-Object { $_.Key -cin 'HubRail','ChatHost','Page1','Page7','ACpu','FFText','ToastBox' -and -not $_.Value })) 'elements nommes'
+
     # Ouverture : la discussion vide, prête à écrire, sans rien lancer
     $script:PreparationEssai = $true
     Select-PageHub 'claude'; Wait-Rendu
@@ -116,11 +120,19 @@ try {
     Invoke-Clic $Ui.BtnRetourFil
     Assert-Vrai ($Ui.ChatHost.IsVisible -and -not $Ui.Page1.IsVisible) 'retour a la discussion'
 
-    # Outils : une entrée, qui dit où l'on est ; les autres boutons se décochent
+    # Cinq entrées : chaque page est à un clic de la sienne, une seule entrée et une seule page cochées
+    function Get-Cochees($d) { return (@($d.Keys | Where-Object { $d[$_].IsChecked }) -join ',') }
+    Assert-Vrai ((@($Ui.NavBas.Children | ForEach-Object { [Windows.Automation.AutomationProperties]::GetName($_) }) -join ',') -eq 'Discussions,Projets,Modèles,Qwen,Réglages') 'cinq entrees'
+    foreach ($k in $Pages.Keys) { Assert-Vrai ([bool]$EntreeDe[$k]) "page sans entree : $k" }
+    $AgentsPresents = $true   # la copie d'essai n'a pas leurs modèles
     Select-PageHub 'serveur'
-    Assert-Vrai ($Ui.NavPlus.IsChecked -and $Ui.NavPlus.Content -eq 'Outils · Serveur Qwen' -and $Ui.LaboNav.Children.Count -eq 7) 'menu outils'
-    Select-PageHub 'agents'; Assert-Vrai (@($NavRb.Values | Where-Object IsChecked).Count -eq 1) 'une seule page cochee'
-    Select-PageHub 'claude'; Assert-Vrai (-not $Ui.NavPlus.IsChecked -and $Ui.NavPlus.Content -eq 'Outils') 'outils referme'
+    Assert-Vrai ((Get-Cochees $NavEntree) -eq 'serveur' -and (Get-Cochees $NavRb) -eq 'serveur' -and $Ui.SousNav.IsVisible -and (@($Ui.SousNav.Children | ForEach-Object Tag) -join ',') -eq 'serveur,agents') "pages de Qwen : $(Get-Cochees $NavEntree) / $(Get-Cochees $NavRb) / $($Ui.SousNav.IsVisible) / $(@($Ui.SousNav.Children | ForEach-Object Tag) -join ',')"
+    $Ui.SousNav.Children[1].IsChecked = $true; Wait-Rendu
+    Assert-Vrai ($script:PageCourante -eq 'agents' -and (Get-Cochees $NavEntree) -eq 'serveur' -and (Get-Cochees $NavRb) -eq 'agents') 'page voisine'
+    Save-ImageElement $Win.Content (Join-Path $Test 'voisines.png')
+    Select-PageHub 'outils'; Assert-Vrai (-not $Ui.SousNav.IsVisible -and (Get-Cochees $NavEntree) -eq 'outils') 'entree sans page voisine'
+    Invoke-Clic $NavEntree['serveur']; Assert-Vrai ($script:PageCourante -eq 'agents') 'retour a la derniere page vue'
+    Select-PageHub 'claude'; Assert-Vrai (-not (Get-Cochees $NavEntree) -and -not $Ui.SousNav.IsVisible) 'retour a la discussion'
 
     # Fenêtre étroite : icônes seules, la discussion ouverte garde la sienne
     Open-Discussion $A 'a3'; $Win.Width = 1000; Wait-Rendu
@@ -128,9 +140,23 @@ try {
     $Win.Width = 1390; Wait-Rendu
     Assert-Vrai ($Ui.HubRail.ActualWidth -eq 264 -and (Get-Rail)[3] -eq '>Demande alpha 3') "retour en large : $((Get-Rail) -join '|')"
 
-    # Toutes les discussions : tous les projets, sans les essais du dossier temporaire
-    Assert-Vrai (@(Get-ToutesConversations).Count -eq $(if ($Test.StartsWith([IO.Path]::GetTempPath().TrimEnd('\'), 'OrdinalIgnoreCase')) { 0 } else { 9 })) 'essais temporaires caches'
-    Assert-Vrai ((Get-DossierConversation (Get-Conversations $B)[0]) -eq $B) 'dossier relu dans la discussion'
+    # Toutes les discussions : tous les projets, sans les essais du dossier temporaire, sans figer la fenêtre
+    $w = Show-ListeConversations -Recherche; $l = $w.Tag
+    function Wait-Liste { $fin = (Get-Date).AddSeconds(15); do { Wait-Rendu; Start-Sleep -Milliseconds 15 } while (($l.pas.IsEnabled -or $l.champ.Tag.IsEnabled) -and (Get-Date) -lt $fin) }
+    try {
+        Wait-Liste
+        $temporaire = $Test.StartsWith([IO.Path]::GetTempPath().TrimEnd('\'), 'OrdinalIgnoreCase')
+        Assert-Vrai ($l.sp.Children.Count -eq $(if ($temporaire) { 0 } else { 9 })) 'essais temporaires caches'
+        # même liste, essais compris : ordre des dates, dossier relu, puis recherche et recherche abandonnée
+        function New-RechercheDiscussions([string]$texte, [int]$max) { [QwenUi.Natif+RechercheDiscussions]::new((Join-Path $QwenConfigDir 'projects'), $texte, '', $max) }
+        $l.champ.Text = 'x'; Wait-Liste
+        Assert-Vrai ($l.sp.Children.Count -eq 9 -and $l.entete.Text -match '^9 discussions' -and $l.sp.Children[0].Tag.id -eq 'a1' -and $l.sp.Children[8].Tag.cwd -eq $B) "liste complete : $($l.entete.Text)"
+        $l.champ.Text = 'introuvable'; $l.champ.Text = 'BETA'; Wait-Liste
+        Assert-Vrai ($l.sp.Children.Count -eq 2 -and $l.entete.Text -match '2 conversations') "recherche : $($l.entete.Text)"
+        $l.champ.Text = 'introuvable'; Wait-Liste
+        Assert-Vrai ($l.sp.Children.Count -eq 0 -and $l.entete.Text -match 'aucune') 'recherche sans resultat'
+    } finally { $w.Close() }
+    Assert-Vrai (-not $l.pas.IsEnabled -and $l.cherche.Finie) 'recherche arretee avec la fenetre'
     Close-FilChat
     $apres = if (Test-Path $vraies) { [IO.File]::ReadAllText($vraies) } else { '' }
     Assert-Vrai ($apres -ceq $prefsAvant -and $PrefsFile -ne $vraies -and $env:HUB_PREFS -eq $PrefsFile) 'vrais reglages intacts'

@@ -37,15 +37,15 @@ function Add-FichiersChat([string[]]$chemins) {
 function Add-FichierChat([string]$chemin) {
     $c = $script:Chat
     if (@($c.Fichiers | Where-Object { $_.chemin -eq $chemin }).Count) { return }
-    if (@($c.Fichiers).Count -ge $MaxFichiersChat) { [void](Add-Note "$MaxFichiersChat fichiers au plus par message." '#E0B15A'); return }
+    if (@($c.Fichiers).Count -ge $MaxFichiersChat) { [void](Add-Note "$MaxFichiersChat fichiers au plus par message." '#Ambre'); return }
     try { $info = Get-Item -LiteralPath $chemin -ErrorAction Stop } catch { Add-Erreur "Fichier introuvable : $chemin"; return }
     $fi = @{ chemin = $info.FullName; nom = $info.Name; taille = [double]$info.Length; lu = $null; enLecture = $false }
-    $b = New-Object Windows.Controls.Border; $b.CornerRadius = 8; $b.BorderThickness = 1; $b.BorderBrush = Get-Brosse '#3A4249'; $b.Background = Get-Brosse '#20252A'
+    $b = New-Object Windows.Controls.Border; $b.CornerRadius = 8; $b.BorderThickness = 1; $b.BorderBrush = Get-Brosse '#Bord'; $b.Background = Get-Brosse '#Relief'
     $b.Padding = '10,6'; $b.Margin = '0,0,8,4'; $b.ToolTip = $info.FullName
     $dp = New-Object Windows.Controls.StackPanel; $dp.Orientation = 'Horizontal'
     $txt = New-Object Windows.Controls.StackPanel; $txt.VerticalAlignment = 'Center'
-    $nom = New-Object Windows.Controls.TextBlock; $nom.Text = $info.Name; $nom.MaxWidth = 230; $nom.TextTrimming = 'CharacterEllipsis'; $nom.Foreground = Get-Brosse '#E9EDF0'; $nom.FontSize = 12.5
-    $etat = New-Object Windows.Controls.TextBlock; $etat.FontSize = 11.5; $etat.Foreground = Get-Brosse '#98A3AC'
+    $nom = New-Object Windows.Controls.TextBlock; $nom.Text = $info.Name; $nom.MaxWidth = 230; $nom.TextTrimming = 'CharacterEllipsis'; $nom.Foreground = Get-Brosse '#Texte'; $nom.FontSize = 12.5
+    $etat = New-Object Windows.Controls.TextBlock; $etat.FontSize = 11.5; $etat.Foreground = Get-Brosse '#Gris'
     [void]$txt.Children.Add($nom); [void]$txt.Children.Add($etat)
     $inst = New-Object Windows.Controls.Button; $inst.Style = $c.Vue.FindResource('Btn'); $inst.Content = 'Installer'; $inst.Padding = '9,3'; $inst.Margin = '10,0,0,0'; $inst.FontSize = 12; $inst.VerticalAlignment = 'Center'
     $inst.Tag = $fi; $inst.Add_Click({ param($s) Start-InstallationLecture (Get-ManqueLecture $s.Tag.chemin) })
@@ -66,13 +66,13 @@ function Update-BandeJointe { $u = $script:Chat.Ui.CImages; $u.Visibility = if (
 function Update-FichierChat($fi) {
     $manque = Get-ManqueLecture $fi.chemin
     $fi.inst.Visibility = if ($manque -and -not $script:InstallLecture) { 'Visible' } else { 'Collapsed' }
-    $t = Format-TailleFichier $fi.taille; $couleur = '#98A3AC'
+    $t = Format-TailleFichier $fi.taille; $couleur = '#Gris'
     if ($manque) {
-        $couleur = '#E0B15A'
+        $couleur = '#Ambre'
         $t = if ($script:InstallLecture) { "Installation : $($script:InstallLecture.pourcent) %" } else { "Lecture à installer ($($LectureTypes[$manque].taille))" }
     } elseif (-not (Test-OutilFichiers)) {
         if ($null -eq $fi.lu) { Start-LectureFichier $fi; $t += '  ·  lecture…' }
-        elseif (-not $fi.lu.ok) { $couleur = '#F08A84'; $t = [string]$fi.lu.texte; $fi.el.ToolTip = $t; if ($t.Length -gt 60) { $t = $t.Substring(0, 57) + '…' } }
+        elseif (-not $fi.lu.ok) { $couleur = '#Corail'; $t = [string]$fi.lu.texte; $fi.el.ToolTip = $t; if ($t.Length -gt 60) { $t = $t.Substring(0, 57) + '…' } }
         elseif ($fi.lu.suite) { $t += '  ·  début seulement' }
     }
     $fi.etat.Text = $t; $fi.etat.Foreground = Get-Brosse $couleur
@@ -160,7 +160,7 @@ function New-LigneLecture([string]$cle, [string]$titre, $res) {
     $bt.Tag = $cle; $bt.Add_Click({ param($s) Start-InstallationLecture $s.Tag })
     [Windows.Controls.DockPanel]::SetDock($bt, 'Right')
     $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
-    $t = New-Object Windows.Controls.TextBlock; $t.Text = $titre; $t.TextWrapping = 'Wrap'; $t.Foreground = Get-Brosse '#E9EDF0'
+    $t = New-Object Windows.Controls.TextBlock; $t.Text = $titre; $t.TextWrapping = 'Wrap'; $t.Foreground = Get-Brosse '#Texte'
     $e = New-Object Windows.Controls.TextBlock; $e.TextWrapping = 'Wrap'; $e.FontSize = 12; $e.Margin = '0,2,0,0'
     [void]$sp.Children.Add($t); [void]$sp.Children.Add($e); [void]$dp.Children.Add($bt); [void]$dp.Children.Add($sp)
     $carte = @{ cle = $cle; bouton = $bt; etat = $e; el = $dp; erreur = ''; chat = $null }
@@ -173,7 +173,7 @@ function Update-VuesLecture {
         $enCours = $script:InstallLecture -and ($script:InstallLecture.cle -eq $k.cle)
         $k.etat.Text = if ($enCours) { "$($script:InstallLecture.texte)  ·  $($script:InstallLecture.pourcent) %" } elseif ($ok) { if ($k.chat) { 'Installé. Qwen peut lire ton fichier.' } else { 'Prêt' } }
             elseif ($k.erreur) { $k.erreur } else { "À installer  ·  $($LectureTypes[$k.cle].taille), gratuit" }
-        $k.etat.Foreground = Get-Brosse $(if ($enCours) { '#C6CED4' } elseif ($ok) { '#6FD6BB' } elseif ($k.erreur) { '#F08A84' } else { '#E0B15A' })
+        $k.etat.Foreground = Get-Brosse $(if ($enCours) { '#Doux' } elseif ($ok) { '#Menthe' } elseif ($k.erreur) { '#Corail' } else { '#Ambre' })
         $k.bouton.Visibility = if ($script:InstallLecture -or ($ok -and -not $k.chat)) { 'Collapsed' } else { 'Visible' }
         $k.bouton.Content = if ($ok) { 'Relire le fichier' } elseif ($k.erreur) { 'Réessayer' } else { 'Installer' }
     }
@@ -184,7 +184,7 @@ function Add-CarteLecture([string]$cle) {
     $c = $script:Chat
     if (-not $LectureTypes.Contains($cle)) { return }
     if (@($script:CartesLecture | Where-Object { $_.chat -and $_.chat -eq $c.SessionId -and $_.cle -eq $cle -and $_.el.IsVisible }).Count) { return }
-    $b = New-Object Windows.Controls.Border; $b.Background = Get-Brosse '#272117'; $b.BorderBrush = Get-Brosse '#4A3F28'; $b.BorderThickness = 1
+    $b = New-Object Windows.Controls.Border; $b.Background = Get-Brosse '#AmbreFond'; $b.BorderBrush = Get-Brosse '#AmbreBord'; $b.BorderThickness = 1
     $b.CornerRadius = 12; $b.Padding = '14,9'; $b.Margin = '0,6,30,8'
     $k = New-LigneLecture $cle "Pour lire ce fichier : $($LectureTypes[$cle].nom)" $c.Vue
     $k.chat = [string]$c.SessionId
@@ -199,5 +199,7 @@ function Add-CarteLecture([string]$cle) {
     Update-VuesLecture
 }
 
-foreach ($cle in $LectureTypes.Keys) { [void]$Ui.LectureLignes.Children.Add((New-LigneLecture $cle $LectureTypes[$cle].nom $Win).el) }
-Update-VuesLecture
+Add-Apres {
+    foreach ($cle in $LectureTypes.Keys) { [void]$Ui.LectureLignes.Children.Add((New-LigneLecture $cle $LectureTypes[$cle].nom $Win).el) }
+    Update-VuesLecture
+}

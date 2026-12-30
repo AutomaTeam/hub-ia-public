@@ -1,4 +1,4 @@
-"""Lance les tests du HUB IA, en parallele, sans modele ni serveur.
+﻿"""Lance les tests du HUB IA, en parallele, sans modele ni serveur.
 
   python Tests/lancer.py            tests rapides (syntaxe des scripts, Python, JavaScript, PowerShell sans fenetre) : ~30 s
   python Tests/lancer.py --tout     en plus, les tests d'interface dans un hub d'essai hors ecran : ~1 min
@@ -28,12 +28,19 @@ LANCEUR = RACINE / "Qwen pour Claude" / "qwen-lanceur.ps1"
 OUTILS = RACINE / "Données" / "GodotMCP"
 AVEC_DONNEES = {"test_code_mode.py", "test_langages.py", "test_mini_agents.py", "test_relecture_repos.py"}
 # PowerShell sans fenetre ; {tmp} = dossier temporaire propre au test
-PS_SEULS = {"test_code_mode.ps1": [], "test_delegation.ps1": [], "test_relecture_claude.ps1": [], "test_demarrage.ps1": [], "test_liberer_carte.ps1": [], "test_garde_fous.ps1": [], "test_suivi.ps1": [],
+PS_SEULS = {"test_code_mode.ps1": [], "test_accord.ps1": [], "test_delegation.ps1": [], "test_relecture_claude.ps1": [], "test_demarrage.ps1": [], "test_cache_discussions.ps1": [], "test_liberer_carte.ps1": [], "test_garde_fous.ps1": [], "test_protections.ps1": [], "test_suivi.ps1": [], "test_relecture_suivi.ps1": [],
+            "test_arret_serveur.ps1": [], "test_git_projet.ps1": [], "test_frise.ps1": [], "test_git_auto.ps1": [], "test_relecture_moteur.ps1": [], "test_controles_relecture.ps1": [],
+            "test_ouverture.ps1": [], "test_mise_a_jour.ps1": [], "test_voix_etat.ps1": [],
             "test_installateur.ps1": ["-Dossier", "{tmp}"]}
+# Longs, sans verrou commun : avec --tout seulement
+PS_LONGS = {"test_essai_complet.ps1": ["-Dossier", "{tmp}"]}
 PS_VOIX = {"test_freefall_voix.ps1": ["-TempDir", "{tmp}"]}
 # Dans le hub d'essai (qwen-lanceur.ps1 -Test) ; plusieurs scripts = meme hub, dans cet ordre
 PS_HUB = [["test_interface.ps1"], ["test_navigation.ps1"], ["test_discussion_integree.ps1"], ["test_freefall.ps1"],
-          ["test_pilotage.ps1", "test_performance_hub.ps1"], ["test_tactile.ps1"], ["test_reglages.ps1", "test_fenetre_carte.ps1", "test_reactivite.ps1"], ["test_petit_pc.ps1"], ["test_tuto.ps1"], ["test_fichiers.ps1"], ["test_modifs.ps1"], ["test_rendu.ps1"]]
+          ["test_pilotage.ps1", "test_performance_hub.ps1"], ["test_tactile.ps1"], ["test_reglages.ps1", "test_fenetre_carte.ps1", "test_reactivite.ps1"], ["test_vitesse.ps1"], ["test_missions.ps1"], ["test_fil.ps1"], ["test_petit_pc.ps1"], ["test_autorisations.ps1"], ["test_tuto.ps1"], ["test_fichiers.ps1"], ["test_modifs.ps1"], ["test_rendu.ps1"], ["test_constats.ps1"], ["test_git_discussion.ps1"], ["test_trace.ps1"], ["test_accueil.ps1"], ["test_avant_accord.ps1"],
+          ["test_cadrans.ps1"], ["test_etapes.ps1"], ["test_lecture_seule.ps1"], ["test_brouillons.ps1"], ["test_palette.ps1"], ["test_historique.ps1", "test_versions.ps1"], ["test_pannes.ps1", "test_ergonomie.ps1"]]
+# Mesures de vitesse : un hub d'essai seul, quand tous les autres tests sont finis
+PS_BUDGETS = ["test_budgets.ps1"]
 # hub d'essai sur un autre PC : portable sans carte graphique, aucun modele installe
 PETIT_PC = {"arch": "x64", "gpu": {"nom": "Intel(R) Iris(R) Xe Graphics", "fabricant": "intel", "vram": 0.1, "pilote": "31.0", "smi": False},
             "ram": 16, "processeur": "13th Gen Intel(R) Core(TM) i5-1335U", "coeurs": 10, "logiques": 12, "backend": "cpu"}
@@ -119,10 +126,10 @@ def plan(tmp, tout):
               if OUTILS.exists() or f.name not in AVEC_DONNEES]
     n = node()
     seuls += [(f.name, [n, str(f)], 60) for f in sorted(TESTS.glob("test_*.js")) if n]
-    for s, a in {**PS_SEULS, **(PS_VOIX if tout else {})}.items():
+    for s, a in {**PS_SEULS, **({**PS_VOIX, **PS_LONGS} if tout else {})}.items():
         if (TESTS / s).exists():
-            seuls.append((s, [*POWERSHELL, "-File", str(TESTS / s), *[x.replace("{tmp}", str(Path(tmp) / Path(s).stem)) for x in a]], 100))
-    connus = {*PS_SEULS, *PS_VOIX, *(s for g in PS_HUB for s in g)}
+            seuls.append((s, [*POWERSHELL, "-File", str(TESTS / s), *[x.replace("{tmp}", str(Path(tmp) / Path(s).stem)) for x in a]], 220 if s in PS_LONGS else 100))
+    connus = {*PS_SEULS, *PS_VOIX, *PS_LONGS, *(s for g in PS_HUB for s in g), *PS_BUDGETS}
     oublies = [f.name for f in TESTS.glob("test_*.ps1") if f.name not in connus]
     return seuls, (PS_HUB if tout else []), oublies
 
@@ -138,11 +145,16 @@ def main():
     with tempfile.TemporaryDirectory(prefix="hub-tests-", ignore_cleanup_errors=True) as tmp:
         seuls, hub, oublies = plan(tmp, a.tout)
         if a.liste:
-            print("\n".join([x[0] for x in seuls] + [" + ".join(g) for g in hub]))
+            print("\n".join([x[0] for x in seuls] + [" + ".join(g) for g in hub] + (PS_BUDGETS if a.tout else [])))
             return 0
         with cf.ThreadPoolExecutor(6) as ex, cf.ThreadPoolExecutor(3) as ex_hub:
             f = [ex.submit(executer, *x) for x in seuls] + [ex_hub.submit(hub_essai, g, tmp) for g in hub]
             res = [x.result() for x in f]
+        if a.tout:
+            res.append(hub_essai(PS_BUDGETS, tmp))
+            mesures = Path(tmp) / "test_budgets" / "budgets.txt"
+            if mesures.exists():
+                print("Vitesse :\n" + "\n".join("  " + l for l in mesures.read_text(encoding="utf-8").splitlines()) + "\n")
     ko = [r for r in res if r[1] != 0]
     for nom, code, duree, sortie in sorted(res, key=lambda r: -r[2])[:3] if not ko else []:
         print(f"  {duree:5.1f} s  {nom}")

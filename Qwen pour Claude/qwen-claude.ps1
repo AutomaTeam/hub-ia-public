@@ -22,7 +22,7 @@
 # dans ~/.claude/settings.json, et y ajoute des variables/reglages qui raccourcissent le prompt et
 # stoppent les generations annexes (voir $LeanEnv / $LeanKeys) ; Disconnect retire exactement tout cela.
 param(
-    [ValidateSet('Connect', 'Disconnect', 'Server', 'Lean', 'Full', 'Terminal', 'Stats', 'Etat', 'Stop', 'Menu', 'Lancer', 'Preparer', 'Relire', 'RelireClaude', 'Photos', 'Restaurer')]
+    [ValidateSet('Connect', 'Disconnect', 'Server', 'Voix', 'Lean', 'Full', 'Terminal', 'Stats', 'Etat', 'Stop', 'Menu', 'Lancer', 'Preparer', 'Relire', 'RelireClaude', 'Photos', 'Restaurer')]
     [string]$Action = 'Connect',
     # q4 = Qwen4 35B-A3B UD-Q4_K_M (unsloth) ; uncensored = OpenUncensored Q4_K_M (bartowski) ;
     # hf-<dossier> = tout autre modele installe dans HuggingFace\<dossier> (Labo LLM...), voir $Models
@@ -66,10 +66,14 @@ param(
     [string]$Session = 'new',
     # avec -Session pick : reprend directement cette conversation (claude --resume <id>) au lieu d'afficher la liste
     [string]$SessionId = '',
+    # Horodatage du tour pour ne pas relire le precedent pendant la sauvegarde asynchrone.
+    [string]$TourRelecture = '',
     # -Action Restaurer : nom de la photo (refs/qwen-photos/<nom>) ; vide = la plus recente
     [string]$Photo = '',
     # -Action Preparer (fenetre de conversation du HUB IA) : fichier JSON ou ecrire comment lancer Claude Code
     [string]$Sortie = '',
+    # -Action Preparer : discussion menee depuis le telephone (Labo LLM, conversations.py) : chaque commande est demandee
+    [switch]$Distant,
     # -Action Server : un serveur lance par ce script avec d'autres reglages est redemarre (demarrage en arriere-plan du menu)
     [switch]$AppliquerReglages,
     # Server : avec -AppliquerReglages, redemarre meme si rien n'a change (carte graphique saturee : le cache est alors rechoisi)
@@ -81,6 +85,7 @@ $ErrorActionPreference = 'Stop'
 # materiel de cette machine (Donnees\machine.json, ecrit par le hub a chaque demarrage) : reglages du serveur adaptes
 . (Join-Path $PSScriptRoot 'machine.ps1')
 . (Join-Path $PSScriptRoot 'hub\capacites.ps1')
+. (Join-Path $PSScriptRoot 'niveaux.ps1')
 $Machine   = Read-Machine
 # modeles et llama.cpp : HUB IA\Donnees\GodotLocalAI (chemin reel ; l'ancienne jonction %LOCALAPPDATA%\Programs\GodotLocalAI
 # y mene aussi, mais une installation neuve n'en a pas)
@@ -235,6 +240,7 @@ function Get-VersionMoteur {
     return 0
 }
 $VersionMoteur = Get-VersionMoteur
+. (Join-Path $PSScriptRoot 'vision\vision.ps1')
 # Reglages du moteur pour le modele et le contexte choisis (voir $ReglagesRecents ; sinon ceux d'avant)
 function Get-ReglagesMoteur {
     $profil = Get-ProfilContexte $Ctx
@@ -255,7 +261,9 @@ function Get-ReglagesMoteur {
 # Empreinte des reglages du serveur lance (2e ligne de $SrvState). part=0 : lu par l'agent de fond (renfort.py)
 function Get-Signature($srvArgs) {
     $r = Get-ReglagesMoteur
-    return ($srvArgs -join ' ') + " cache=$($r.cache) part=$($r.part) graphe=$($r.graphe) moteur=b$VersionMoteur"
+    $extension = if ($srvArgs -contains '--no-mmproj-offload') { Get-VisionHub }
+    # sans extension, rien n'est ajoute : sinon l'empreinte change et le serveur redemarre pour rien
+    return ($srvArgs -join ' ') + $(if ($extension) { " vision=$extension" } else { '' }) + " cache=$($r.cache) part=$($r.part) graphe=$($r.graphe) moteur=b$VersionMoteur"
 }
 
 # Plafond de reflexion du mode « Rapide » du hub (~12 s au plus par etape). Mesure 26/12/2026 (bench-resultats.txt) : sur
@@ -391,7 +399,38 @@ function Test-ServerSettings($signature) {
     Say "  Pour les appliquer : fermez la fenetre 'llama-server' puis relancez." Yellow
 }
 
-function Start-QwenServer {
+# Tous les clients du Hub passent par le meme verrou, jusqu'a la fin de l'echauffement.
+function Invoke-ServeurExclusif([scriptblock]$Operation, [int]$AttenteMs = 420000) {
+    $mutexServeur = [Threading.Mutex]::new($false, 'Local\HubIA_Llama_127_0_0_1_8080_v1')
+    $acquis = $false
+    try {
+        try { $acquis = $mutexServeur.WaitOne($AttenteMs) }
+        catch [Threading.AbandonedMutexException] { $acquis = $true }
+        if (-not $acquis) { throw 'Serveur du Hub en cours de chargement ou d''arret. Aucun second modele lance.' }
+        & $Operation
+    } finally {
+        if ($acquis) { $mutexServeur.ReleaseMutex() }
+        $mutexServeur.Dispose()
+    }
+}
+
+function Start-QwenServer { Invoke-ServeurExclusif { Start-QwenSousVerrou } }
+
+function Start-QwenSousVerrou {
+    if ($Action -eq 'Voix') {
+        # Ne jamais remplacer un modele deja actif ni arreter un service etranger.
+        $ownerVoix = Get-PortOwner
+        if ($ownerVoix) {
+            if (-not (Test-ServerOwned $ownerVoix)) { throw 'Port 8080 occupe hors du Hub. Aucun serveur supplementaire lance.' }
+            if ((Get-ServerCtx) -le 0) { throw 'Serveur du Hub indisponible. Reessayer quand il sera pret.' }
+            Say "Serveur partage du Hub deja actif (PID $ownerVoix)." Green
+            return
+        }
+        $prefsVoix = Read-Prefs
+        Set-Modele $prefsVoix.modele
+        Set-Contexte ([int]$prefsVoix.contexte)
+        $script:ReflexionMax = [int]$prefsVoix.reflexion
+    }
     Assert-Modele
     $srvArgs = Get-ServerArgs
     $signature = Get-Signature $srvArgs
@@ -418,8 +457,11 @@ function Start-QwenServer {
 
     $busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
     if ($busy) {
+        if ($Action -eq 'Voix') { throw 'Le port du Hub est deja utilise. Aucun autre serveur lance.' }
         if ($sameModel -and $ctxNow -lt $MinCtx) { Say "Un serveur occupe deja le port $Port (contexte $ctxNow, trop petit pour Claude) : redemarrage avec $Ctx." Yellow }
-        Save-SlotAvantArret
+        $script:ConversationArretee = ''; Save-SlotAvantArret
+        # le meme serveur revient (reglages, vitesse) : la conversation aussi, sinon son prochain message la relirait en entier
+        if ($script:ConversationArretee -and -not (Test-Path $KvDemande)) { [IO.File]::WriteAllText($KvDemande, $script:ConversationArretee) }
         foreach ($procId in @($busy.OwningProcess | Select-Object -Unique)) {
             $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
             # n'arrete qu'un llama-server : un autre programme sur ce port ne doit pas etre tue a l'aveugle
@@ -430,6 +472,11 @@ function Start-QwenServer {
         }
         Start-Sleep -Seconds 1
     }
+    # Un lanceur interrompu peut laisser llama-server en vie avant l'ouverture du port.
+    $existant = @(Get-CimInstance Win32_Process -Filter "Name='llama-server.exe'" -ErrorAction Stop | Where-Object {
+        $_.CommandLine -match '(?:^|\s)--port(?:=|\s+)"?8080"?(?:\s|$)'
+    })
+    if ($existant.Count) { throw 'Le moteur du Hub est encore en cours de lancement ou d''arret. Aucun double chargement.' }
     Start-ServerProcess $srvArgs $signature
 }
 
@@ -481,309 +528,9 @@ function Complete-DemarrageArrierePlan {
     Remove-Item $DemarrageEtat -Force -ErrorAction SilentlyContinue
 }
 
-function Get-ServerArgs {
-    $profil = Get-ProfilContexte $Ctx
-    $moteur = Get-ReglagesMoteur
-    $srvArgs = @(
-        '--model', "`"$Model`"", '--alias', $ModelId, '--host', '127.0.0.1', '--port', $Port,
-        '--jinja', '--flash-attn', 'on',
-        # q4_0 a 512k seulement (voir $ProfilsContexte) : en q8_0 le cache ne tiendrait pas sur la carte
-        '--cache-type-k', $profil.kv, '--cache-type-v', $profil.kv, '--ctx-size', $Ctx, '--parallel', '1',
-        # --cache-ram : RAM gardee pour les caches des conversations recentes (reprise sans relecture). 16 Go evincaient deja
-        # des conversations de 2,8 Go (journal du 12/12/2026) et la RAM libre depasse 100 Go : 48 Go.
-        # (taille et coeurs selon la machine : 48 Go et 10 coeurs sur le PC ou tout a ete mesure)
-        '--batch-size', $(if ($Ctx -le 65536 -and $moteur.ub -le 2048) { '2048' } else { '4096' }), '--cache-ram', (Get-CacheRamMo $Machine (Get-TailleModeleGo)), '--threads', (Get-ThreadsServeur $Machine),
-        # lots de 1024 tokens au lieu de 2048 : les tampons de calcul (qui grossissent avec lot x contexte) tiennent en VRAM.
-        # Mesure : ecriture 47,2 -> 50,3 tok/s, lecture d'un prompt de 21k tokens 38 -> 40 s. 512 a 512k (tampons ~2,2 Go).
-        # (llama.cpp recent : lots plus gros, voir $ReglagesRecents)
-        '--ubatch-size', $moteur.ub,
-        # charge le modele en RAM (160 Go dispo) au lieu du mmap : conseille par llama.cpp quand les experts sont sur CPU.
-        # Avec peu de RAM : mmap (le systeme ne garde en memoire que ce qui sert).
-        '--load-mode', $(if (Test-ChargerEnRam $Machine (Get-TailleModeleGo)) { 'none' } else { 'auto' }),
-        # Plafond des demandes qui n'en fixent pas : le mode « Rapide » du hub (Claude Code n'en demande alors plus). En mode Normal,
-        # Claude Code envoie le sien (MAX_THINKING_TOKENS), qui passe avant celui-ci. 0 / court / normal ne changent donc plus
-        # la ligne de lancement, sauf « Desactivee ».
-        # Un plafond reste indispensable : sans lui, Qwen a deja reflechi 17 375 tokens (tout le code du jeu redige dans sa
-        # reflexion) puis s'est arrete sans rien faire. Le plafond s'applique aussi aux demandes de Claude (teste).
-        # NB : ne pas remettre --no-reasoning-preserve : sur ce modele hybride il casse la reutilisation du cache.
-        # 0 = pas de reflexion du tout : '--reasoning-budget 0' ne suffit pas (mesure 10/12/2026 : ~600 tokens de
-        # reflexion quand meme), '--reasoning off' la coupe dans le modele de conversation.
-        $(if ($ReflexionMax -eq 0) { '--reasoning' } else { '--reasoning-budget' }), $(if ($ReflexionMax -eq 0) { 'off' } else { $ReflexionRapide }),
-        # niveaux du modele Qwen4 : high (defaut), low ; Claude Code n'envoie pas d'effort pour claude-sonnet-4-5
-        '--log-file', "`"$LogFile`"",
-        # sauvegarde / rechargement du cache d'une conversation sur disque (voir Save-CacheConversation)
-        '--slot-save-path', "`"$KvDir`""
-    )
-    if ($Models[$Modele].gpuAttn) {
-        # Toute l'attention + le cache sur la RTX 3060 Ti, les 40 couches d'experts sur le CPU.
-        # Mesure (Q4, 08/12/2026) : 25,6 tok/s au lieu de 6,9 avec --fit ; 19,5 au lieu de 3,5 a 64k tokens.
-        # --fit ne mettait que 10 couches sur 40 sur le GPU : l'attention des 30 autres tournait sur le CPU.
-        # 41 = les 40 couches + la couche MTP (blk.40), dont les experts ne tiennent plus en VRAM.
-        # MTP (prediction multi-tokens integree au modele) : ~36 tok/s au lieu de ~25 (mesure 08/12/2026),
-        # au prix d'une lecture de prompt un peu plus lente (echauffement ~545 tok/s au lieu de ~630). Pour l'enlever : -SansMTP.
-        $srvArgs += @('--fit', 'off', '-ngl', '99', '--n-cpu-moe', '41')
-        # Uncensored : la modification du modele desaccorde sa couche MTP (43 % de tokens acceptes) -> plus lent avec, donc pas de MTP.
-        # MTP seulement a 128k : son contexte de brouillon prend de la VRAM, et a 256k / 512k la carte est deja pleine.
-        if ((Test-MtpActif)) {
-            # contexte de brouillon MTP : lots de 512 et cache q8_0 (sinon il reserve ~2 Go de tampons pour rien)
-            # + ngram-mod (mesure 16/12/2026, UD 128k) : reecriture 33,5 -> 49,8 tok/s, code neuf inchange (28,7 -> 29,0)
-            $srvArgs += @('--spec-type', 'draft-mtp,ngram-mod', '--spec-draft-n-max', [string]$moteur.mtp, '--spec-draft-n-ubatch', '512', '-ctkd', 'q8_0', '-ctvd', 'q8_0')
-        } else {
-            # sans MTP : predicteur par repetition du texte deja present (aucune VRAM). Mesure 16/12/2026 (Uncensored, 256k) :
-            # reecriture d'un fichier 22,6 -> 48,3 tok/s, code neuf inchange (22,5). Un petit modele devineur (Qwen3 0.6B) est refuse : vocabulaire incompatible.
-            $srvArgs += @('--spec-type', 'ngram-mod')
-        }
-    } else {
-        # autre modele : couches sur la carte mesurees par le Labo LLM pour ce contexte, sinon --fit (automatique)
-        $pr = Get-ProfilModele $Modele $Ctx
-        if ($pr -and $null -ne $pr.ngl) {
-            $srvArgs += @('--fit', 'off', '-ngl', [string]$pr.ngl)
-            if ([int]$pr.n_cpu_moe -gt 0) { $srvArgs += @('--n-cpu-moe', [string]$pr.n_cpu_moe) }
-        } else { $srvArgs += @('--fit', 'on', '--fit-target', [string](Get-MargeCarte $Machine)) }
-    }
-    # Un profil de répartition CPU/GPU ne modifie pas le choix du projecteur.
-    $capacites = Get-CapacitesModele $Model
-    if ($capacites.vision) {
-        $srvArgs += @('--mmproj', "`"$($capacites.projector)`"")
-        # Les profils du Labo sont mesurés sans projecteur. Préserver la VRAM réservée au modèle.
-        # Petite carte : le projecteur (~0,9 Go) prendrait la place de couches du modele ; seules les images sont lues moins vite.
-        if ($Models[$Modele].gpuAttn -or $pr -or $Model -match 'qwen4-35b-a3b' -or (Get-VramUtile $Machine) -lt 10) { $srvArgs += '--no-mmproj-offload' }
-    }
-    if ($Effort -eq 'bas') { $srvArgs += @('--reasoning-effort', 'low') }
-    if (Test-Path $UiConfig) { $srvArgs += @('--ui-config-file', "`"$((Resolve-Path $UiConfig).Path)`"") }
-    return $srvArgs
-}
+. (Join-Path $PSScriptRoot 'serveur.ps1')   # options et lancement du serveur
 
-function Get-TailleModeleGo {
-    $d = Split-Path $Model -Parent
-    $n = [IO.Path]::GetFileName($Model) -replace '-0000\d-of-(\d{5})\.gguf$', '-*-of-$1.gguf'
-    return ((Get-ChildItem -LiteralPath $d -Filter $n -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1GB)
-}
-function Test-MtpActif { return (-not $SansMTP) -and $Models[$Modele].mtp -and $Ctx -le 131072 }
-
-# Memoire des essais de cache : { cle, taille, libre } = "cette taille a deborde quand la carte avait <libre> Mo libres".
-# Au demarrage suivant, une taille qui a deja deborde avec autant ou moins de place n'est plus essayee : le modele n'est
-# charge qu'une fois (~30 s de gagnees). Un essai reussi efface les echecs qu'il contredit, et un echec est oublie apres 7 jours :
-# un accident isole ne doit pas priver le serveur de son meilleur cache pour toujours.
-$EssaisVram = Join-Path $AiDir 'claude-llama-8080.essais-vram.json'
-function Get-VramLibre {
-    try { return [int](@(& nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>$null)[0]) } catch { return -1 }
-}
-function Read-EssaisVram {
-    if (-not (Test-Path -LiteralPath $EssaisVram)) { return @() }
-    try { return @([IO.File]::ReadAllText($EssaisVram) | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.cle -and $_.libre -gt 0 -and [string]$_.jour -ge (Get-Date).AddDays(-7).ToString('yyyy-MM-dd') }) } catch { return @() }
-}
-function Select-TaillesCache($tailles, $essais, [string]$cle, [int]$libre) {
-    if ($libre -le 0) { return @($tailles) }
-    return @($tailles | Where-Object { $t = $_; $t -eq 0 -or -not @($essais | Where-Object { $_.cle -eq $cle -and [int]$_.taille -eq $t -and [int]$_.libre -ge $libre }).Count })
-}
-function Add-EssaiVram($essais, [string]$cle, [int]$taille, [int]$libre, [bool]$ok) {
-    if ($libre -le 0 -or $taille -le 0) { return @($essais) }
-    if ($ok) { return @($essais | Where-Object { $_ -and -not ($_.cle -eq $cle -and [int]$_.taille -le $taille -and [int]$_.libre -ge $libre) }) }
-    $reste = @($essais | Where-Object { $_ -and -not ($_.cle -eq $cle -and [int]$_.taille -eq $taille -and [int]$_.libre -le $libre) })
-    return @(@($reste) + @([pscustomobject]@{ cle = $cle; taille = $taille; libre = $libre; jour = (Get-Date).ToString('yyyy-MM-dd') }) | Select-Object -Last 40)
-}
-function Save-EssaiVram([string]$cle, [int]$taille, [int]$libre, [bool]$ok) {
-    try { [IO.File]::WriteAllText($EssaisVram, (ConvertTo-Json -InputObject @(Add-EssaiVram (Read-EssaisVram) $cle $taille $libre $ok) -Compress)) } catch { }
-}
-
-function Start-ServerProcess($srvArgs, $signature) {
-    # Cache GPU des experts (seulement quand les experts sont sur le CPU). Tailles essayees dans l'ordre :
-    # si l'echauffement lit trop lentement, la VRAM a deborde en memoire partagee et le serveur est relance avec
-    # un cache plus petit (seuil et taille : voir Get-ReglagesMoteur).
-    # Une autre appli qui occupe la carte (jeu, editeur Godot...) peut provoquer ce repli.
-    $moteur = Get-ReglagesMoteur
-    $seuil = $moteur.seuil
-    # 256k / 512k : pas de cache d'experts (la VRAM est prise par le cache d'attention, voir $ProfilsContexte)
-    $plafond = $moteur.cache
-    $tailles = @(0)
-    if ($Models[$Modele].gpuAttn -and $plafond -gt 0) {
-        $tailles = @(@($plafond, 1536, 1024, 768, 512) | Where-Object { $_ -le $plafond } | Select-Object -Unique) + 0
-    }
-    $cleVram = '{0}|{1}|{2}|{3}' -f [IO.Path]::GetFileName($Model), $Ctx, $moteur.ub, $VersionMoteur
-    $prevues = $tailles
-    $tailles = Select-TaillesCache $tailles (Read-EssaisVram) $cleVram (Get-VramLibre)
-    if ($tailles[0] -ne $prevues[0]) { Say "La carte graphique est deja en partie occupee : cache de $($tailles[0]) Mo choisi d'emblee (les plus gros ont deja deborde)." DarkGray }
-    foreach ($taille in $tailles) {
-        $libreAvant = Get-VramLibre
-        $args2 = $srvArgs
-        # cpu-share 0.9 : le CPU calcule 90 % des experts absents du cache au lieu de les envoyer au GPU
-        # (mesure : 47,9 tok/s a 0.9, 47,4 a 0.95, 40,9 a 1.0 ; sans ce reglage le cache RALENTIT : 28 tok/s)
-        # llama.cpp recent : 0 sans MTP (voir $ReglagesRecents)
-        if ($taille -gt 0) { $args2 = $srvArgs + @('--moe-cache-mib', $taille, '--moe-cache-cpu-share', $moteur.part) }
-        $txt = if ($taille -gt 0) { "cache GPU des experts $taille Mo" } else { 'sans cache GPU des experts' }
-        Say "Demarrage du serveur Qwen, $txt (fenetre reduite 'llama-server'; la fermer arrete le serveur)..." Cyan
-        # variable lue par llama-server au demarrage, remise ensuite comme avant
-        $grapheAvant = $env:LLAMA_MOE_CACHE_IN_GRAPH
-        $env:LLAMA_MOE_CACHE_IN_GRAPH = if ($moteur.graphe) { $moteur.graphe } else { $null }
-        try { $proc = Start-Process -FilePath $Server -ArgumentList $args2 -WindowStyle Minimized -PassThru }
-        finally { $env:LLAMA_MOE_CACHE_IN_GRAPH = $grapheAvant }
-        $watch = [Diagnostics.Stopwatch]::StartNew()
-        $pret = $false
-        for ($i = 0; $i -lt 300; $i++) {
-            Start-Sleep -Seconds 1
-            # le serveur s'est arrete pendant le chargement (option inconnue, VRAM pleine...) : inutile d'attendre 5 minutes.
-            # (teste avant de l'interroger : un autre serveur a pu prendre le port entre-temps)
-            if ($proc.HasExited) {
-                Say "llama-server s'est arrete pendant le chargement (code $($proc.ExitCode)). Fin du journal :" Red
-                if (Test-Path $LogFile) { Get-Content $LogFile -Tail 15 | ForEach-Object { Say "  $_" DarkGray } }
-                if ($taille -gt 0) { Say "Nouvel essai avec un cache plus petit." Yellow; break }
-                throw "Le serveur Qwen n'a pas demarre. Journal complet : $LogFile"
-            }
-            if ((Get-ServerCtx) -ge $MinCtx) {
-                $owner = Get-PortOwner
-                if ($owner -ne $proc.Id) { throw "Un autre serveur (PID $owner) a pris le port $Port pendant le chargement. Fermez les fenetres 'llama-server' puis relancez." }
-                $pret = $true; break
-            }
-            if ($i -gt 0 -and $i % 30 -eq 0) { Say ("  ... chargement en cours ({0:N0} s)" -f $watch.Elapsed.TotalSeconds) DarkGray }
-        }
-        if (-not $pret) {
-            if ($proc.HasExited) { continue }
-            throw "Le serveur Qwen n'a pas repondu apres 5 minutes. Voir le journal : $LogFile"
-        }
-        Say ("Serveur Qwen pret sur $BaseUrl (contexte $Ctx, $txt, charge en {0:N0} s)." -f $watch.Elapsed.TotalSeconds) Green
-        $vitesse = Invoke-Warmup $(if ($moteur.ecrit) { 64 } else { 1 })
-        if ($vitesse -lt 0) { Start-Sleep -Seconds 2 }
-        if ($proc.HasExited) {
-            # plante pendant le 1er gros lot (memoire GPU insuffisante, par exemple)
-            Say "llama-server s'est arrete pendant l'echauffement (code $($proc.ExitCode)). Fin du journal :" Red
-            if (Test-Path $LogFile) { Get-Content $LogFile -Tail 15 | ForEach-Object { Say "  $_" DarkGray } }
-            if ($taille -gt 0) { Say "Nouvel essai avec un cache plus petit." Yellow; continue }
-            throw "Le serveur Qwen s'est arrete. Journal complet : $LogFile"
-        }
-        if ($vitesse -lt 0) { Say "Le serveur reste en marche, sans echauffement (il peut etre plus lent au debut)." Yellow }
-        # un cache reduit ecrit normalement un peu moins vite : limite plus basse pour les essais suivants
-        $minEcr = if ($taille -eq $plafond) { $moteur.ecrit } else { [Math]::Min($moteur.ecrit, 26) }
-        $ecr = $script:EcritureEchauffement
-        $ecrLente = $ecr -gt 0 -and $ecr -lt $minEcr
-        if ($taille -eq 0 -or $vitesse -lt 0 -or ($vitesse -ge $seuil -and -not $ecrLente)) {
-            [IO.File]::WriteAllLines($SrvState, [string[]]@($proc.Id, $signature))
-            if ($vitesse -ge $seuil -and -not $ecrLente) { Save-EssaiVram $cleVram $taille $libreAvant $true }
-            Invoke-RechargementDemande   # conversation reprise pendant ce demarrage en arriere-plan
-            return
-        }
-        $lent = if ($ecrLente) { 'Ecriture a {0:N0}' -f $ecr } else { 'Lecture a {0:N0}' -f $vitesse }
-        Save-EssaiVram $cleVram $taille $libreAvant $false
-        Say "$lent tok/s seulement : la VRAM deborde avec $taille Mo de cache. Redemarrage avec moins de cache..." Yellow
-        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue; [void]$proc.WaitForExit(15000); Start-Sleep -Seconds 1
-    }
-}
-
-function Set-ClaudeToQwen {
-    New-Item -Path $RegPath -Force | Out-Null
-    $models = '[{"name":"' + $ModelId + '","labelOverride":"' + $ModelLabel + '"}]'
-    $values = [ordered]@{
-        inferenceProvider          = 'gateway'
-        inferenceCredentialKind    = 'static'
-        inferenceGatewayBaseUrl    = $BaseUrl
-        inferenceGatewayApiKey     = 'local'
-        inferenceGatewayAuthScheme = 'bearer'
-        inferenceModels            = $models
-    }
-    foreach ($k in $values.Keys) { New-ItemProperty -Path $RegPath -Name $k -Value $values[$k] -PropertyType String -Force | Out-Null }
-    New-ItemProperty -Path $RegPath -Name 'modelDiscoveryEnabled' -Value 0 -PropertyType DWord -Force | Out-Null
-    New-ItemProperty -Path $RegPath -Name 'inferenceStreamIdleTimeoutSec' -Value 1800 -PropertyType DWord -Force | Out-Null
-    Say "Claude Desktop est configure pour utiliser Qwen local." Green
-}
-
-# valeurs posees par Set-ClaudeToQwen : seules celles-ci sont retirees (les autres strategies Claude restent intactes)
-$QwenRegValues = @('inferenceProvider', 'inferenceCredentialKind', 'inferenceGatewayBaseUrl', 'inferenceGatewayApiKey',
-                   'inferenceGatewayAuthScheme', 'inferenceModels', 'modelDiscoveryEnabled', 'inferenceStreamIdleTimeoutSec')
-
-function Set-ClaudeToAnthropic {
-    if (-not (Test-Path $RegPath)) { Say "Claude Desktop n'etait pas branche sur Qwen." Green; return }
-    foreach ($name in $QwenRegValues) { Remove-ItemProperty -Path $RegPath -Name $name -ErrorAction SilentlyContinue }
-    $key = Get-Item $RegPath
-    if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) { Remove-Item -Path $RegPath -Force }
-    Say "Configuration Qwen retiree de Claude Desktop." Green
-}
-
-function Read-CcSettings {
-    if (Test-Path $CcSettings) {
-        $raw = [IO.File]::ReadAllText($CcSettings)
-        if ($raw.Trim()) { return ($raw | ConvertFrom-Json) }
-    }
-    return [pscustomobject]@{}
-}
-
-function Write-CcSettings($obj) {
-    $json = $obj | ConvertTo-Json -Depth 30
-    [IO.File]::WriteAllText($CcSettings, $json, (New-Object System.Text.UTF8Encoding($false)))
-}
-
-function Read-LeanState {
-    $st = [pscustomobject]@{ added = @(); env = [pscustomobject]@{}; keys = [pscustomobject]@{} }
-    if (Test-Path $LeanState) {
-        $old = Get-Content $LeanState -Raw | ConvertFrom-Json
-        if ($old.PSObject.Properties['added']) { $st.added = @($old.added) }
-        if ($old.PSObject.Properties['env'])   { $st.env = $old.env }
-        if ($old.PSObject.Properties['keys'])  { $st.keys = $old.keys }
-    }
-    return $st
-}
-
-# Pose $valeurs dans $obj ; note dans $trace la valeur d'origine (absente ou non) de chaque nom la 1re fois.
-function Set-Tracked($obj, $valeurs, $trace) {
-    $n = 0
-    foreach ($k in $valeurs.Keys) {
-        $cur = $obj.PSObject.Properties[$k]
-        if (-not $trace.PSObject.Properties[$k]) {
-            $trace | Add-Member $k ([pscustomobject]@{ had = [bool]$cur; value = $(if ($cur) { $cur.Value } else { $null }) })
-        }
-        if (-not $cur -or $cur.Value -ne $valeurs[$k]) { $obj | Add-Member $k $valeurs[$k] -Force; $n++ }
-    }
-    return $n
-}
-
-# Remet chaque nom de $trace a sa valeur d'origine (ou le retire s'il n'existait pas).
-function Restore-Tracked($obj, $trace) {
-    foreach ($p in $trace.PSObject.Properties) {
-        if ($p.Value.had) { $obj | Add-Member $p.Name $p.Value.value -Force }
-        else { $obj.PSObject.Properties.Remove($p.Name) }
-    }
-}
-
-function Enable-LeanMode {
-    $s = Read-CcSettings
-    $st = Read-LeanState
-    if (-not $s.PSObject.Properties['permissions']) { $s | Add-Member permissions ([pscustomobject]@{}) }
-    if (-not $s.permissions.PSObject.Properties['deny']) { $s.permissions | Add-Member deny @() }
-    $deny = @($s.permissions.deny)
-    $added = @($LeanDeny | Where-Object { $deny -notcontains $_ })
-    if ($added.Count -gt 0) { $s.permissions.deny = @($deny + $added) }
-    if (-not $s.PSObject.Properties['env']) { $s | Add-Member env ([pscustomobject]@{}) }
-    $nEnv = Set-Tracked $s.env $LeanEnv $st.env
-    $nKeys = Set-Tracked $s $LeanKeys $st.keys
-    if ($added.Count + $nEnv + $nKeys -gt 0) {
-        # copie de securite des reglages d'origine, seulement a la 1re activation (pas d'un etat deja "leger")
-        if (-not (Test-Path $LeanState)) { Copy-Item $CcSettings "$CcSettings.avant-mode-leger" -Force -ErrorAction SilentlyContinue }
-        Write-CcSettings $s
-    }
-    # garde la trace de tout ce que ce script a pose (y compris lors d'un Connect precedent)
-    $st.added = @((@($st.added) + $added) | Where-Object { $_ } | Select-Object -Unique)
-    [IO.File]::WriteAllText($LeanState, ($st | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
-    Say "Mode leger actif : $($LeanDeny.Count) outils/MCP masques, $($LeanEnv.Count) variables et $($LeanKeys.Count) reglages pour Qwen ($($added.Count + $nEnv + $nKeys) changements)." Green
-}
-
-function Disable-LeanMode {
-    if (-not (Test-Path $LeanState)) { Say "Mode leger deja inactif." Green; return }
-    $st = Read-LeanState
-    $mine = @($st.added)
-    $s = Read-CcSettings
-    if ($s.PSObject.Properties['permissions'] -and $s.permissions.PSObject.Properties['deny']) {
-        $rest = @($s.permissions.deny | Where-Object { $mine -notcontains $_ })
-        if ($rest.Count -gt 0) { $s.permissions.deny = $rest } else { $s.permissions.PSObject.Properties.Remove('deny') }
-        if (@($s.permissions.PSObject.Properties).Count -eq 0) { $s.PSObject.Properties.Remove('permissions') }
-    }
-    # recree le bloc env s'il a ete supprime entre-temps, pour y remettre les valeurs d'origine de l'utilisateur
-    if (-not $s.PSObject.Properties['env']) { $s | Add-Member env ([pscustomobject]@{}) }
-    Restore-Tracked $s.env $st.env
-    if (@($s.env.PSObject.Properties).Count -eq 0) { $s.PSObject.Properties.Remove('env') }
-    Restore-Tracked $s $st.keys
-    Write-CcSettings $s
-    Remove-Item $LeanState -Force
-    Say "Mode leger retire : tous les outils et reglages d'origine sont revenus." Green
-}
+. (Join-Path $PSScriptRoot 'bureau-claude.ps1')   # Claude Desktop et mode leger
 
 # Resume des dernieres requetes du serveur (journal) : tokens relus / repris du cache, vitesses, MTP.
 # Une nouvelle session qui relit ~20 000 tokens = le cache n'a pas servi ; quelques centaines = tout va bien.
@@ -883,11 +630,36 @@ function Show-QwenEtat {
     return $up
 }
 
+# Le demarrage en arriere-plan garde le verrou jusqu'a la fin de l'echauffement : l'arreter AVANT d'attendre ce verrou,
+# sinon « Arreter » attendait la fin du chargement qu'il devait couper.
 function Stop-QwenServer {
-    # un demarrage en arriere-plan en cours relancerait le serveur (ou un autre essai de cache) : l'arreter d'abord
+    $coupe = Stop-DemarrageEnCours
+    # 75 s : le Labo abandonne au bout de 90 s ; garder une longue conversation sur disque prend ~6 s
+    Invoke-ServeurExclusif { Stop-QwenSousVerrou $coupe } 75000
+}
+function Stop-DemarrageEnCours {
     $bg = Get-DemarrageEnCours
     if ($bg) { Stop-Process -Id $bg.Id -Force -ErrorAction SilentlyContinue; [void]$bg.WaitForExit(5000); Say "Demarrage en arriere-plan interrompu." Yellow }
     Remove-Item $DemarrageEtat -Force -ErrorAction SilentlyContinue
+    return [bool]$bg
+}
+# llama-server du Hub encore en chargement, sans port ouvert : son lanceur vient d'etre coupe, il resterait en memoire
+function Get-MoteursEnChargement {
+    return @(Get-CimInstance Win32_Process -Filter "Name='llama-server.exe'" -ErrorAction SilentlyContinue | Where-Object {
+        $_.CommandLine -match ('(?:^|\s)--port(?:=|\s+)"?' + $Port + '"?(?:\s|$)') })
+}
+function Stop-QwenSousVerrou([bool]$coupe = $false) {
+    # un autre demarrage a pu commencer pendant l'attente du verrou
+    if (Stop-DemarrageEnCours) { $coupe = $true }
+    if ($coupe) {
+        foreach ($m in Get-MoteursEnChargement) {
+            $pm = Get-Process -Id $m.ProcessId -ErrorAction SilentlyContinue
+            if ($pm) { Stop-Process -Id $pm.Id -Force -ErrorAction SilentlyContinue; [void]$pm.WaitForExit(15000) }
+        }
+        Remove-Item $SrvState -Force -ErrorAction SilentlyContinue
+        Say 'Chargement du serveur Qwen annule : carte graphique et memoire liberees.' Green
+        return
+    }
     $w = Get-ServerProcess
     if (-not $w) { Say "Aucun serveur Qwen en marche." Green; return }
     if ($w.Name -ne 'llama-server.exe') { throw "Le port $Port est occupe par '$($w.Name)' (PID $($w.ProcessId)), pas par llama-server : rien n'est arrete." }
@@ -979,6 +751,7 @@ $MethodeAttente = 'Never block on a wait: no sleep, until or while loop that wai
     'longer than 2 minutes with run_in_background, then do other useful work or end your turn. You are called back automatically when it ends.'
 $GardeBoucleScript = Join-Path $PSScriptRoot 'garde-boucle.ps1'
 $VerifTestsScript = Join-Path $PSScriptRoot 'verif-tests.ps1'
+$GitAutoScript = Join-Path $PSScriptRoot 'git-auto.ps1'
 $RappelRelectureScript = Join-Path $PSScriptRoot 'rappel-relecture.ps1'
 function Get-HookSon($wav) {
     return [ordered]@{ type = 'command'; timeout = 10; command = "powershell -NoProfile -Command `"(New-Object Media.SoundPlayer '$wav').PlaySync()`"" }
@@ -1054,187 +827,11 @@ function Get-ConversationCount($dossier) {
     return @(Get-ChildItem (Join-Path $QwenConfigDir "projects\$cle") -Filter '*.jsonl' -ErrorAction SilentlyContinue).Count
 }
 
-# ---------- Cache des conversations sur disque ----------
-# Mesure 10/12/2026 (uncensored, conversation de 34 959 tokens) : apres un redemarrage du serveur, la reprise relisait
-# toute la conversation (plus d'une minute) ; avec le cache recharge (1,8 s) : 76 tokens relus, reponse en 13 s.
-# Sauvegarde 1,7 s, ~36 Ko par token (1,2 Go pour 35k tokens). Sauvegarde a la fin de chaque session (si >= 8 000
-# tokens), rechargement avant "Reprendre la derniere". Fichiers : $KvDir\<modele>-<conversation>.bin.
-$KvMinTokens = 8000
-$KvMaxGo = 20          # au-dela, les plus anciens sont supprimes
-$KvMaxJours = 14
-$KvEtat = Join-Path $KvDir 'slot.txt'   # "<PID du serveur> <conversation>" : ce que contient l'emplacement du serveur
-
-function Get-DerniereSession($dossier) {
-    $cle = $dossier -replace '[^A-Za-z0-9]', '-'
-    return Get-ChildItem (Join-Path $QwenConfigDir "projects\$cle") -Filter '*.jsonl' -ErrorAction SilentlyContinue |
-           Sort-Object LastWriteTime -Descending | Select-Object -First 1
-}
-
-# cle du modele charge par le serveur (q4 / uncensored), ou $null
-function Get-ModeleServeur {
-    try { $f = [IO.Path]::GetFileName([string](Invoke-RestMethod "$BaseUrl/props" -TimeoutSec 3).model_path) } catch { return $null }
-    return @($Models.Keys | Where-Object { [IO.Path]::GetFileName($Models[$_].file) -eq $f }) | Select-Object -First 1
-}
-
-# Conversation d'essai (banc agent, essais dans %TEMP%) : jamais reprise, son cache de ~3 Go ne sert a rien. Le 26/12/2026,
-# pres de la moitie des 20 Go venait du banc et chassait de vraies conversations.
-function Test-ConversationEssai([string]$dossierProjet) {
-    $nom = [IO.Path]::GetFileName($dossierProjet)
-    foreach ($t in [IO.Path]::GetTempPath(), "$env:LOCALAPPDATA\Temp") {   # GetTempPath peut rendre un nom court (BENJAM~1)
-        if ($nom.StartsWith(($t.TrimEnd('\') -replace '[^A-Za-z0-9]', '-'), [StringComparison]::OrdinalIgnoreCase)) { return $true }
-    }
-    return $false
-}
-
-function Limit-CacheConversations {
-    # les conversations d'essai deja gardees partent les premieres, puis les plus anciennes
-    $essais = @{}
-    Get-ChildItem (Join-Path $QwenConfigDir 'projects') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-ConversationEssai $_.FullName } |
-        ForEach-Object { Get-ChildItem $_.FullName -Filter '*.jsonl' -File -ErrorAction SilentlyContinue } | ForEach-Object { $essais[$_.BaseName] = $true }
-    $fic = @(Get-ChildItem $KvDir -Filter '*.bin' -ErrorAction SilentlyContinue |
-             Sort-Object @{ Expression = { [bool]$essais[$_.BaseName.Substring([Math]::Max(0, $_.BaseName.Length - 36))] } }, @{ Expression = 'LastWriteTime'; Descending = $true })
-    $total = 0
-    foreach ($f in $fic) {
-        $total += $f.Length
-        if ($f.LastWriteTime -lt (Get-Date).AddDays(-$KvMaxJours) -or $total -gt $KvMaxGo * 1GB) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }
-    }
-}
-
-# Fin de session : sauvegarde l'emplacement du serveur sous le nom de la conversation qui vient d'etre utilisee.
-function Save-CacheConversation($dossier, [datetime]$depuis) {
-    $conv = Get-DerniereSession $dossier
-    if (-not $conv -or $conv.LastWriteTime -lt $depuis -or (Test-ConversationEssai $conv.DirectoryName)) { return }
-    $m = Get-ModeleServeur
-    $owner = Get-PortOwner
-    if (-not $m -or -not (Test-ServerOwned $owner)) { return }   # serveur d'un autre programme : pas d'option de sauvegarde
-    try { $slot = @(Invoke-RestMethod "$BaseUrl/slots" -TimeoutSec 3) | ForEach-Object { $_ } | Select-Object -First 1 } catch { return }
-    if (-not $slot -or $slot.is_processing) { return }
-    [IO.File]::WriteAllText($KvEtat, "$owner $($conv.BaseName)")
-    if ([int]$slot.n_prompt_tokens -lt $KvMinTokens) { return }
-    if ((Get-Item $KvDir).PSDrive.Free -lt 30GB) { Say "Cache de la conversation non sauvegarde : moins de 30 Go libres sur le disque." DarkYellow; return }
-    try {
-        $body = @{ filename = "$m-$($conv.BaseName).bin" } | ConvertTo-Json
-        $r = Invoke-RestMethod "$BaseUrl/slots/0?action=save" -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 180
-        Say ("Cache de la conversation sauvegarde ({0:N0} tokens, {1:N1} Go, {2:N1} s) : reprise immediate, meme apres un redemarrage du serveur." -f $r.n_saved, ($r.n_written / 1GB), ($r.timings.save_ms / 1000)) DarkGray
-    } catch { Say "Cache de la conversation non sauvegarde ($($_.Exception.Message))." DarkYellow }
-    Limit-CacheConversations
-}
-
-# $true s'il existe un cache disque pour la derniere conversation du dossier et le modele choisi
-function Test-CacheConversation($dossier) {
-    $conv = Get-DerniereSession $dossier
-    return [bool]($conv -and (Test-Path (Join-Path $KvDir "$Modele-$($conv.BaseName).bin")))
-}
-
-# Avant "Reprendre la derniere" : recharge le cache de cette conversation, sauf si l'emplacement du serveur la contient deja.
-function Restore-CacheConversation($dossier) {
-    $conv = Get-DerniereSession $dossier
-    if (-not $conv) { return }
-    $f = Join-Path $KvDir "$Modele-$($conv.BaseName).bin"
-    if (-not (Test-Path $f)) { return }
-    $owner = Get-PortOwner
-    $etat = if (Test-Path $KvEtat) { [string](Get-Content $KvEtat -TotalCount 1) } else { '' }
-    if ($etat -eq "$owner $($conv.BaseName)") { return }
-    Say ("Rechargement du cache de la conversation ({0:N1} Go)..." -f ((Get-Item $f).Length / 1GB)) Cyan
-    try {
-        $body = @{ filename = [IO.Path]::GetFileName($f) } | ConvertTo-Json
-        $r = Invoke-RestMethod "$BaseUrl/slots/0?action=restore" -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 180
-        [IO.File]::WriteAllText($KvEtat, "$owner $($conv.BaseName)")
-        Say ("Cache recharge : {0:N0} tokens en {1:N1} s, la conversation ne sera pas relue." -f $r.n_restored, ($r.timings.restore_ms / 1000)) Green
-    } catch { Say "Cache non recharge ($($_.Exception.Message)) : la conversation sera relue au 1er message." Yellow }
-}
-
-# ---------- Sauvegarde a l'arret, rechargement a la reprise (16/12/2026) ----------
-# Un serveur arrete (bouton, arret automatique, Labo, reglages changes) perd la memoire de la derniere conversation :
-# a 250k, la relire prend ~8 min (banc du 16/12/2026). On la sauvegarde donc juste avant chaque arret (~6 s pour 135k
-# jetons, 4 Go) et on la recharge quand cette conversation est reprise apres un redemarrage. Pas de sauvegarde apres
-# chaque reponse : 4 Go ecrits a chaque tour useraient le SSD, et tant que le serveur tourne, --cache-ram garde deja
-# les conversations recentes en RAM. Nom : <modele>-c<contexte>-<conversation>.bin (un cache ne se recharge que
-# dans un serveur de meme modele et meme contexte). Journal : $KvDir\journal.txt.
-$KvDemande = Join-Path $KvDir 'a-recharger.txt'
-$KvJournal = Join-Path $KvDir 'journal.txt'
-
-function Write-JournalCache([string]$action, $jetons, $secondes, [string]$conv) {
-    $l = '{0:yyyy-MM-dd HH:mm:ss};{1};{2};{3:0.0};{4}' -f (Get-Date), $action, $jetons, $secondes, $conv
-    try { [IO.File]::AppendAllText($KvJournal, "$l`r`n") } catch {}
-}
-
-# Derniere conversation Qwen ecrite, tous projets confondus : c'est elle qui occupe l'unique emplacement du serveur
-function Get-ConversationRecente {
-    return Get-ChildItem (Join-Path $QwenConfigDir 'projects') -Directory -ErrorAction SilentlyContinue |
-           ForEach-Object { Get-ChildItem $_.FullName -Filter '*.jsonl' -File -ErrorAction SilentlyContinue } |
-           Sort-Object LastWriteTime -Descending | Select-Object -First 1
-}
-
-function Get-ConversationParId([string]$id) {
-    return Get-ChildItem (Join-Path $QwenConfigDir 'projects') -Directory -ErrorAction SilentlyContinue |
-           ForEach-Object { Get-Item (Join-Path $_.FullName "$id.jsonl") -ErrorAction SilentlyContinue } | Select-Object -First 1
-}
-
-function Get-NomCache([string]$modele, [int]$ctx, [string]$conv) { return "$modele-c$ctx-$conv.bin" }
-
-# Avant un arret : sauvegarde la conversation de l'emplacement si elle a servi depuis le demarrage du serveur
-function Save-SlotAvantArret {
-    try {
-        $owner = Get-PortOwner
-        if (-not $owner -or -not (Test-ServerOwned $owner)) { return }
-        $debut = (Get-Process -Id $owner -ErrorAction Stop).StartTime
-        $conv = Get-ConversationRecente
-        if (-not $conv -or $conv.LastWriteTime -lt $debut) { return }   # rien de neuf depuis le demarrage
-        if (Test-ConversationEssai $conv.DirectoryName) { Write-JournalCache 'essai-ignore' 0 0 $conv.BaseName; return }
-        $slot = @(Invoke-RestMethod "$BaseUrl/slots" -TimeoutSec 3) | ForEach-Object { $_ } | Select-Object -First 1
-        if (-not $slot -or $slot.is_processing -or [int]$slot.n_prompt_tokens -lt $KvMinTokens) { return }
-        $m = Get-ModeleServeur
-        if (-not $m) { return }
-        if ((Get-Item $KvDir).PSDrive.Free -lt 30GB) { Write-JournalCache 'pas-de-place' $slot.n_prompt_tokens 0 $conv.BaseName; return }
-        $nom = Get-NomCache $m ([int]$slot.n_ctx) $conv.BaseName
-        $r = Invoke-RestMethod "$BaseUrl/slots/0?action=save" -Method Post -ContentType 'application/json' -Body (@{ filename = $nom } | ConvertTo-Json) -TimeoutSec 180
-        Write-JournalCache 'sauvegarde' $r.n_saved ($r.timings.save_ms / 1000) $conv.BaseName
-        Say ("Conversation gardee sur disque avant l'arret ({0:N0} jetons, {1:N1} s) : elle ne sera pas relue a la reprise." -f $r.n_saved, ($r.timings.save_ms / 1000)) DarkGray
-        Limit-CacheConversations
-    } catch { Write-JournalCache 'echec-sauvegarde' 0 0 $_.Exception.Message }
-}
-
-# A la preparation d'une conversation reprise : note quel cache recharger, puis le recharge si le serveur est pret
-# (sinon le demarrage en arriere-plan le fera, voir Start-QwenServer).
-function Request-RechargementConversation([string]$mode, [string]$id, [string]$dossier) {
-    $conv = if ($mode -eq 'pick' -and $id -match '^[0-9a-fA-F-]{8,}$') { Get-ConversationParId $id }
-            elseif ($mode -eq 'continue') { Get-DerniereSession $dossier } else { $null }
-    Remove-Item $KvDemande -Force -ErrorAction SilentlyContinue
-    if (-not $conv) { return }
-    [IO.File]::WriteAllText($KvDemande, $conv.FullName)
-    if (-not (Get-DemarrageEnCours)) { Invoke-RechargementDemande }
-}
-
-function Invoke-RechargementDemande {
-    if (-not (Test-Path $KvDemande)) { return }
-    $fic = [string](Get-Content $KvDemande -TotalCount 1)
-    Remove-Item $KvDemande -Force -ErrorAction SilentlyContinue
-    try {
-        $conv = Get-Item -LiteralPath $fic -ErrorAction Stop
-        $owner = Get-PortOwner
-        if (-not $owner -or -not (Test-ServerOwned $owner)) { return }
-        $debut = (Get-Process -Id $owner -ErrorAction Stop).StartTime
-        # conversation deja utilisee depuis ce demarrage : elle est dans le serveur (emplacement ou RAM), ne rien ecraser
-        if ($conv.LastWriteTime -ge $debut) { return }
-        $m = Get-ModeleServeur
-        $ctx = Get-ServerCtx
-        if (-not $m -or $ctx -le 0) { return }
-        $bin = Join-Path $KvDir (Get-NomCache $m $ctx $conv.BaseName)
-        if (-not (Test-Path $bin) -or (Get-Item $bin).LastWriteTime -ge $debut) { return }
-        $etat = if (Test-Path $KvEtat) { [string](Get-Content $KvEtat -TotalCount 1) } else { '' }
-        if ($etat -eq "$owner $($conv.BaseName)") { return }
-        Say ("Rechargement de la conversation ({0:N1} Go)..." -f ((Get-Item $bin).Length / 1GB)) Cyan
-        $r = Invoke-RestMethod "$BaseUrl/slots/0?action=restore" -Method Post -ContentType 'application/json' -Body (@{ filename = [IO.Path]::GetFileName($bin) } | ConvertTo-Json) -TimeoutSec 180
-        [IO.File]::WriteAllText($KvEtat, "$owner $($conv.BaseName)")
-        Write-JournalCache 'rechargement' $r.n_restored ($r.timings.restore_ms / 1000) $conv.BaseName
-        Say ("Conversation rechargee : {0:N0} jetons en {1:N1} s, elle ne sera pas relue." -f $r.n_restored, ($r.timings.restore_ms / 1000)) Green
-    } catch { Write-JournalCache 'echec-rechargement' 0 0 $_.Exception.Message }
-}
+. (Join-Path $PSScriptRoot 'cache-conversations.ps1')   # cache des conversations
 
 # Mode : new (nouvelle conversation), continue (derniere du dossier), pick (liste des conversations)
 # Permissions : manual, acceptEdits, plan, bypassPermissions. Web : ajoute l'outil WebFetch.
-function Start-ClaudeTerminal([string]$Mode = '', [string]$Permissions = 'manual', [bool]$Web = $false, [bool]$Sons = $false, [switch]$Decrire) {
+function Start-ClaudeTerminal([string]$Mode = '', [string]$Permissions = 'manual', [bool]$Web = $false, [bool]$Sons = $false, [switch]$Decrire, [switch]$Telephone) {
     if (-not $Mode) { $Mode = if ($Reprendre) { 'continue' } else { 'new' } }
     $exe = Find-ClaudeExe
     # 1er lancement : saute le choix du theme (la question de confiance de chaque dossier reste posee)
@@ -1276,6 +873,11 @@ function Start-ClaudeTerminal([string]$Mode = '', [string]$Permissions = 'manual
     if (Test-Path $StatusLineScript) {
         $cfgObj['statusLine'] = [ordered]@{ type = 'command'; command = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$StatusLineScript`""; padding = 0 }
     }
+    # lu par les hooks : niveau choisi (tests du projet) et droit de modifier le Hub lui-meme (garde-fichiers.ps1)
+    $vars['HUB_PERMISSIONS'] = $Permissions
+    $vars['HUB_DEVELOPPEUR'] = '0'
+    try { if (([IO.File]::ReadAllText((Join-Path $QwenConfigDir 'hub.json')) | ConvertFrom-Json).developpeur -eq $true) { $vars['HUB_DEVELOPPEUR'] = '1' } } catch { }
+    foreach ($k in 'HUB_PERMISSIONS', 'HUB_DEVELOPPEUR') { [Environment]::SetEnvironmentVariable($k, $vars[$k]) }
     $cfgObj['permissions'] = [ordered]@{ deny = $FiletDeny }
     # l'outil de lecture ne demande pas d'accord : il se limite au projet et aux fichiers joints (lecture\serveur.py)
     $cfgObj['permissions']['allow'] = @('mcp__fichiers__lire') + $(if ($Permissions -eq 'autoLocal') { $AutoLocalAllow } else { @() })
@@ -1298,11 +900,17 @@ function Start-ClaudeTerminal([string]$Mode = '', [string]$Permissions = 'manual
     # verification avant conclusion (verif-tests.ps1) : quand Qwen veut terminer, lance les tests du projet et le renvoie
     # corriger s'ils echouent (3 fois au plus). Banc agent 12/2026 : 4 reussites annoncees a tort, 3 tests ajoutes laisses casses.
     if (Test-Path $VerifTestsScript) {
-        $verif = [ordered]@{ type = 'command'; timeout = 300; command = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$VerifTestsScript`"" }
+        $verif = [ordered]@{ type = 'command'; timeout = 330; command = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$VerifTestsScript`"" }
         if ($h.Contains('Stop')) { $h['Stop'] = @($h['Stop']) + @([ordered]@{ hooks = @($verif) }) } else { $h['Stop'] = @([ordered]@{ hooks = @($verif) }) }
     }
+    # Git automatique (git-auto.ps1) : depot cree au 1er message si besoin ; la version de fin de reponse est faite par verif-tests.ps1
+    if (Test-Path $GitAutoScript) {
+        $h['UserPromptSubmit'] = @([ordered]@{ hooks = @([ordered]@{
+            type = 'command'; timeout = 120; command = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$GitAutoScript`"" }) })
+    }
     if ($h.Count) { $cfgObj['hooks'] = $h }
-    $cfg = Join-Path $PSScriptRoot 'qwen-terminal-settings.json'
+    # a part pour le telephone : une discussion ouverte sur le PC ne lui prete pas ses droits
+    $cfg = if ($Telephone) { Join-Path $QwenConfigDir 'reglages-telephone.json' } else { Join-Path $PSScriptRoot 'qwen-terminal-settings.json' }
     [IO.File]::WriteAllText($cfg, ([pscustomobject]$cfgObj | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
     $capacites = Get-CapacitesModele $Model
     if ($capacites.vision) {
@@ -1413,552 +1021,23 @@ function Start-Preparation {
     $script:Appliquer = $true
     $mode = $Session
     if ($mode -eq 'continue' -and (Get-ConversationCount $p.dossiers[0]) -eq 0) { $mode = 'new' }
-    if (-not (Get-DemarrageEnCours)) { if (Test-ServeurAJour) { Start-QwenServer } else { Start-ServeurArrierePlan } }
+    $suivante = if ($mode -eq 'pick') { $SessionId } elseif ($mode -eq 'continue') { [string](Get-DerniereSession $p.dossiers[0]).BaseName } else { '' }
+    if (-not (Get-DemarrageEnCours)) { if (Test-ServeurAJour) { Start-QwenServer; Save-SlotAvantArret -Changement -Suivante $suivante } else { Start-ServeurArrierePlan } }
     Request-RechargementConversation $mode $SessionId $p.dossiers[0]
-    $d = Start-ClaudeTerminal -Mode $mode -Permissions $p.permissions -Web ([bool]$p.web) -Sons ([bool]$p.sons) -Decrire
-    $d['permissions'] = $p.permissions
+    $niveau = if ($Distant) { Limit-Niveau ([string]$p.permissions) $NiveauDistant } else { [string]$p.permissions }
+    $d = Start-ClaudeTerminal -Mode $mode -Permissions $niveau -Web ([bool]$p.web) -Sons ([bool]$p.sons) -Decrire -Telephone:$Distant
+    $d['permissions'] = $niveau
+    Complete-SauvegardeSlot
     [IO.File]::WriteAllText($Sortie, ([pscustomobject]$d | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
 }
 
-# ---------------- Relecteur ----------------
-# -Action Relire (bouton "Relire" et relecture automatique de la fenetre de conversation du hub) : une 2e session
-# Claude Code sur Qwen, a contexte NEUF et en lecture seule (Read, Grep, Glob), relit les changements git du dossier
-# et ecrit son rapport (Markdown) dans -Sortie. Pourquoi : essai du 17/12/2026 (VIDEOTHEQUE, 1 h 50) :
-# l'auteur avait laisse 7 bugs (3 de securite, noms differents entre front et serveur...) qu'il ne voyait plus.
-$RelectureMaxCar = 180000     # ~50 000 jetons de changements au plus (lecture ~2 min a 500 tok/s)
-$RelectureDir = Join-Path $QwenConfigDir 'relectures'
-$RelectureMinutes = 25        # au-dela, le relecteur doit rendre son rapport avec ce qu'il a deja verifie
-if ($env:HUB_RELECTURE_MINUTES -as [double]) { $RelectureMinutes = [double]$env:HUB_RELECTURE_MINUTES }   # essais
+. (Join-Path $PSScriptRoot 'relecteur-session.ps1')   # session du relecteur
 
-# Claude Code (flux JSON) pour le relecteur : renvoie l'id de session, le texte du resultat, le nombre d'outils appeles.
-# Arrete au bout de $limiteSec (le texte est alors vide : l'appelant reprend la session pour obtenir le rapport).
-function Invoke-ClaudeRelecture($d, [string[]]$claudeArgs, [string]$dir, [string]$entree, [int]$limiteSec) {
-    $all = @($claudeArgs) + @('--output-format', 'stream-json', '--verbose')
-    $psi = New-Object Diagnostics.ProcessStartInfo $d.exe
-    $psi.Arguments = ($all | ForEach-Object { $x = [string]$_; if ($x -and $x -notmatch '[\s"]') { $x } else { '"' + ($x -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' } }) -join ' '
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
-    $psi.StandardOutputEncoding = [Text.Encoding]::UTF8; $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
-    $psi.WorkingDirectory = $dir
-    foreach ($k in @($psi.EnvironmentVariables.Keys)) { if ($k -match '^(CLAUDE_CODE_|CLAUDE_CONFIG_DIR$|ANTHROPIC_)') { $psi.EnvironmentVariables.Remove($k) } }
-    foreach ($k in $d.env.Keys) { $psi.EnvironmentVariables[$k] = [string]$d.env[$k] }
-    $pr = [Diagnostics.Process]::Start($psi)
-    $errT = $pr.StandardError.ReadToEndAsync()
-    $w = New-Object IO.StreamWriter($pr.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false)))
-    if ($entree) { $w.Write($entree) }
-    $w.Close()
-    $res = [ordered]@{ sid = ''; texte = ''; tours = 0; erreur = '' }
-    $limite = (Get-Date).AddSeconds($limiteSec)
-    $lecture = $null
-    while ($true) {
-        if (-not $lecture) { $lecture = $pr.StandardOutput.ReadLineAsync() }
-        if (-not $lecture.Wait(1000)) {
-            if ((Get-Date) -gt $limite) { & taskkill.exe /PID $pr.Id /T /F 2>$null | Out-Null; $res.erreur = 'limite de temps atteinte'; break }
-            continue
-        }
-        $l = $lecture.Result; $lecture = $null
-        if ($null -eq $l) { break }
-        try { $o = $l | ConvertFrom-Json } catch { continue }
-        switch ([string]$o.type) {
-            'system' { if ($o.subtype -eq 'init' -and $o.session_id) { $res.sid = [string]$o.session_id } }
-            'assistant' { foreach ($x in @($o.message.content)) { if ($x.type -eq 'tool_use') { $res.tours++ } } }
-            'result' { if ($o.subtype -eq 'success' -and -not $o.is_error) { $res.texte = ([string]$o.result).Trim() } else { $res.erreur = "$($o.subtype) $($o.result)".Trim() } }
-        }
-    }
-    if (-not $pr.HasExited) { [void]$pr.WaitForExit(5000) }
-    if (-not $res.texte -and -not $res.erreur) { $res.erreur = (($errT.Result -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 4) -join ' ') }
-    return [pscustomobject]$res
-}
+. (Join-Path $PSScriptRoot 'photos.ps1')   # photos du projet
 
-function Invoke-GitTexte([string]$dir, [string[]]$gitArgs) {
-    $psi = New-Object Diagnostics.ProcessStartInfo 'git'
-    $psi.Arguments = (@('-C', $dir, '-c', 'core.quotepath=off') + $gitArgs | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
-    $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
-    $pr = [Diagnostics.Process]::Start($psi)
-    $errT = $pr.StandardError.ReadToEndAsync()
-    $out = $pr.StandardOutput.ReadToEnd(); $pr.WaitForExit(); [void]$errT.Result
-    return [pscustomobject]@{ ok = ($pr.ExitCode -eq 0); texte = $out }
-}
+. (Join-Path $PSScriptRoot 'relecteur.ps1')   # relecteur
 
-# ---------------- Photos du projet (git) ----------------
-# Avant chaque session Qwen, si le dossier est suivi par git : une "photo" de tous ses fichiers (modifies et nouveaux
-# compris, sauf ignores par .gitignore et fichiers non suivis de plus de $PhotoMaxMo Mo), rangee dans
-# refs/qwen-photos/<date>. Sans toucher a l'index, aux branches ni aux fichiers : un commit hors branche, invisible
-# dans git log. -Action Restaurer remet les fichiers dans l'etat de la photo (en prenant d'abord une photo de l'etat
-# actuel, pour pouvoir annuler). Les fichiers crees apres la photo et jamais suivis par git ne sont pas supprimes.
-$PhotoMaxMo = 20
-$PhotosGardees = 30
-function Invoke-GitPhoto([string]$dir, [string[]]$gitArgs, [string]$index = '', [string]$entree = $null) {
-    $psi = New-Object Diagnostics.ProcessStartInfo 'git'
-    $psi.Arguments = (@('-C', $dir, '-c', 'core.quotepath=off', '-c', 'user.name=HUB IA', '-c', 'user.email=hub-ia@local') + $gitArgs |
-        ForEach-Object { if ($_ -match '[\s"]' -or $_ -eq '') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = ($null -ne $entree)
-    $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
-    if ($index) { $psi.EnvironmentVariables['GIT_INDEX_FILE'] = $index }
-    $pr = [Diagnostics.Process]::Start($psi)
-    if ($null -ne $entree) { $w = New-Object IO.StreamWriter($pr.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false))); $w.Write($entree); $w.Close() }
-    $errT = $pr.StandardError.ReadToEndAsync()
-    $out = $pr.StandardOutput.ReadToEnd(); $pr.WaitForExit()
-    return [pscustomobject]@{ ok = ($pr.ExitCode -eq 0); texte = $out.Trim(); erreur = $errT.Result.Trim() }
-}
-function Save-PhotoProjet([string]$dir, [string]$motif = 'avant session Qwen') {
-    if (-not $dir -or -not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
-    if ((Invoke-GitPhoto $dir @('rev-parse', '--is-inside-work-tree')).texte -ne 'true') { return $null }
-    $racine = (Invoke-GitPhoto $dir @('rev-parse', '--show-toplevel')).texte
-    $head = Invoke-GitPhoto $racine @('rev-parse', '--verify', '-q', 'HEAD')
-    $index = Join-Path $env:TEMP ("qwen-photo-{0}.idx" -f [guid]::NewGuid().ToString('N'))
-    try {
-        if ($head.ok) { [void](Invoke-GitPhoto $racine @('read-tree', 'HEAD') $index) } else { [void](Invoke-GitPhoto $racine @('read-tree', '--empty') $index) }
-        [void](Invoke-GitPhoto $racine @('add', '-u', '--', '.') $index)
-        $nouveaux = @((Invoke-GitPhoto $racine @('ls-files', '-o', '--exclude-standard', '-z')).texte -split "`0" | Where-Object { $_ } | Where-Object {
-            $f = Join-Path $racine $_; (Test-Path -LiteralPath $f -PathType Leaf) -and (Get-Item -LiteralPath $f).Length -le ($PhotoMaxMo * 1MB) })
-        if ($nouveaux.Count) { [void](Invoke-GitPhoto $racine @('add', '--pathspec-from-file=-', '--pathspec-file-nul') $index (($nouveaux -join "`0") + "`0")) }
-        $arbre = Invoke-GitPhoto $racine @('write-tree') $index
-        if (-not $arbre.ok) { return $null }
-    } finally { Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue }
-    # meme contenu que la derniere photo : on ne la double pas
-    $derniere = @(Get-PhotosProjet $racine) | Select-Object -First 1
-    if ($derniere -and $derniere.arbre -eq $arbre.texte) { return @(Get-PhotosProjet $racine 1) | Select-Object -First 1 }
-    $parent = if ($head.ok) { @('-p', $head.texte) } else { @() }
-    $commit = Invoke-GitPhoto $racine (@('commit-tree', $arbre.texte) + $parent + @('-m', "Photo HUB IA ($motif) $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')"))
-    if (-not $commit.ok) { return $null }
-    $nom = Get-Date -Format 'yyyyMMdd-HHmmss'
-    [void](Invoke-GitPhoto $racine @('update-ref', "refs/qwen-photos/$nom", $commit.texte))
-    # les plus anciennes au-dela de $PhotosGardees sont oubliees (git les effacera a son prochain menage)
-    @(Get-PhotosProjet $racine) | Select-Object -Skip $PhotosGardees | ForEach-Object { [void](Invoke-GitPhoto $racine @('update-ref', '-d', "refs/qwen-photos/$($_.nom)")) }
-    return @(Get-PhotosProjet $racine 1) | Select-Object -First 1
-}
-function Get-PhotosProjet([string]$dir, [int]$Compter = 0) {   # -Compter n : nombre de fichiers des n plus recentes
-    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return @() }
-    $r = Invoke-GitPhoto $dir @('for-each-ref', '--sort=-refname', '--format=%(refname:lstrip=2)|%(objectname)|%(tree)|%(contents:subject)', 'refs/qwen-photos/')
-    if (-not $r.ok -or -not $r.texte) { return @() }
-    $i = 0
-    return @($r.texte -split "`n" | Where-Object { $_ } | ForEach-Object {
-        $p = $_ -split '\|', 4
-        $dt = [datetime]::ParseExact($p[0], 'yyyyMMdd-HHmmss', $null)
-        [pscustomobject]@{ nom = $p[0]; commit = $p[1]; arbre = $p[2]; date = $dt.ToString('dd/MM/yyyy HH:mm:ss'); motif = $p[3]
-                           fichiers = $(if ($i++ -lt $Compter) { [int]@((Invoke-GitPhoto $dir @('ls-tree', '-r', '--name-only', $p[1])).texte -split "`n" | Where-Object { $_ }).Count } else { $null }) }
-    })
-}
-function Restore-PhotoProjet([string]$dir, [string]$nom = '') {
-    $photos = @(Get-PhotosProjet $dir)
-    $cible = if ($nom) { $photos | Where-Object { $_.nom -eq $nom } | Select-Object -First 1 } else { $photos | Select-Object -First 1 }
-    if (-not $cible) { return @{ ok = $false; message = "Aucune photo$(if ($nom) { " '$nom'" }) pour ce dossier." } }
-    $racine = (Invoke-GitPhoto $dir @('rev-parse', '--show-toplevel')).texte
-    $avant = Save-PhotoProjet $racine 'avant restauration'
-    # fichiers apparus depuis la photo (non suivis par git) : laisses en place, mais signales
-    $dansPhoto = @{}; (Invoke-GitPhoto $racine @('ls-tree', '-r', '--name-only', $cible.commit)).texte -split "`n" | Where-Object { $_ } | ForEach-Object { $dansPhoto[$_] = $true }
-    $apres = @((Invoke-GitPhoto $racine @('ls-files', '-o', '--exclude-standard', '-z')).texte -split "`0" | Where-Object { $_ -and -not $dansPhoto.ContainsKey($_) })
-    $r = Invoke-GitPhoto $racine @('restore', "--source=$($cible.commit)", '--worktree', '--', '.')
-    if (-not $r.ok) { return @{ ok = $false; message = "Restauration impossible : $($r.erreur)" } }
-    $msg = "Fichiers remis comme sur la photo du $($cible.date)."
-    if ($avant -and $avant.nom -ne $cible.nom) { $msg += " L'etat d'avant est garde dans la photo $($avant.nom) (pour annuler)." }
-    if ($apres.Count) { $msg += " $($apres.Count) fichier(s) cree(s) depuis la photo, laisses en place : " + (($apres | Select-Object -First 8) -join ', ') + $(if ($apres.Count -gt 8) { '...' } else { '' }) }
-    return @{ ok = $true; message = $msg; photo = $cible.nom; annulation = $(if ($avant) { $avant.nom } else { '' }); nouveaux = $apres }
-}
-
-# changements a relire : non valides (git diff HEAD) + fichiers nouveaux non suivis ; sinon le dernier commit
-function Get-ChangementsARelire([string]$dir) {
-    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "git n'est pas installe : le relecteur compare les fichiers avec git." }
-    if (-not (Invoke-GitTexte $dir @('rev-parse', '--is-inside-work-tree')).ok) { throw "Ce dossier n'est pas suivi par git : le relecteur a besoin de git pour savoir ce qui a change (git init puis un premier commit)." }
-    $aHead = (Invoke-GitTexte $dir @('rev-parse', '--verify', 'HEAD')).ok
-    $morceaux = New-Object Collections.Generic.List[string]
-    $quoi = 'les changements pas encore valides (git diff HEAD et fichiers nouveaux)'
-    if ($aHead) { $d = (Invoke-GitTexte $dir @('diff', 'HEAD', '--no-color', '-U5')).texte; if ($d.Trim()) { $morceaux.Add($d) } }
-    $nouveaux = @((Invoke-GitTexte $dir @('ls-files', '--others', '--exclude-standard')).texte -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    foreach ($f in $nouveaux) {
-        $chemin = Join-Path $dir $f
-        if (-not (Test-Path -LiteralPath $chemin -PathType Leaf)) { continue }
-        if ((Get-Item -LiteralPath $chemin).Length -gt 200KB) { $morceaux.Add("=== NOUVEAU FICHIER $f (trop gros, a lire avec l'outil Read) ==="); continue }
-        $t = [IO.File]::ReadAllText($chemin)
-        if ($t.IndexOf([char]0) -ge 0) { continue }   # binaire
-        $morceaux.Add("=== NOUVEAU FICHIER $f ===`n$t")
-    }
-    if (-not $morceaux.Count -and $aHead) {
-        $quoi = 'le dernier commit (aucun changement en cours)'
-        $d = (Invoke-GitTexte $dir @('show', 'HEAD', '--no-color', '-U5', '--format=Commit %h : %s')).texte
-        if ($d.Trim()) { $morceaux.Add($d) }
-    }
-    if (-not $morceaux.Count) { throw 'Rien a relire : aucun changement dans ce dossier.' }
-    $texte = $morceaux -join "`n`n"
-    if ($texte.Length -gt $RelectureMaxCar) {
-        $texte = $texte.Substring(0, $RelectureMaxCar) + "`n`n=== CHANGEMENTS TRONQUES ($($texte.Length) caracteres au total) : lis la suite des fichiers concernes avec Read ==="
-    }
-    return [pscustomobject]@{ quoi = $quoi; texte = $texte }
-}
-
-# consigne commune aux deux relecteurs (Qwen : -Action Relire ; Claude : -Action RelireClaude)
-function Get-ConsigneRelecture([string]$quoi) {
-    return @"
-Tu es RELECTEUR de code. Un autre agent vient de modifier ce projet ; ses changements ($quoi) sont fournis ci-dessous (entree standard).
-Tu ne modifies RIEN : tu lis, tu verifies dans le code (outils Read, Grep, Glob), puis tu rends un rapport.
-BUDGET : au plus 10 appels d'outils au total, cibles (Grep d'un nom precis, Read d'un passage avec offset/limit). Reflechis brievement a chaque etape : le diff contient deja l'essentiel.
-
-Cherche en priorite les vrais bugs, en verifiant chaque soupcon dans le code avant de le signaler :
-1. Incoherences entre parties du programme : noms de routes, d'identifiants, de champs JSON, de classes CSS differents entre le front et le serveur ; fonction appelee avec de mauvais arguments.
-2. Fonctionnalites cassees : un bouton ou un parcours qui ne peut pas marcher (mauvais parametre envoye, page bloquee par une regle trop large, condition jamais vraie).
-3. Donnees reelles : formats reels du projet (adresses, identifiants, fichiers existants) refuses ou mal traites alors que les exemples des tests passent.
-4. Securite : secret (PIN, mot de passe, jeton) laisse a qui ne devrait pas l'avoir, verification seulement cote client, essais rates non limites, etat global partage entre utilisateurs, injection.
-5. Tests qui valident un comportement faux, ou qui ne testent pas ce qu'ils annoncent.
-
-Format du rapport, en francais, sans introduction :
-## Problemes confirmes
-Pour chacun : **titre court** (gravite : bloquant / important / mineur) - fichier:ligne - ce qui se passe concretement - correction proposee en une phrase.
-## A verifier
-Les soupcons que tu n'as pas pu confirmer, une ligne chacun.
-Si tu ne trouves aucun probleme confirme, ecris exactement : AUCUN PROBLEME CONFIRME
-Ne signale pas le style, les noms ou les preferences. Maximum 12 problemes, les plus graves d'abord.
-"@
-}
-
-# copie gardee (historique des relectures, pour mesurer ce qu'elles trouvent)
-function Save-Relecture([string]$dir, [string]$entete, [string]$rapport, [string]$suffixe = '') {
-    [IO.File]::WriteAllText($Sortie, "$entete`n$rapport", (New-Object System.Text.UTF8Encoding($false)))
-    New-Item -ItemType Directory -Force $RelectureDir | Out-Null
-    $nom = '{0}-{1}{2}.md' -f (Get-Date).ToString('yyyy-MM-dd_HH-mm'), (([IO.Path]::GetFileName($dir)) -replace '[^\w.-]', '_'), $suffixe
-    [IO.File]::WriteAllText((Join-Path $RelectureDir $nom), "# Relecture de $dir`n$entete`n`n$rapport", (New-Object System.Text.UTF8Encoding($false)))
-}
-
-# -Action RelireClaude : la meme relecture, faite par Claude avec le compte Anthropic de l'utilisateur (bouton « Faire
-# relire par Claude »). Essais VIDEOTHEQUE de 12/2026 : Qwen se relisant lui-meme laissait 4 failles sur 7, que Claude trouvait.
-# Lecture seule ; ni serveur Qwen, ni reglages, extensions ou MCP de l'utilisateur (moins de jetons, et un reglage qui
-# enverrait Claude Code vers Qwen ne s'applique pas). Rien n'est garde comme conversation.
-$RelectureModeleClaude = 'opus'
-function Test-ClaudeConnecte([string]$exe) {
-    try { return [bool]((((& $exe auth status) -join "`n") | ConvertFrom-Json).loggedIn) } catch { return $false }
-}
-function Start-RelectureClaude {
-    if (-not $Sortie) { throw '-Sortie (fichier du rapport) est obligatoire avec -Action RelireClaude.' }
-    $dir = $Dossier.Trim().Trim('"')
-    if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { throw "Dossier introuvable : $dir" }
-    $dir = (Resolve-Path -LiteralPath $dir).ProviderPath
-    $chg = Get-ChangementsARelire $dir
-    $exe = Find-ClaudeExe
-    foreach ($k in @([Environment]::GetEnvironmentVariables().Keys)) { if ($k -match '^(CLAUDE_CODE_|CLAUDE_CONFIG_DIR$|ANTHROPIC_)') { [Environment]::SetEnvironmentVariable($k, $null) } }
-    if (-not (Test-ClaudeConnecte $exe)) { throw "CLAUDE_NON_CONNECTE|$exe|" }
-    $debut = Get-Date
-    $r = Invoke-ClaudeRelecture @{ exe = $exe; env = @{} } @('--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--setting-sources', '',
-        '--disable-slash-commands', '--no-session-persistence', '--model', $RelectureModeleClaude, '-p', (Get-ConsigneRelecture $chg.quoi)) $dir $chg.texte ($RelectureMinutes * 60)
-    if (-not $r.texte -and $r.erreur -match '/login|authenticat|OAuth|Invalid API key') { throw "CLAUDE_NON_CONNECTE|$exe|" }   # connexion expiree
-    if (-not $r.texte) { throw "Claude n'a pas rendu de rapport. $($r.erreur)" }
-    $entete = "<!-- relecture par Claude $((Get-Date).ToString('s')) ; $([int]((Get-Date) - $debut).TotalSeconds) s ; $($r.tours) appels d'outils ; $($chg.quoi) -->"
-    Save-Relecture $dir $entete $r.texte '-claude'
-}
-
-function Start-Relecture {
-    if (-not $Sortie) { throw '-Sortie (fichier du rapport) est obligatoire avec -Action Relire.' }
-    $p = Read-Prefs
-    $dir = if ($Dossier) { $Dossier.Trim().Trim('"') } else { [string]$p.dossiers[0] }
-    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { throw "Dossier introuvable : $dir" }
-    $dir = (Resolve-Path -LiteralPath $dir).ProviderPath
-    $chg = Get-ChangementsARelire $dir
-    Set-Location -LiteralPath $dir
-    Set-Modele $p.modele
-    Set-Contexte (Get-ContexteChoisi $p)
-    $script:ReflexionMax = [int]$p.reflexion
-    $script:Appliquer = $true
-    # serveur : on attend un demarrage deja en cours, sinon on le (re)demarre ici (meme reglages que la conversation)
-    if (Get-DemarrageEnCours) {
-        $fin = (Get-Date).AddMinutes(15)
-        while ((Get-DemarrageEnCours) -and (Get-Date) -lt $fin) { Start-Sleep -Seconds 3 }
-    }
-    if (-not (Test-ServeurAJour)) { Start-QwenServer }
-    # memes permissions/sons que le hub : le fichier de reglages partage avec la conversation est reecrit a l'identique
-    $d = Start-ClaudeTerminal -Mode 'new' -Permissions $p.permissions -Web $false -Sons ([bool]$p.sons) -Decrire
-    # memes arguments que la conversation, mais : outils de lecture seuls, pas de nom (la session est effacee a la fin)
-    $base = New-Object Collections.Generic.List[string]
-    $src = @($d.args)
-    for ($i = 0; $i -lt $src.Count; $i++) {
-        if ($src[$i] -in '--tools', '--name', '--permission-mode') { $i++; continue }
-        $base.Add([string]$src[$i])
-    }
-    $consigne = Get-ConsigneRelecture $chg.quoi
-    $debut = Get-Date
-    # 1) relecture libre, limitee dans le temps. Essai du 17/12/2026 : sans limite, 29 tours et 46 000 jetons ecrits
-    # (surtout de la reflexion, ~20 tok/s a 256k) en 45 min sans rendre de rapport.
-    $r = Invoke-ClaudeRelecture $d (@($base) + @('--tools', 'Read,Grep,Glob', '-p', $consigne)) $dir $chg.texte ($RelectureMinutes * 60)
-    $sid = $r.sid
-    $rapport = $r.texte
-    $note = ''
-    # 2) temps ecoule (ou fin sans rapport) : meme session reprise, sans outils, pour rendre le rapport avec ce qui est deja verifie
-    if (-not $rapport -and $sid) {
-        $fin = 'Temps de relecture ecoule. Rends MAINTENANT ton rapport final, au format demande, avec uniquement ce que tu as deja verifie (mets le reste dans "A verifier"). Aucun outil.'
-        $r2 = Invoke-ClaudeRelecture $d (@($base) + @('--tools', '', '--resume', $sid, '-p', $fin)) $dir '' (10 * 60)
-        $rapport = $r2.texte
-        $note = ' ; rapport demande apres la limite de temps'
-    }
-    # la session du relecteur n'a pas a apparaitre dans les conversations du dossier (ni dans "reprendre la derniere")
-    if ($sid) {
-        $projet = Join-Path $QwenConfigDir ('projects\' + ($dir -replace '[^A-Za-z0-9]', '-'))
-        Remove-Item -LiteralPath (Join-Path $projet "$sid.jsonl"), (Join-Path $projet $sid) -Recurse -Force -ErrorAction SilentlyContinue
-        if ((Test-Path -LiteralPath $projet) -and -not (Get-ChildItem -LiteralPath $projet -Force)) { Remove-Item -LiteralPath $projet -Force }
-    }
-    if (-not $rapport) { throw "La relecture n'a pas rendu de rapport. $($r.erreur)" }
-    $duree = [int]((Get-Date) - $debut).TotalSeconds
-    $entete = "<!-- relecture $((Get-Date).ToString('s')) ; $duree s ; $($r.tours) appels d'outils ; $($chg.quoi)$note -->"
-    Save-Relecture $dir $entete $rapport
-}
-
-# ---------------- Menu du lanceur terminal ----------------
-function Read-Prefs {
-    # (valeurs par defaut prudentes : une installation neuve ecrit les siennes, voir l'installateur)
-    $p = [ordered]@{ modele = $(if ($Models.Contains('uncensored')) { 'uncensored' } else { $Modele }); permissions = 'manual'; web = $false; reflexion = 4096; sons = $true; contexte = 65536; dossiers = @() }
-    if (Test-Path $PrefsFile) {
-        try {
-            $o = [IO.File]::ReadAllText($PrefsFile) | ConvertFrom-Json
-            foreach ($k in @($p.Keys)) { if ($o.PSObject.Properties[$k]) { $p[$k] = $o.$k } }
-        } catch {}
-    }
-    # dossier retenu par l'ancien lanceur
-    $memo = Join-Path $QwenConfigDir 'dernier-dossier.txt'
-    if (@($p.dossiers).Count -eq 0 -and (Test-Path $memo)) { $p.dossiers = @(([string](Get-Content $memo -TotalCount 1)).Trim()) }
-    $p.dossiers = @(@($p.dossiers) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique)
-    if (-not $Models.Contains([string]$p.modele)) { $p.modele = $Modele }
-    if (@('autoLocal', 'manual', 'acceptEdits', 'plan', 'bypassPermissions') -notcontains $p.permissions) { $p.permissions = 'manual' }
-    if (-not $ProfilsContexte.Contains([string]$p.contexte)) { $p.contexte = 65536 }
-    $p.contexte = [int]$p.contexte
-    return $p
-}
-
-function Save-Prefs($p) {
-    New-Item -ItemType Directory -Force $QwenConfigDir | Out-Null
-    [IO.File]::WriteAllText($PrefsFile, ([pscustomobject]$p | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
-}
-
-function Add-RecentFolder($p, $dossier) {
-    $p.dossiers = @(@($dossier) + @($p.dossiers | Where-Object { $_ -ne $dossier }) | Select-Object -First 8)
-}
-
-# Contexte utilise au lancement : celui impose par le lanceur du Bureau, sinon celui du menu (touche C)
-function Get-ContexteChoisi($p) { if ($script:CtxImpose) { return [int]$script:CtxImpose } else { return [int]$p.contexte } }
-
-function Get-LibelleContexte([int]$c) {
-    $pr = $ProfilsContexte[[string]$c]
-    if ($pr) { return @($pr.libelle, $pr.couleur) }
-    return @(('{0:N0} tokens (compacte a ~{1:N0})' -f $c, (Get-FenetreCompaction $c)), 'Gray')
-}
-
-function Set-Modele($m) {
-    if (-not $Models.Contains([string]$m)) { if (-not $Models.Count) { $script:Modele = ''; return }; $m = @($Models.Keys)[0] }
-    $script:Modele = $m
-    $script:Model = Join-Path $AiDir $Models[$m].file
-    $script:ModelLabel = $Models[$m].label
-    if ($CacheDemande -lt 0) { $script:CacheExperts = $Models[$m].cache }
-}
-
-# Touche suivante. QWEN_MENU_TOUCHES (ex. "W,M,Q") rejoue des touches : sert aux tests sans clavier.
-$script:Touches = $null   # (pas de "= if ... { queue }" : PowerShell deroulerait la file)
-if ($env:QWEN_MENU_TOUCHES) { $script:Touches = [Collections.Generic.Queue[string]]::new([string[]]($env:QWEN_MENU_TOUCHES -split ',')) }
-function Read-Touche {
-    if ($null -ne $script:Touches) { if ($script:Touches.Count -gt 0) { return $script:Touches.Dequeue() } else { return 'Q' } }
-    $k = [Console]::ReadKey($true)
-    if ($k.Key -eq 'Enter') { return 'ENTREE' }
-    if ($k.Key -eq 'Escape') { return 'ECHAP' }
-    return ([string]$k.KeyChar).ToUpper()
-}
-
-function Wait-Touche($msg = 'Appuyez sur une touche pour revenir au menu...') { Say "`n$msg" DarkGray; [void](Read-Touche) }
-
-$LibPerm = @{ autoLocal = @('auto : modifs + commandes courantes', 'Green'); manual = @('demander avant chaque action', 'Cyan'); acceptEdits = @('modifications de fichiers acceptees', 'Yellow')
-              plan = @('plan d''abord (lecture seule)', 'Cyan'); bypassPermissions = @('TOUT accepter sans demander', 'Red') }
-$LibReflexion = @{ 4096 = @('normale (4 096 tokens max)', 'Green'); 1024 = @('courte (1 024 tokens max)', 'Yellow'); 0 = @('desactivee (reponses directes)', 'Cyan') }
-
-function Write-Ligne($touche, $libelle, $valeur = $null, $couleur = 'White') {
-    Write-Host '   ' -NoNewline
-    Write-Host (' {0,-7}' -f $touche) -NoNewline -ForegroundColor Black -BackgroundColor DarkCyan
-    Write-Host ('  {0,-24}' -f $libelle) -NoNewline -ForegroundColor Gray
-    if ($null -ne $valeur) { Write-Host $valeur -ForegroundColor $couleur } else { Write-Host '' }
-}
-
-function Show-Cadre($titre) {
-    $w = 66
-    $h = [string][char]0x2550 * $w
-    $pad = [Math]::Max(0, $w - $titre.Length)
-    Write-Host ('  ' + [char]0x2554 + $h + [char]0x2557) -ForegroundColor DarkCyan
-    Write-Host ('  ' + [char]0x2551) -NoNewline -ForegroundColor DarkCyan
-    Write-Host ((' ' * [Math]::Floor($pad / 2)) + $titre + (' ' * [Math]::Ceiling($pad / 2))) -NoNewline -ForegroundColor White
-    Write-Host ([char]0x2551) -ForegroundColor DarkCyan
-    Write-Host ('  ' + [char]0x255A + $h + [char]0x255D) -ForegroundColor DarkCyan
-}
-
-function Show-EtatCourt($p) {
-    $props = $null
-    try { $props = Invoke-RestMethod "$BaseUrl/props" -TimeoutSec 2 } catch {}
-    Write-Host '   Serveur  ' -NoNewline -ForegroundColor DarkGray
-    if ($props) {
-        $f = [IO.Path]::GetFileName([string]$props.model_path)
-        $lab = @($Models.Values | Where-Object { [IO.Path]::GetFileName($_.file) -eq $f } | ForEach-Object { $_.label }) | Select-Object -First 1
-        Write-Host "$([char]0x25CF) en marche" -NoNewline -ForegroundColor Green
-        Write-Host "  $(if ($lab) { $lab } else { $f })" -NoNewline -ForegroundColor Gray
-        if ($f -ne [IO.Path]::GetFileName((Join-Path $AiDir $Models[$p.modele].file))) { Write-Host '  (redemarrera avec le modele choisi)' -NoNewline -ForegroundColor Yellow }
-        Write-Host ''
-    } elseif (Get-DemarrageEnCours) {
-        Write-Host "$([char]0x25D0) demarrage en cours" -NoNewline -ForegroundColor Yellow
-        Write-Host '  (en arriere-plan)' -ForegroundColor DarkGray
-    } else {
-        Write-Host "$([char]0x25CB) arrete" -NoNewline -ForegroundColor DarkYellow
-        Write-Host '  (demarre en arriere-plan au lancement : on peut ecrire tout de suite)' -ForegroundColor DarkGray
-    }
-    try {
-        $g = (& nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits | Select-Object -First 1) -split ',\s*'
-        Write-Host '   GPU      ' -NoNewline -ForegroundColor DarkGray
-        Write-Host ('{0:N1} / {1:N1} Go' -f ([int]$g[0] / 1024), ([int]$g[1] / 1024)) -ForegroundColor Gray
-    } catch {}
-    $dos = $p.dossiers[0]
-    $n = Get-ConversationCount $dos
-    Write-Host '   Dossier  ' -NoNewline -ForegroundColor DarkGray
-    Write-Host $dos -NoNewline -ForegroundColor White
-    Write-Host "  ($n conversation$(if ($n -gt 1) { 's' }))" -ForegroundColor DarkGray
-}
-
-function Select-Dossier($p) {
-    while ($true) {
-        Clear-Host
-        Show-Cadre 'CHOISIR LE DOSSIER DU PROJET'
-        Write-Host ''
-        $i = 1
-        foreach ($d in $p.dossiers) { Write-Ligne $i $(if ($i -eq 1) { '(actuel)' } else { '' }) $d $(if ($i -eq 1) { 'White' } else { 'Gray' }); $i++ }
-        Write-Host ''
-        Write-Ligne 'T' 'Taper un chemin'
-        Write-Ligne 'B' 'Bureau'
-        Write-Ligne 'Echap' 'Retour'
-        $t = Read-Touche
-        if ($t -eq 'ECHAP' -or $t -eq 'ENTREE') { return }
-        $choix = $null
-        if ($t -match '^[1-8]$' -and [int]$t -le @($p.dossiers).Count) { $choix = $p.dossiers[[int]$t - 1] }
-        elseif ($t -eq 'B') { $choix = [Environment]::GetFolderPath('Desktop') }
-        elseif ($t -eq 'T') {
-            $saisie = ([string](Read-Host "`n   Chemin (vous pouvez aussi glisser un dossier dans cette fenetre)")).Trim().Trim('"')
-            if (-not $saisie) { continue }
-            if (Test-Path -LiteralPath $saisie -PathType Container) { $choix = (Resolve-Path -LiteralPath $saisie).ProviderPath }
-            else { Say "   Dossier introuvable : $saisie" Red; Start-Sleep -Seconds 2; continue }
-        }
-        if ($choix) { Add-RecentFolder $p $choix; return }
-    }
-}
-
-function Show-AideRaccourcis {
-    Clear-Host
-    Show-Cadre 'RACCOURCIS DANS CLAUDE CODE'
-    Write-Host ''
-    foreach ($r in $AideRaccourcis) { Write-Host ("   {0,-20}" -f $r[0]) -NoNewline -ForegroundColor Cyan; Write-Host $r[1] -ForegroundColor Gray }
-    Write-Host ''
-    Say '   Commandes utiles : /clear  /compact  /context  /resume  /rewind  /rename  /help' Gray
-    Say '   Les nouvelles conversations sont nommees "Qwen jj/mm hh:mm" (plus rapide) : /rename pour leur donner un nom.' Gray
-    Say '   Barre d''etat en bas : modele | remplissage du contexte avant compaction | vitesse | serveur.' Gray
-    Say "   Raccourcis modifiables dans : $(Join-Path $QwenConfigDir 'keybindings.json')" DarkGray
-    Wait-Touche
-}
-
-function Start-Menu {
-    $p = Read-Prefs
-    if ($Dossier) {
-        $d = $Dossier.Trim().Trim('"')
-        if (Test-Path -LiteralPath $d -PathType Container) { Add-RecentFolder $p (Resolve-Path -LiteralPath $d).ProviderPath }
-        else { Say "Dossier introuvable : $d" Red; Start-Sleep -Seconds 2 }
-    }
-    if (@($p.dossiers).Count -eq 0) { $p.dossiers = @([Environment]::GetFolderPath('Desktop')) }
-    Save-Prefs $p
-    while ($true) {
-        try { $Host.UI.RawUI.WindowTitle = 'Qwen local - Claude Code' } catch {}
-        Clear-Host
-        Show-Cadre 'QWEN LOCAL  -  Claude Code en terminal'
-        Show-EtatCourt $p
-        Write-Host ''
-        Write-Ligne 'Entree' 'Nouvelle conversation'
-        $der = Get-DerniereConversation $p.dossiers[0]
-        if ($der) {
-            $apercu = $der.texte
-            if ($apercu.Length -gt 46) { $apercu = $apercu.Substring(0, 45) + '...' }
-            Write-Ligne 'R' 'Reprendre la derniere' "$(Format-Depuis $der.quand)$(if ($apercu) { " : $apercu" })" 'DarkGray'
-        } else { Write-Ligne 'R' 'Reprendre la derniere' '(aucune dans ce dossier)' 'DarkGray' }
-        Write-Ligne 'L' 'Liste des conversations'
-        Write-Host ''
-        Write-Host '   Reglages (une touche = changer)' -ForegroundColor DarkGray
-        Write-Ligne 'D' 'Dossier' ([IO.Path]::GetFileName($p.dossiers[0].TrimEnd('\'))) 'White'
-        Write-Ligne 'M' 'Modele' $Models[$p.modele].label $(if ($p.modele -eq 'uncensored') { 'Magenta' } else { 'Cyan' })
-        $lp = $LibPerm[$p.permissions]; Write-Ligne 'P' 'Permissions' $lp[0] $lp[1]
-        $capacites = Get-CapacitesModele $(if ($p.modele) { Join-Path $AiDir $Models[$p.modele].file })
-        Write-Ligne 'W' 'Acces web (WebFetch)' $(if (-not $capacites.tools) { 'outils desactives' } elseif ($p.web) { 'oui' } else { 'non' }) $(if ($capacites.tools -and $p.web) { 'Yellow' } else { 'DarkGray' })
-        $lr = $LibReflexion[[int]$p.reflexion]; Write-Ligne 'T' 'Reflexion' $lr[0] $lr[1]
-        $lc = Get-LibelleContexte (Get-ContexteChoisi $p)
-        Write-Ligne 'C' 'Contexte' $(if ($script:CtxImpose) { "$($lc[0])  (lanceur)" } else { $lc[0] }) $lc[1]
-        Write-Ligne 'N' 'Sons' $(if ($p.sons) { 'fin de reponse + demande d''autorisation' } else { 'non' }) $(if ($p.sons) { 'Green' } else { 'DarkGray' })
-        Write-Ligne 'I' 'Consignes pour Qwen' "$(if (Test-Path $ConsignesFile) { 'modifier' } else { 'creer' }) (s'ouvre dans le Bloc-notes)" 'Gray'
-        Write-Host ''
-        Write-Ligne 'E' 'Etat detaille du serveur'
-        Write-Ligne 'S' 'Arreter le serveur'
-        Write-Ligne 'H' 'Raccourcis clavier'
-        Write-Ligne 'Q' 'Quitter' '(le serveur reste pret)' 'DarkGray'
-        Write-Ligne 'X' 'Quitter + arret serveur' '(libere carte graphique et RAM)' 'DarkGray'
-        if ($p.permissions -eq 'bypassPermissions') { Say "`n   Attention : Qwen pourra executer des commandes et modifier des fichiers sans rien demander." Red }
-        $t = Read-Touche
-        switch ($t) {
-            'ENTREE' { Invoke-Lancement $p 'new' }
-            'R'      { Invoke-Lancement $p 'continue' }
-            'L'      { Invoke-Lancement $p 'pick' }
-            'D'      { Select-Dossier $p; Save-Prefs $p }
-            'M'      { $ks = @($Models.Keys); $p.modele = $ks[([Array]::IndexOf($ks, [string]$p.modele) + 1) % $ks.Count]; Save-Prefs $p }
-            'P'      { $ordre = @('autoLocal', 'manual', 'acceptEdits', 'plan', 'bypassPermissions'); $p.permissions = $ordre[([Array]::IndexOf($ordre, [string]$p.permissions) + 1) % $ordre.Count]; Save-Prefs $p }
-            'W'      { if ($capacites.tools) { $p.web = -not $p.web; Save-Prefs $p } }
-            'T'      { $ordre = @(4096, 1024, 0); $p.reflexion = $ordre[([Array]::IndexOf($ordre, [int]$p.reflexion) + 1) % 3]; Save-Prefs $p }
-            # changer le contexte annule celui impose par le lanceur ; il redemarre le serveur au prochain lancement
-            'C'      { $ordre = @($ProfilsContexte.Keys | ForEach-Object { [int]$_ })
-                       $p.contexte = $ordre[([Array]::IndexOf($ordre, (Get-ContexteChoisi $p)) + 1) % $ordre.Count]; $script:CtxImpose = 0; Save-Prefs $p }
-            'E'      { Clear-Host; try { [void](Show-QwenEtat) } catch { Say "ERREUR : $($_.Exception.Message)" Red }; Wait-Touche }
-            'S'      { Clear-Host; try { Stop-QwenServer } catch { Say "ERREUR : $($_.Exception.Message)" Red }; Wait-Touche }
-            'H'      { Show-AideRaccourcis }
-            'N'      { $p.sons = -not $p.sons; Save-Prefs $p }
-            'I'      { New-Item -ItemType Directory -Force $QwenConfigDir | Out-Null
-                       if (-not (Test-Path $ConsignesFile) -and (Test-Path $ConsignesModele)) { Copy-Item $ConsignesModele $ConsignesFile }
-                       if ($null -eq $script:Touches) { Start-Process notepad.exe -ArgumentList "`"$ConsignesFile`"" } }
-            'Q'      { return }
-            'X'      { Clear-Host; try { Stop-QwenServer } catch { Say "ERREUR : $($_.Exception.Message)" Red }; Start-Sleep -Seconds 2; return }
-            'ECHAP'  { return }
-        }
-    }
-}
-
-function Invoke-Lancement($p, $mode, $finMsg = 'Session terminee. Appuyez sur une touche pour revenir au menu...') {
-    Save-Prefs $p
-    Clear-Host
-    try {
-        Set-Location -LiteralPath $p.dossiers[0]
-        Set-Modele $p.modele
-        Set-Contexte (Get-ContexteChoisi $p)
-        $script:ReflexionMax = [int]$p.reflexion
-        $script:Appliquer = $true
-        if ($mode -eq 'continue' -and (Get-ConversationCount $p.dossiers[0]) -eq 0) { Say "Aucune conversation dans ce dossier : nouvelle conversation." Yellow; $mode = 'new' }
-        # un demarrage en arriere-plan est deja en cours (session quittee aussitot) : l'attendre plutot que d'en lancer un 2e
-        $bg = Get-DemarrageEnCours
-        if ($bg) { Say "Demarrage du serveur Qwen deja en cours, attente..." Cyan; [void]$bg.WaitForExit(330000); Complete-DemarrageArrierePlan }
-        # reprise avec un cache sur disque : demarrage au premier plan, pour recharger le cache AVANT le 1er message
-        # (en arriere-plan, la requete de Claude pourrait passer avant et tout relire)
-        $reprise = $mode -eq 'continue' -and (Test-CacheConversation $p.dossiers[0])
-        if ((Test-ServeurAJour) -or $reprise) { Start-QwenServer; if ($reprise) { Restore-CacheConversation $p.dossiers[0] } }
-        else { Start-ServeurArrierePlan }
-        $debut = Get-Date
-        Start-ClaudeTerminal -Mode $mode -Permissions $p.permissions -Web ([bool]$p.web) -Sons ([bool]$p.sons)
-        Save-CacheConversation $p.dossiers[0] $debut
-    } catch { Say "ERREUR : $($_.Exception.Message)" Red }
-    try { Complete-DemarrageArrierePlan } catch {}
-    Wait-Touche $finMsg
-}
-
-# -Action Lancer : une session avec les reglages retenus, sans le menu (fenetre fermee a la fin)
-function Start-SessionDirecte {
-    $p = Read-Prefs
-    if ($Dossier) {
-        $d = $Dossier.Trim().Trim('"')
-        if (Test-Path -LiteralPath $d -PathType Container) { Add-RecentFolder $p (Resolve-Path -LiteralPath $d).ProviderPath }
-    }
-    if (@($p.dossiers).Count -eq 0) { $p.dossiers = @([Environment]::GetFolderPath('Desktop')) }
-    try { $Host.UI.RawUI.WindowTitle = "Qwen local - $([IO.Path]::GetFileName($p.dossiers[0].TrimEnd('\')))" } catch {}
-    Invoke-Lancement $p $Session 'Session terminee. Appuyez sur une touche pour fermer cette fenetre...'
-}
+. (Join-Path $PSScriptRoot 'menu.ps1')   # menu et reglages retenus
 
 
 function Restart-Claude {
@@ -1981,6 +1060,7 @@ function Restart-Claude {
 
 try {
     switch ($Action) {
+        'Voix'       { Start-QwenServer }
         'Server'     { Start-QwenServer
                        # demarrage en arriere-plan reussi : la barre d'etat n'a plus a le signaler (en cas d'echec, le fichier reste)
                        if ((Test-Path $DemarrageEtat) -and [string](Get-Content $DemarrageEtat -TotalCount 1) -eq [string]$PID) { Remove-Item $DemarrageEtat -Force } }

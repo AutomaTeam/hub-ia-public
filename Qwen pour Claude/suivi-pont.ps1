@@ -17,6 +17,7 @@ public static class Pont {
                 var d = js.Deserialize<System.Collections.Generic.Dictionary<string, string>>(l); string op = Lire(d, "op"), avant = Lire(d, "avant"), apres = Lire(d, "apres");
                 if (op == "ouvrir") { s = new SuiviDossier(Lire(d, "dossier"), Lire(d, "magasins"), Lire(d, "git"), Lire(d, "python"), Lire(d, "lecteur")); r["vu"] = s.DejaVu; }
                 else if (op == "photo") r["photo"] = s.Photo().Result;
+                else if (op == "proposer") r["proposition"] = SuiviDossier.Proposer(Lire(d, "chemin"), Lire(d, "ecrire") == "1", Lire(d, "contenu"), js.Deserialize<string[]>(Lire(d, "avants")), js.Deserialize<string[]>(Lire(d, "apres")), js.Deserialize<bool[]>(Lire(d, "tout"))).Result;
                 else {
                     ComparaisonDossier c;
                     if (apres == null) c = s.ComparerActuel(System.Threading.Tasks.Task.FromResult(avant)).Result;

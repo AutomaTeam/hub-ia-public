@@ -90,6 +90,23 @@ function mobileCounts(queue, downloads) {
   $("#dock i").hidden = true;
   $('#dock [data-route="labo"]').classList.toggle("running", !!queue || !!downloads);
 }
+// Depuis n'importe quelle page du téléphone : Qwen attend un accord, travaille ou vient de finir.
+let finVue = null;
+function mission(conv = S.conv) {
+  S.conv = conv;
+  if (embedded) return;
+  const ailleurs = currentPage !== "conv", accords = conv?.accords || 0, fil = $('#dock [data-route="discussions"]');
+  let bande = $("#mission");
+  if (accords && ailleurs) {
+    if (!bande) document.body.append(bande = h('<a id="mission" href="#/conv" role="status"><span class="dot warn"></span><span><b>Qwen attend ton accord</b><small></small></span><em>Voir</em></a>'));
+    const detail = conv.nom + (accords > 1 ? ` · ${accords} demandes` : "");
+    if ($("small",bande).textContent !== detail) $("small",bande).textContent = detail;
+  } else bande?.remove();
+  if (fil) { fil.classList.toggle("running", !!conv?.occupe); fil.classList.toggle("accord", accords > 0); }
+  const fin = conv?.fin || 0;
+  if (finVue != null && fin > finVue && ailleurs && !accords) toast(`Qwen a fini · <a href="#/conv">${esc(conv.nom || "Voir la réponse")}</a>`, "good", 7000);
+  finVue = fin;
+}
 // Une app lancée depuis l'écran d'accueil utilise tout le cadre iOS.
 // La hauteur visible peut rester réduite après une reprise ou la fermeture du clavier.
 const homeApp = navigator.standalone || matchMedia("(display-mode: standalone)").matches;

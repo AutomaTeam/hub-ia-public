@@ -1,13 +1,8 @@
 ﻿# Démarrage du serveur : choix du cache selon la place libre sur la carte (qwen-claude.ps1), sans lancer de serveur
 $ErrorActionPreference = 'Stop'
-$script = Join-Path (Split-Path $PSScriptRoot -Parent) 'Qwen pour Claude\qwen-claude.ps1'
-$erreurs = $null
-$ast = [Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$erreurs)
-if ($erreurs) { throw $erreurs[0].Message }
+. (Join-Path $PSScriptRoot 'fonctions-qwen.ps1')
 foreach ($n in 'Read-EssaisVram', 'Select-TaillesCache', 'Add-EssaiVram', 'Save-EssaiVram') {
-    $f = $ast.Find({ param($x) $x -is [Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $n }, $true)
-    if (-not $f) { throw "Fonction absente : $n" }
-    . ([scriptblock]::Create($f.Extent.Text))
+    . ([scriptblock]::Create((Get-FonctionQwen $n)))
 }
 function Verif($obtenu, $attendu, $quoi) { if ((@($obtenu) -join ',') -ne $attendu) { throw "$quoi : $(@($obtenu) -join ',') au lieu de $attendu" } }
 $t = 1536, 1024, 768, 512, 0

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "Qwen pour Claude"))
 import sauvegarde  # noqa: E402
@@ -72,6 +73,38 @@ class Sauvegarde(unittest.TestCase):
         self.assertEqual((t / "clone/Qwen pour Claude/programme.ps1").read_text(encoding="utf-8"), "avant")
         # les originaux n'ont pas bouge
         self.assertIn("SECRETCODE", (self.racine / "Données/LaboLLM/reglages.json").read_text(encoding="utf-8"))
+
+    def test_restauration_a_l_essai(self):
+        """Une archive qui ne se restaure pas n'est jamais gardee."""
+        r = sauvegarde.sauvegarder(self.racine, self.config, self.dest)
+        self.assertTrue(r["restauree"])
+        with zipfile.ZipFile(r["fichier"]) as z:
+            n = len(z.namelist())
+        self.assertEqual(sauvegarde.essayer(r["fichier"], n), "")
+        with self.assertRaisesRegex(RuntimeError, "manquants"):
+            sauvegarde.essayer(r["fichier"], n + 1)
+        for nom, contenu, motif in (("historique.bundle", b"pas un bundle", "historique"), ("Données/LaboLLM/labo.db", b"SQLite format 3\0" + b"x" * 4096, None)):
+            abime = Path(self.tmp.name) / "abime.zip"
+            with zipfile.ZipFile(r["fichier"]) as z, zipfile.ZipFile(abime, "w") as a:
+                for i in z.namelist():
+                    a.writestr(i, contenu if i == nom else z.read(i))
+            with self.assertRaisesRegex(Exception, motif or "."):
+                sauvegarde.essayer(abime, n)
+        with patch.object(sauvegarde, "essayer", side_effect=RuntimeError("panne provoquee")), self.assertRaisesRegex(RuntimeError, "provoquee"):
+            sauvegarde.sauvegarder(self.racine, self.config, self.dest)
+        self.assertEqual(len(list(self.dest.iterdir())), 1)
+
+    def test_automatiques_limitees(self):
+        """Seules les vieilles sauvegardes automatiques partent."""
+        self.dest.mkdir()
+        manuelle = self.dest / "Hub IA 2025-01-01 10h00m00.zip"
+        autres = [manuelle, self.dest / "photos.zip"]
+        vieilles = [self.dest / f"Hub IA 2025-02-{j:02d} 10h00m00 (auto).zip" for j in range(1, 10)]
+        for f in autres + vieilles:
+            f.write_bytes(b"x")
+        r = sauvegarde.sauvegarder(self.racine, self.config, self.dest, auto=True)
+        self.assertTrue(r["fichier"].endswith("(auto).zip"))
+        self.assertEqual({p.name for p in self.dest.iterdir()}, {p.name for p in autres + vieilles[2:]} | {Path(r["fichier"]).name})
 
     def test_echec_propre(self):
         ecrire(self.racine / "Données" / "LaboLLM" / "reglages.json", "{ illisible")

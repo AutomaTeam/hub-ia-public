@@ -199,6 +199,7 @@ class Conversation:
         self.en_file = 0
         self.attente = []             # messages envoyes avant que Claude Code soit pret
         self.dossier = ""
+        self.distant = False          # menee depuis le telephone : chaque commande est demandee
         self.session_id = ""
         self.titre = ""
         self.outils = {}              # id outil -> item
@@ -240,6 +241,12 @@ class Conversation:
                     "first": self.items[0]["id"] if self.items else 0,
                     "items": [public(it) for it in self.items if it["v"] > since]}
 
+    def resume(self):
+        """L'essentiel pour les autres pages : Qwen travaille, attend un accord ou a fini."""
+        with self.lock:
+            return {"etat": self.etat, "occupe": self.occupe, "nom": Path(self.dossier).name if self.dossier else "", "fin": self.fin_reponse,
+                    "accords": sum(1 for it in self.items if it["kind"] == "perm" and not it.get("answered"))}
+
     # ---------- historique d'une conversation reprise ----------
     def _historique(self, sid):
         f = dossier_projet(self.dossier) / f"{sid}.jsonl"
@@ -265,7 +272,8 @@ class Conversation:
         self._add("note", text="— reprise de la conversation —")
 
     # ---------- ouverture / fermeture ----------
-    def open(self, dossier, sid=None):
+    def open(self, dossier, sid=None, distant=False):
+        """distant : menee depuis le telephone, chaque commande est demandee (qwen-claude.ps1 -Distant)."""
         if not dossier or not Path(dossier).is_dir():
             raise ValueError("dossier du projet introuvable")
         self.close()
@@ -279,6 +287,7 @@ class Conversation:
         with self.lock:
             self.gen += 1
             gen = self.gen
+            self.distant = bool(distant)
             self.fin_reponse = 0
             self.items, self.outils, self.blocs, self.attente = [], {}, {}, []
             self.dossier, self.session_id, self.occupe, self.en_file = dossier, sid or "", False, 0
@@ -324,7 +333,7 @@ class Conversation:
     def _preparer(self, gen):
         fic = Path(tempfile.gettempdir()) / f"labo-prep-{uuid.uuid4().hex}.json"
         a = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(config.HUB_SCRIPT), "-Action", "Preparer",
-             "-Dossier", self.dossier, "-Sortie", str(fic)] + (["-Session", "pick", "-SessionId", self.session_id] if self.session_id else ["-Session", "new"])
+             "-Dossier", self.dossier, "-Sortie", str(fic)] + (["-Session", "pick", "-SessionId", self.session_id] if self.session_id else ["-Session", "new"]) + (["-Distant"] if self.distant else [])
         try:
             self.prep = subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
             self.prep.wait(600)
@@ -393,7 +402,19 @@ class Conversation:
             self.project_memory = current
         return contenu
 
-    def send(self, text, images=None, files=None):
+    def _passer_distant(self):
+        """Message du telephone dans une discussion ouverte sur le PC, avec les droits du PC : elle est rouverte, chaque commande demandee."""
+        if self.distant or self.etat not in ("preparation", "pret"):
+            return
+        if self.occupe:
+            raise RuntimeError("Qwen travaille encore pour le PC. Attends la fin de sa réponse.")
+        if not self.session_id:
+            self.open(self.dossier, distant=True)
+            return
+        f = dossier_projet(self.dossier) / f"{self.session_id}.jsonl"
+        self.open(self.dossier, self.session_id if f.exists() else None, distant=True)
+
+    def send(self, text, images=None, files=None, distant=False):
         text = (text or "").strip()
         images = [i for i in (images or []) if i.get("data")][:6]
         fichiers = pieces.chemins(files or [])
@@ -401,6 +422,11 @@ class Conversation:
             raise ValueError("message vide")
         if self.etat in ("arrete", "erreur"):
             raise RuntimeError("aucune conversation ouverte")
+        if distant:
+            self._passer_distant()
+            limite = time.time() + 90            # photos et fichiers : Qwen doit etre pret pour dire s'il sait les lire
+            while (images or fichiers) and self.etat == "preparation" and time.time() < limite:
+                time.sleep(0.1)
         if images and (self.etat != "pret" or not self.vision):
             raise ValueError("Attendez un modèle prêt avec Vision activée pour envoyer vos photos")
         if fichiers and self.etat != "pret":
@@ -476,6 +502,27 @@ class Conversation:
                     self._touch(it, **kw)
         self.modifs.fin(self.session_id, montrer)
 
+    def _tests_a_accepter(self):
+        """Tests du projet non lances, faute d'accord (verif-tests.ps1) : il se donne dans le Hub, jamais d'ici."""
+        f = Path(tempfile.gettempdir()) / "qwen-verif-tests" / f"{re.sub(r'[^0-9A-Za-z_-]', '', self.session_id or '-')}.demande.json"
+        try:
+            commande = json.loads(f.read_text(encoding="utf-8-sig"))["commande"]
+            f.unlink()
+        except (OSError, ValueError, KeyError):
+            return
+        self._add("note", text=f"Tests du projet non lancés : « {commande[:200]} » attend ton accord. Ouvre ce projet dans le Hub, sur le PC, pour l'accepter.")
+
+    def _apercu(self, it, nom, entree):
+        """Demande d'accord sur un fichier : ses changements, en vert et rouge, arrivent dès qu'ils sont calculés."""
+        gen = self.gen
+
+        def montrer(p):
+            with self.lock:
+                if gen == self.gen:
+                    self._touch(it, apercu=p)
+        if self.modifs and self.modifs.proposer(nom, entree, montrer):
+            it["apercu"] = {"attente": True}
+
     def _suivi(self):
         m = self.modifs
         if not m:
@@ -489,7 +536,7 @@ class Conversation:
         """Contenu d'un fichier dans une version. Les images passent par /api/conv/image, comme celles du fil."""
         v = self._suivi().voir(i, chemin)
         r = {"genre": v["Genre"], "message": v["Message"] or "", "extrait": v["Extrait"], "avant": v["TexteAvant"], "apres": v["TexteApres"],
-             "lignes": [[l["Genre"], l["NumAvant"], l["NumApres"], l["Debut"], l["Milieu"] or "", l["Fin"] or ""] for l in v["Lignes"] or []]}
+             "lignes": modifs.en_lignes(v["Lignes"])}
         if v["Genre"] == "image":
             for cle, f in (("imageAvant", v["ImageAvant"]), ("imageApres", v["ImageApres"])):
                 bloc = {"type": "image", "data": base64.b64encode(Path(f).read_bytes()).decode()} if f else None
@@ -595,19 +642,21 @@ class Conversation:
                         self._touch(self.outils[x["id"]], name=nom, resume=resume_outil(x.get("name"), x.get("input")))
                     else:
                         self.outils[x["id"]] = self._add("tool", name=nom, resume=resume_outil(x.get("name"), x.get("input")), result=None, error=False)
+                    self.outils[x["id"]]["_debut"] = time.time()
                     if x.get("name") in modifs.ECRITURES:
                         self.outils[x["id"]]["_ecrit"] = (x.get("input") or {}).get("file_path") or (x.get("input") or {}).get("notebook_path")
         elif t == "user":
             for x in (o.get("message") or {}).get("content") or []:
                 if isinstance(x, dict) and x.get("type") == "tool_result" and x.get("tool_use_id") in self.outils:
-                    self._touch(self.outils[x["tool_use_id"]], result=texte_resultat(x.get("content")), error=bool(x.get("is_error")), media=self.visuels.add(x.get("content")))
+                    self._touch(self.outils[x["tool_use_id"]], duree=round(time.time() - self.outils[x["tool_use_id"]].get("_debut", time.time()), 1), result=texte_resultat(x.get("content")), error=bool(x.get("is_error")), media=self.visuels.add(x.get("content")))
                     if self.modifs and not x.get("is_error"):
                         self.modifs.ecrit(self.outils[x["tool_use_id"]].get("_ecrit"))
         elif t == "control_request":
             r = o.get("request") or {}
             if r.get("subtype") == "can_use_tool":
                 nom = r.get("tool_name") or "?"
-                self._add("perm", tool=NOMS_OUTILS.get(nom, nom), resume=resume_outil(nom, r.get("input")), answered=None, _req=o)
+                it = self._add("perm", tool=NOMS_OUTILS.get(nom, nom), resume=resume_outil(nom, r.get("input")), answered=None, _req=o)
+                self._apercu(it, nom, r.get("input"))
             else:
                 threading.Thread(target=self._ecrire, args=({"type": "control_response", "response": {"subtype": "error", "request_id": o.get("request_id"), "error": "non pris en charge"}},), daemon=True).start()
         elif t == "result":
@@ -639,8 +688,35 @@ class Conversation:
                         nouveaux = f"{lus:,}".replace(",", "\u202f")
                         note += f"  ·  Cache : {cache} jetons repris, {nouveaux} lus"
                 self._add("note", text=note)
+                self._tests_a_accepter()
                 if not self.occupe:
                     self.fin_reponse = self.v
+
+
+class Flux:
+    """Ce qu'un écran suit en continu : l'état complet au départ, puis, pour un texte qui s'écrit, seulement sa suite."""
+
+    def __init__(self, chat, v=0):
+        self.chat, self.v = chat, v
+        self.ecrits = {}            # id -> nombre de caractères déjà envoyés
+
+    def suivant(self):
+        if self.chat.v == self.v:
+            return None
+        d = self.chat.state(self.v)
+        if d["v"] == self.v:
+            return None
+        self.v = d["v"]
+        for it in d["items"]:
+            if it["kind"] not in ("text", "thinking"):
+                continue
+            texte, deja = it["text"], self.ecrits.get(it["id"])
+            self.ecrits[it["id"]] = len(texte)
+            if deja:
+                del it["text"]
+                # « total » : l'écran vérifie qu'il ne lui manque rien (longueur comptée comme en JavaScript)
+                it["suite"], it["total"] = texte[deja:], len(texte.encode("utf-16-le", "surrogatepass")) // 2
+        return d
 
 
 def public(it):

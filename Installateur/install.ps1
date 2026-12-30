@@ -8,7 +8,7 @@
 #   install.ps1 -FauxMachine <json>          fait comme si le PC avait ce materiel (tests)
 #   install.ps1 -Ajout                       hub deja en place : seulement ajouter un modele ou des logiciels
 #                                            (bouton « Ajouter… » du hub)
-param([string]$Paquet = '', [string]$Essai = '', [switch]$Auto, [string]$Modele = '', [string]$Capture = '', [string]$FauxMachine = '', [switch]$Ajout, [string[]]$Logiciels = @())
+param([switch]$ProgrammeSeul, [string]$Paquet = '', [string]$Essai = '', [switch]$Auto, [string]$Modele = '', [string]$Capture = '', [string]$FauxMachine = '', [switch]$Ajout, [string[]]$Logiciels = @())
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -21,6 +21,22 @@ $Temp = Join-Path $env:TEMP ("hub-ia-installation-" + [guid]::NewGuid().ToString
 if ($Paquet) {
     $Source = Join-Path $Temp 'programme'
     [IO.Compression.ZipFile]::ExtractToDirectory($Paquet, $Source)
+    $manifest = Join-Path $Source 'manifest-sha256.json'
+    $attendus = @{}
+    foreach ($entree in ([IO.File]::ReadAllText($manifest) | ConvertFrom-Json)) {
+        $attendus.Add($entree.chemin, $entree.sha256)
+    }
+    if (-not $attendus.Count) { throw 'Manifeste vide.' }
+    foreach ($f in (Get-ChildItem -LiteralPath $Source -File -Recurse -Force)) {
+        if ($f.FullName -eq $manifest) { continue }
+        $rel = $f.FullName.Substring($Source.Length + 1)
+        if (-not $attendus.ContainsKey($rel) -or
+            (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash -ne $attendus[$rel]) {
+            throw "Paquet endommagé ou fichier inattendu : $rel"
+        }
+        $attendus.Remove($rel)
+    }
+    if ($attendus.Count) { throw "Fichiers absents : $($attendus.Keys -join ', ')" }
 } else {
     $Source = Split-Path $Ici -Parent                       # lance depuis un HUB IA deja en place (developpement)
 }
@@ -44,7 +60,7 @@ function Test-ClaudePresent {
 }
 
 function New-Plan([string]$dossier, [string]$modele, [bool]$claude, [bool]$bureau, [bool]$demarrage, [string[]]$logiciels = @()) {
-    $plan = [ordered]@{ source = $Source; dossier = $dossier; modele = $modele; logiciels = @($logiciels | Where-Object { $_ }); ajout = [bool]$Ajout; claude = $(if ($claude) { 'installer' } else { 'passer' })
+    $plan = [ordered]@{ source = $Source; programmeSeul = [bool]$script:ProgrammeSeul; dossier = $dossier; modele = $modele; logiciels = @($logiciels | Where-Object { $_ }); ajout = [bool]$Ajout; claude = $(if ($claude) { 'installer' } else { 'passer' })
         raccourcis = $bureau; demarrage = $demarrage; essai = [bool]$Essai; profil = $Profil; version = $Version; avance = (Join-Path $Temp 'avance.json') }
     $f = Join-Path $Temp 'plan.json'
     [IO.File]::WriteAllText($f, ([pscustomobject]$plan | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
@@ -197,7 +213,7 @@ if ($Auto) {
             <TextBlock x:Name="TxtVerdict" TextWrapping="Wrap" Margin="0,12,0,0" FontWeight="SemiBold"/>
           </StackPanel>
         </Border>
-        <TextBlock Style="{StaticResource Sous}" Text="Il faut une connexion internet pendant l'installation : le moteur llama.cpp, Python et le modèle sont téléchargés depuis leurs sites officiels, puis vérifiés. Tout est automatique. S'il manque un composant à Windows, il demande votre accord au début."/>
+        <TextBlock Style="{StaticResource Sous}" Text="Il faut une connexion internet pendant l'installation : llama.cpp, Python, Whisper, les dix voix Supertonic et le modèle choisi sont téléchargés depuis leurs sites officiels, puis vérifiés. Tout est automatique. S'il manque un composant à Windows, il demande votre accord au début."/>
       </StackPanel>
       <!-- 2 dossier -->
       <StackPanel x:Name="Page2" Visibility="Collapsed">
@@ -209,6 +225,7 @@ if ($Auto) {
               <Button x:Name="BtnParcourir" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Parcourir…"/>
               <TextBox x:Name="TbDossier" Background="#0D0F15" Foreground="#E7E9F0" BorderBrush="#2E3446" Padding="8,7" VerticalContentAlignment="Center" CaretBrush="White"/>
             </DockPanel>
+            <Button x:Name="BtnProgramme" Visibility="Collapsed" Style="{StaticResource Btn}" Margin="0,10,0,0" Content="Mettre à jour le Hub uniquement"/>
             <TextBlock x:Name="TxtLibre" Foreground="{StaticResource Muted}" Margin="0,10,0,0" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
@@ -348,10 +365,12 @@ function Update-Dossier {
     $d = $Ui.TbDossier.Text.Trim()
     $libre = Get-Libre $d
     $existe = Test-Path -LiteralPath (Join-Path $d 'Qwen pour Claude\qwen-lanceur.ps1')
-    $Ui.TxtLibre.Text = ('{0:N0} Go libres sur ce disque.' -f $libre) + $(if ($existe) { "`nUn HUB IA est déjà installé ici : il sera mis à jour, vos modèles et réglages sont gardés." } else { '' })
+    $Ui.BtnProgramme.Visibility = if ($existe -and $Paquet) { 'Visible' } else { 'Collapsed' }
+    $Ui.TxtLibre.Text = ('{0:N0} Go libres sur ce disque.' -f $libre) + $(if ($existe) { "`nHub détecté. La mise à jour seule conserve les modèles et réglages. Pour une installation complète, utilisez Suivant." } else { '' })
     $Ui.TxtLibre.Foreground = Get-Brosse $(if ($libre -lt 6) { $Couleurs.Rouge } else { $Couleurs.Gris })
     $Ui.BtnSuivant.IsEnabled = [bool]($d -and [IO.Path]::IsPathRooted($d) -and $libre -ge 1)
 }
+$Ui.BtnProgramme.Add_Click({ $script:ProgrammeSeul = $true; Start-Installation })
 $Ui.TbDossier.Add_TextChanged({ if ($script:Page -eq 2) { Update-Dossier } })
 $Ui.BtnParcourir.Add_Click({
     $f = New-Object System.Windows.Forms.FolderBrowserDialog
@@ -457,6 +476,9 @@ function Get-TotalGo {
         if (($c.genre -eq 'requis' -and -not $script:EtatLogiciels[$c.cle]) -or $c.cle -in $script:LogicielsChoisis) { $go += $c.taille }
     }
     if (-not (Test-Path -LiteralPath (Join-Path $d ('Donn{0}es\GodotLocalAI\llama.cpp\llama-server.exe' -f [char]0xE9)))) { $go += $(if ($Machine.backend -eq 'cuda') { 0.8 } else { 0.04 }) }
+    if (-not $Ajout -and -not (Test-Path -LiteralPath (Join-Path $d 'Données\AssistantVocal\runtime\pret.txt'))) {
+        $go += $(if ($Machine.backend -eq 'cuda') { 1.8 } else { 1.2 })
+    }
     if (-not $ClaudePresent -and $Ui.CbClaude.IsChecked) { $go += 0.33 }
     return $go
 }
@@ -480,13 +502,14 @@ function Update-Options {
 # ---- page 6 : installation ----
 $script:Travail = $null; $script:Fini = $false
 $Timer = New-Object Windows.Threading.DispatcherTimer; $Timer.Interval = [TimeSpan]::FromMilliseconds(500)
-$NomsEtapes = @{ programme = 'Copie du programme'; logiciels = 'Logiciels'; python = 'Python'; llama = 'llama.cpp'; claude = 'Claude Code'; modele = 'Modèle'; reglages = 'Réglages'; raccourcis = 'Raccourcis' }
+$NomsEtapes = @{ programme = 'Copie du programme'; logiciels = 'Logiciels'; python = 'Python'; voix = 'Assistant vocal'; llama = 'llama.cpp'; claude = 'Claude Code'; modele = 'Modèle'; reglages = 'Réglages'; raccourcis = 'Raccourcis' }
 function Start-Installation {
     $d = $Ui.TbDossier.Text.Trim()
     $script:Dossier = $d
     $Ui.TxtJournal.Text = ''; $Ui.Barre.Width = 0; $Ui.TxtTitreInstall.Text = 'Installation…'
     $script:Travail = Start-Travail (New-Plan $d $script:ModeleChoisi ([bool]$Ui.CbClaude.IsChecked) ([bool]$Ui.CbBureau.IsChecked) ([bool]$Ui.CbDemarrage.IsChecked) $script:LogicielsChoisis)
     Show-Page 6
+    if ($script:ProgrammeSeul) { $Ui.BtnSuivant.IsEnabled = $false }
     $Timer.Start()
 }
 $Timer.Add_Tick({
@@ -510,7 +533,11 @@ function Show-Fin($a) {
     $ok = $a -and $a.statut -eq 'termine'
     $script:Fini = $ok
     Show-Page 7
-    if ($ok -and $Ajout) {
+    if ($ok -and $script:ProgrammeSeul) {
+        $Ui.TxtFinTitre.Text = 'Le Hub est à jour'
+        $Ui.TxtFin.Text = 'Modèles et réglages conservés. Si le Hub est ouvert, quittez-le puis relancez-le.'
+        $Ui.CarteSuite.Visibility = 'Collapsed'
+    } elseif ($ok -and $Ajout) {
         $Ui.TxtFinTitre.Text = 'C''est ajouté'
         $Ui.TxtFin.Text = 'Le hub s''en sert dès la prochaine discussion.' + $(if ($script:ModeleChoisi) { ' Le nouveau modèle est déjà choisi.' } else { '' })
         $Ui.CarteSuite.Visibility = 'Collapsed'; $Ui.CbOuvrir.Visibility = 'Collapsed'; $Ui.CbOuvrir.IsChecked = $false
@@ -540,6 +567,7 @@ $Ui.BtnSuivant.Add_Click({
     switch ($script:Page) {
         { $_ -eq $Suite[-3] } { Start-Installation; break }
         6 {
+            if ($script:ProgrammeSeul) { return }
             if ([Windows.MessageBox]::Show($Win, "Arrêter l'installation ?`nLes téléchargements déjà faits sont gardés : relancer l'installateur reprend où il en était.", 'HUB IA', 'YesNo', 'Question') -eq 'Yes') { Stop-Travail }
         }
         7 {
@@ -552,6 +580,7 @@ $Ui.BtnSuivant.Add_Click({
 })
 $Win.Add_Closing({ param($s, $e)
     if ($script:Travail -and -not $script:Travail.HasExited) {
+        if ($script:ProgrammeSeul) { $e.Cancel = $true; return }
         if ([Windows.MessageBox]::Show($Win, "L'installation est en cours. L'arrêter et fermer ?", 'HUB IA', 'YesNo', 'Warning') -ne 'Yes') { $e.Cancel = $true; return }
         Stop-Travail
     }
